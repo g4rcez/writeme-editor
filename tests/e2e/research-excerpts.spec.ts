@@ -334,61 +334,63 @@ test("reports missing and replaced PDF assets, allows retry, and reports a remov
 });
 
 for (const mode of ["formatted", "markdown"] as const) {
-    for (const autosave of [false, true]) test(`retains a stale ${mode} ${autosave ? "saved note" : "draft"} and rejects saving over another tab's successful excerpt`, async ({
-        page,
-        context,
-    }) => {
-        const ids = await seedArticle(page);
-        if (!autosave) {
-            await page.goto("/settings/editor");
-            await page.getByRole("checkbox", { name: "Autosave", exact: true }).uncheck();
-            await page.getByRole("button", { name: "Save Editor", exact: true }).click();
-            // leaving before the confirmation can lose the setting
-            await expect(page.getByRole("dialog", { name: "Success", exact: true })).toBeVisible();
-        }
-        await page.goto(`/note/${ids.destination}`);
-        if (mode === "markdown") {await page.getByRole("button", { name: "Markdown", exact: true }).click();}
-        const editor = mode === "formatted" ? noteEditor(page) : page.locator(".cm-content").first();
-        await expect(editor).toContainText("My original writing.");
-        await editor.click();
-        await page.keyboard.press("Control+End");
-        await page.keyboard.type(" Local pending draft.");
-        const status = page.locator(".writeme-editor-status-bar output").first();
-        await expect(status).toHaveText("Unsaved changes");
-        if (autosave) {await expect(status).toHaveText("Saved", { timeout: 15_000 });}
-        const sender = await context.newPage();
-        await sender.goto(`/note/${ids.article}`);
-        await expect(sender).toHaveURL(`/note/${ids.article}`);
-        const articleEditorRoot = sender.locator(`#editor-container-${ids.article}`);
-        await expect(articleEditorRoot).toBeVisible({ timeout: 30_000 });
-        if (mode === "markdown") {await sender.getByRole("button", { name: "Formatted", exact: true }).click();}
-        await expect(articleEditorRoot.getByRole("textbox", { name: "Note editor", exact: true })).toContainText(
-            "A saved article phrase.",
-            { timeout: 30_000 },
-        );
-        await selectArticle(sender);
-        await sender.getByRole("button", { name: "Send selection to note", exact: true }).click();
-        const dialog = sender.getByRole("dialog", { name: "Send selection to note", exact: true });
-        await dialog.getByLabel("Destination note", { exact: true }).selectOption(ids.destination);
-        await dialog.getByRole("button", { name: "Send excerpt", exact: true }).click();
-        await expect(dialog).toBeHidden();
-        const appended = await savedContent(sender, ids.destination);
-        expect(appended).toContain("A saved article phrase.");
-        expect(appended).toContain("Open source");
-        expect(appended.includes("Local pending draft.")).toBe(autosave);
-        await page.bringToFront();
-        await editor.click();
-        for (let retry = 0; retry < 2; retry++) {
-            await page.keyboard.press("Control+s");
-            await expect(page.getByRole("alert")).toContainText("changed in another editor");
-            await expect(editor).toContainText("Local pending draft.");
-            expect(await savedContent(page, ids.destination)).toBe(appended);
-        }
-        await sender.getByRole("link", { name: "Open source", exact: true }).click();
-        await expect(sender).toHaveURL(new RegExp(`/note/${ids.article}\\?`));
-        expect(await savedContent(sender, ids.article)).toBe("A saved article phrase.\n\nAnother useful excerpt.");
-        await sender.close();
-    });
+    for (const autosave of [false, true]) {
+        test(`retains a stale ${mode} ${autosave ? "saved note" : "draft"} and rejects saving over another tab's successful excerpt`, async ({
+            page,
+            context,
+        }) => {
+            const ids = await seedArticle(page);
+            if (!autosave) {
+                await page.goto("/settings/editor");
+                await page.getByRole("checkbox", { name: "Autosave", exact: true }).uncheck();
+                await page.getByRole("button", { name: "Save Editor", exact: true }).click();
+                // leaving before the confirmation can lose the setting
+                await expect(page.getByRole("dialog", { name: "Success", exact: true })).toBeVisible();
+            }
+            await page.goto(`/note/${ids.destination}`);
+            if (mode === "markdown") {await page.getByRole("button", { name: "Markdown", exact: true }).click();}
+            const editor = mode === "formatted" ? noteEditor(page) : page.locator(".cm-content").first();
+            await expect(editor).toContainText("My original writing.");
+            await editor.click();
+            await page.keyboard.press("Control+End");
+            await page.keyboard.type(" Local pending draft.");
+            const status = page.locator(".writeme-editor-status-bar output").first();
+            await expect(status).toHaveText("Unsaved changes");
+            if (autosave) {await expect(status).toHaveText("Saved", { timeout: 15_000 });}
+            const sender = await context.newPage();
+            await sender.goto(`/note/${ids.article}`);
+            await expect(sender).toHaveURL(`/note/${ids.article}`);
+            const articleEditorRoot = sender.locator(`#editor-container-${ids.article}`);
+            await expect(articleEditorRoot).toBeVisible({ timeout: 30_000 });
+            if (mode === "markdown") {await sender.getByRole("button", { name: "Formatted", exact: true }).click();}
+            await expect(articleEditorRoot.getByRole("textbox", { name: "Note editor", exact: true })).toContainText(
+                "A saved article phrase.",
+                { timeout: 30_000 },
+            );
+            await selectArticle(sender);
+            await sender.getByRole("button", { name: "Send selection to note", exact: true }).click();
+            const dialog = sender.getByRole("dialog", { name: "Send selection to note", exact: true });
+            await dialog.getByLabel("Destination note", { exact: true }).selectOption(ids.destination);
+            await dialog.getByRole("button", { name: "Send excerpt", exact: true }).click();
+            await expect(dialog).toBeHidden();
+            const appended = await savedContent(sender, ids.destination);
+            expect(appended).toContain("A saved article phrase.");
+            expect(appended).toContain("Open source");
+            expect(appended.includes("Local pending draft.")).toBe(autosave);
+            await page.bringToFront();
+            await editor.click();
+            for (let retry = 0; retry < 2; retry++) {
+                await page.keyboard.press("Control+s");
+                await expect(page.getByRole("alert")).toContainText("changed in another editor");
+                await expect(editor).toContainText("Local pending draft.");
+                expect(await savedContent(page, ids.destination)).toBe(appended);
+            }
+            await sender.getByRole("link", { name: "Open source", exact: true }).click();
+            await expect(sender).toHaveURL(new RegExp(`/note/${ids.article}\\?`));
+            expect(await savedContent(sender, ids.article)).toBe("A saved article phrase.\n\nAnother useful excerpt.");
+            await sender.close();
+        });
+    }
 }
 
 test("saves and reloads literal selections in the complete editor Markdown dialect", async ({ page }) => {

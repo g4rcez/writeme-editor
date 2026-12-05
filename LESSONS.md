@@ -132,4 +132,6 @@ The store refuses to make a stub the open note, and the repository reads the con
 
 **Why this matters:** `renderer.ts` imports the app entry with `import()`, so that quick note windows do not load the full layout. `DOMContentLoaded` and `load` then fire before any app code has run, and top-level `await` does not change that. Assertions with a 5 second timeout had to cover the whole boot: they passed on a fast machine and failed in about 40% of the tests on CI.
 
+On-demand editor and dialog chunks also load on first use, 200 to 350 requests against the dev server, so the browser suite allows 15 seconds per assertion on CI.
+
 **To reproduce a slow machine:** throttle the CPU with the CDP command `Emulation.setCPUThrottlingRate`.

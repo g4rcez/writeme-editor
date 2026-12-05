@@ -117,8 +117,7 @@ test("keeps journal dates separate and preserves daily notes across date navigat
     await expect(page.getByRole("region", { name: "Recent work", exact: true })).toContainText("Project plan");
     await page.getByRole("button", { name: "Open daily note", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/note/${ids.daily}$`));
-    // the first note opened loads the editor on demand
-    await expect(page.locator(".ProseMirror").first()).toContainText("Preserved journal content", { timeout: 30_000 });
+    await expect(page.locator(".ProseMirror").first()).toContainText("Preserved journal content");
     await page.goto("/today?date=2025-12-31");
     await page.getByRole("button", { name: "Next day", exact: true }).click();
     await expect(page.getByLabel("Journal date")).toHaveValue("2026-01-01");
@@ -196,8 +195,7 @@ test("opens the selected calendar day's daily note and displays it on its journa
     const dialog = page.getByRole("dialog", { name: "New note", exact: true });
     await dialog.getByRole("button", { name: "Open daily note", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/note/${ids.daily}$`));
-    // the first note opened loads the editor on demand
-    await expect(page.locator(".ProseMirror").first()).toContainText("Preserved journal content", { timeout: 30_000 });
+    await expect(page.locator(".ProseMirror").first()).toContainText("Preserved journal content");
 });
 
 test("surfaces daily-note creation failures and permits retry", async ({ cleanPage: page }) => {
