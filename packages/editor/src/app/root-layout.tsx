@@ -1,6 +1,6 @@
 import { useNotification } from "@g4rcez/components";
 import { CornersOutIcon } from "@phosphor-icons/react/dist/csr/CornersOut";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useRef } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Alert } from "@/app/components/alert";
 import { Confirm } from "@/app/components/confirm";
@@ -12,6 +12,7 @@ import { useMobileNavigation } from "@/app/hooks/use-mobile-navigation";
 import { usePwaUpdate } from "@/app/hooks/use-pwa-update";
 import { LayoutDialogs } from "@/app/layouts/layout-dialogs";
 import { MainLayout } from "@/app/layouts/main.layout";
+import { PhoneLayout } from "@/app/layouts/phone.layout";
 import { migrateWebOnlyNotesToDirectory } from "@/app/lib/open-directory-as-workspace";
 import { notificationRef } from "@/app/notification-ref";
 import { registerHotkeys } from "@/lib/hotkeys";
@@ -38,7 +39,6 @@ import { useUIStore } from "@/store/ui.store";
 import { canonicalImportPath } from "@/lib/obsidian-import";
 import { isWorkspaceDocumentFile } from "@/types/workspace-files";
 
-const PhoneLayout = lazy(() => import("@/app/layouts/phone.layout").then((m) => ({ default: m.PhoneLayout })));
 
 const waitMap = new Map<string, string>();
 
@@ -557,13 +557,8 @@ export const RootLayout = () => {
     return (
         <div className="isolate flex h-screen flex-1 flex-col items-center justify-center overflow-hidden print:block print:h-auto print:overflow-visible">
             <LayoutDialogs />
-            {phoneShell ? (
-                <Suspense fallback={null}>
-                    <PhoneLayout />
-                </Suspense>
-            ) : (
-                <MainLayout />
-            )}
+            {/* no Suspense boundary here: anything that suspended later would hide the open editor, which then crashes */}
+            {phoneShell ? <PhoneLayout /> : <MainLayout />}
             {uiState.focusMode && (
                 <button
                     type="button"
