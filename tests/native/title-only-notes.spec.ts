@@ -138,8 +138,8 @@ test("a folder workspace starts from titles and reads content when it is needed"
             // these two were never in an editor, so not a byte may differ
             expect(await readFile(files.beta, "utf8")).toBe(BETA);
             expect(await readFile(files.gamma, "utf8")).toBe(GAMMA);
-            // the editor writes an open note without its final newline
-            expect((await readFile(files.alpha, "utf8")).trimEnd()).toBe(ALPHA.trimEnd());
+            // alpha was open, with its context panel: viewing a note must not write it either
+            expect(await readFile(files.alpha, "utf8")).toBe(ALPHA);
         });
 
         expect(errors).toEqual([]);

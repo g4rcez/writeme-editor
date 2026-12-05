@@ -3,6 +3,7 @@ import { CircleNotchIcon } from "@phosphor-icons/react";
 import { EditorContent, EditorContext, useEditor, type Editor as TipTapEditor } from "@tiptap/react";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COPY_EVENT_DISPATCHED, COPY_EVENT_FINISHED, COPY_EVENT_STARTED } from "@/ipc/copy-event";
+import { withSavedEnding } from "@/lib/markdown-file-ending";
 import { getEditorMarkdown, setEditorAllNotesSource, setEditorNote } from "@/lib/editor-storage";
 import { YAML } from "@/lib/encoding";
 import { isElectron } from "@/lib/is-electron";
@@ -793,16 +794,18 @@ const TiptapEditorCore = memo(
                     uiDispatch.setEditorSaveStatus("saving", noteRef.current?.id ?? id);
                     try {
                         setSaveError(null);
+                        let written = markdown;
                         if (onSave) {
                             await onSave(markdown);
                         } else if (savingNote) {
-                            persistedNoteRef.current = await saveEditorDraft(
-                                persistedNoteRef.current ?? savingNote,
-                                markdown,
-                                dispatch,
-                            );
+                            const expected = persistedNoteRef.current ?? savingNote;
+                            // opening a panel can report an update without an edit: that writes nothing
+                            written = withSavedEnding(expected.content, markdown);
+                            if (written !== expected.content) {
+                                persistedNoteRef.current = await saveEditorDraft(expected, written, dispatch);
+                            }
                         }
-                        persistedContentRef.current = markdown;
+                        persistedContentRef.current = written;
                         if (editor.isDestroyed || getCurrentMarkdown() === markdown) {dirty.current = false;}
                         uiDispatch.setEditorSaveStatus(dirty.current ? "unsaved" : "saved", noteRef.current?.id ?? id);
                     } catch (error) {
