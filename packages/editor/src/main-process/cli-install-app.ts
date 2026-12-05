@@ -30,7 +30,8 @@ export function installCliForApp(): Promise<CliInstallResult> {
 }
 
 export function refreshCliForApp(): void {
-    if (!app.isPackaged) {return;}
+    // A temporary profile, as tests use, must not take over the user's link: the CLI would live in a folder that goes away.
+    if (!app.isPackaged || app.commandLine.hasSwitch("user-data-dir")) {return;}
     refreshInstalledCli(appCliOptions()).catch((error: unknown) => {
         console.warn("Could not update the installed CLI:", error);
     });
