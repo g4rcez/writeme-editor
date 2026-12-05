@@ -334,14 +334,18 @@ test("reports missing and replaced PDF assets, allows retry, and reports a remov
 });
 
 for (const mode of ["formatted", "markdown"] as const) {
-    test(`retains a stale ${mode} draft and rejects saving over another tab's successful excerpt`, async ({
+    for (const autosave of [false, true]) test(`retains a stale ${mode} ${autosave ? "saved note" : "draft"} and rejects saving over another tab's successful excerpt`, async ({
         page,
         context,
     }) => {
         const ids = await seedArticle(page);
-        await page.goto("/settings/editor");
-        await page.getByRole("checkbox").first().uncheck();
-        await page.getByRole("button", { name: "Save Editor", exact: true }).click();
+        if (!autosave) {
+            await page.goto("/settings/editor");
+            await page.getByRole("checkbox", { name: "Autosave", exact: true }).uncheck();
+            await page.getByRole("button", { name: "Save Editor", exact: true }).click();
+            // leaving before the confirmation can lose the setting
+            await expect(page.getByRole("dialog", { name: "Success", exact: true })).toBeVisible();
+        }
         await page.goto(`/note/${ids.destination}`);
         if (mode === "markdown") {await page.getByRole("button", { name: "Markdown", exact: true }).click();}
         const editor = mode === "formatted" ? noteEditor(page) : page.locator(".cm-content").first();
@@ -349,7 +353,9 @@ for (const mode of ["formatted", "markdown"] as const) {
         await editor.click();
         await page.keyboard.press("Control+End");
         await page.keyboard.type(" Local pending draft.");
-        await expect(page.locator(".writeme-editor-status-bar output").first()).toHaveText("Unsaved changes");
+        const status = page.locator(".writeme-editor-status-bar output").first();
+        await expect(status).toHaveText("Unsaved changes");
+        if (autosave) {await expect(status).toHaveText("Saved", { timeout: 15_000 });}
         const sender = await context.newPage();
         await sender.goto(`/note/${ids.article}`);
         await expect(sender).toHaveURL(`/note/${ids.article}`);
@@ -369,6 +375,7 @@ for (const mode of ["formatted", "markdown"] as const) {
         const appended = await savedContent(sender, ids.destination);
         expect(appended).toContain("A saved article phrase.");
         expect(appended).toContain("Open source");
+        expect(appended.includes("Local pending draft.")).toBe(autosave);
         await page.bringToFront();
         await editor.click();
         for (let retry = 0; retry < 2; retry++) {

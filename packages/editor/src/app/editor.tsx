@@ -125,10 +125,13 @@ export type EditorMode = "formatted" | "markdown";
 
 async function saveEditorDraft(expected: Note, content: string, dispatch: GlobalDispatch): Promise<Note> {
     const current = await repositories.notes.getOne(expected.id);
-    const saved =
-        current && current.deletedAt == null && current.title === expected.title && current.content === expected.content
-            ? await repositories.notes.updateContentIfUnchanged(expected.id, current, content)
-            : null;
+    const unchangedElsewhere =
+        current && current.deletedAt == null && current.title === expected.title && current.content === expected.content;
+    // nothing to write, as after a layout change; a change made elsewhere is still reported below
+    if (unchangedElsewhere && content === current.content) {return current;}
+    const saved = unchangedElsewhere
+        ? await repositories.notes.updateContentIfUnchanged(expected.id, current, content)
+        : null;
     if (!saved) {
         throw new Error(
             "This note changed in another editor or was deleted. Your draft is still here and has not overwritten the saved note. Copy your draft before reloading to reconcile the changes.",
@@ -799,11 +802,9 @@ const TiptapEditorCore = memo(
                             await onSave(markdown);
                         } else if (savingNote) {
                             const expected = persistedNoteRef.current ?? savingNote;
-                            // opening a panel can report an update without an edit: that writes nothing
+                            // the formatted editor drops the note's final newline
                             written = withSavedEnding(expected.content, markdown);
-                            if (written !== expected.content) {
-                                persistedNoteRef.current = await saveEditorDraft(expected, written, dispatch);
-                            }
+                            persistedNoteRef.current = await saveEditorDraft(expected, written, dispatch);
                         }
                         persistedContentRef.current = written;
                         if (editor.isDestroyed || getCurrentMarkdown() === markdown) {dirty.current = false;}
