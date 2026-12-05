@@ -28,7 +28,10 @@ it("removes node-gyp files and strips only the Mach-O binaries of the packaged n
         }
         const stripped: Array<string> = [];
 
-        await cleanNativeModules(buildPath, (file) => stripped.push(path.relative(module, file)));
+        // compared with "/" because Windows runs the unit tests too
+        await cleanNativeModules(buildPath, (file) =>
+            stripped.push(path.relative(module, file).replaceAll(path.sep, "/")),
+        );
 
         const kept = await Promise.all(
             files.map(async ([file]) =>

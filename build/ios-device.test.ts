@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
     LOCAL_BUNDLE_ID,
@@ -108,6 +109,7 @@ describe("build arguments", () => {
         expect(args).toContain("DEVELOPMENT_TEAM=AB12CD34EF");
         expect(args).toContain(`PRODUCT_BUNDLE_IDENTIFIER=${LOCAL_BUNDLE_ID}`);
         expect(args.at(-1)).toBe("build");
-        expect(deviceAppPath("/d")).toBe("/d/Build/Products/Debug-iphoneos/App.app");
+        // Windows runs the unit tests too, with its own separator
+        expect(deviceAppPath("/d")).toBe(path.join("/d", "Build/Products/Debug-iphoneos/App.app"));
     });
 });
