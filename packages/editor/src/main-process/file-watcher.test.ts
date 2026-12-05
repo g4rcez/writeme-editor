@@ -1,6 +1,6 @@
 // @vitest-environment node
 import chokidar from "chokidar";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,8 +20,9 @@ const settle = (ms = 1200) => new Promise((resolve) => setTimeout(resolve, ms));
 let root: string;
 
 beforeEach(async () => {
-    // macOS tmpdir is a symlink; chokidar reports the resolved path
-    root = await mkdtemp(path.join(tmpdir(), "writeme-watcher-"));
+    // chokidar reports resolved paths: macOS tmpdir is a symlink, and watching the short name that Windows runners
+    // have there (RUNNER~1) can crash the process
+    root = await realpath(await mkdtemp(path.join(tmpdir(), "writeme-watcher-")));
     send.mockClear();
     vi.mocked(chokidar.watch).mockClear();
 });
