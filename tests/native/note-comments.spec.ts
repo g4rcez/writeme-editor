@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Note } from "../../packages/editor/src/store/note";
@@ -29,7 +29,9 @@ for (const filesystem of [false, true]) {
     test(`persists sentence comments in compiled Electron (${filesystem ? "filesystem" : "SQLite"})`, async ({
         playwright,
     }, testInfo) => {
-        const directory = await mkdtemp(path.join(tmpdir(), "writeme-comments-native-"));
+        // resolved, because Windows runners have a short name (RUNNER~1) in their temporary folder and a folder that a
+        // user picks does not
+        const directory = await realpath(await mkdtemp(path.join(tmpdir(), "writeme-comments-native-")));
         const folder = path.join(directory, "workspace", "plans");
         await mkdir(folder, { recursive: true });
         const bootstrap = path.join(directory, "bootstrap.cjs");
