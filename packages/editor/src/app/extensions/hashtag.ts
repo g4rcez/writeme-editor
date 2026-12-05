@@ -1,3 +1,4 @@
+import { routerRef } from "../router-ref";
 import { Extension } from "@tiptap/core";
 import { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
@@ -154,11 +155,9 @@ export const Hashtag = Extension.create({
                         const route = href?.startsWith("#/tags/") ? href.slice(1) : href;
                         if (!route?.startsWith("/tags/")) {return false;}
                         event.preventDefault();
-                        void import("../router")
-                            .then(({ router }) => router.navigate(route))
-                            .catch((error: unknown) => {
-                                console.error("Failed to open tag", error);
-                            });
+                        void routerRef.current?.navigate(route).catch((error: unknown) => {
+                            console.error("Failed to open tag", error);
+                        });
                         return true;
                     },
                     decorations(state) {

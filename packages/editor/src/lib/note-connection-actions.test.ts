@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/store/repositories", () => ({
     repositories: {
-        notes: { getAll: mocks.getAll, getOne: mocks.getOne, save: mocks.save, updateContentIfUnchanged: mocks.update },
+        notes: { getAll: mocks.getAll, list: mocks.getAll, getOne: mocks.getOne, save: mocks.save, updateContentIfUnchanged: mocks.update },
     },
 }));
 vi.mock("@/store/global.store", async (original) => ({

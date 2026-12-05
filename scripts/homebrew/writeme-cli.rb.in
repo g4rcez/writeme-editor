@@ -1,5 +1,5 @@
 # Installs only the notarized Writeme CLI: brew install g4rcez/tap/writeme-cli
-# The cask (brew install --cask g4rcez/tap/writeme) installs the app with the same CLI: install one of the two.
+# The cask (brew install --cask g4rcez/tap/writeme) installs the app and depends on this formula.
 # scripts/release-macos.sh of g4rcez/writeme-editor writes this file from scripts/homebrew/writeme-cli.rb.in.
 class WritemeCli < Formula
   desc "Open notes and query Writeme from the command-line"

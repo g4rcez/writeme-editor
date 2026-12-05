@@ -12,6 +12,7 @@ import { useGlobalStore } from "@/store/global.store";
 import { Note } from "@/store/note";
 import { FormattingToolbar } from "../components/formatting-toolbar";
 import { loadCommentNote, saveNoteComment } from "./comment-repository";
+import { isNoteStub } from "@/store/note";
 
 type Anchor = { id: string; from: number; to: number; text: string };
 type Draft = {
@@ -87,7 +88,7 @@ export function NoteComments({ editor, note, readonly, onSaveSource, onSourcePer
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const listedCompanion = state.notes.find((entry) => entry.id === companion?.id);
     const savedCompanion =
-        listedCompanion && (!companion || listedCompanion.updatedAt > companion.updatedAt)
+        listedCompanion && !isNoteStub(listedCompanion) && (!companion || listedCompanion.updatedAt > companion.updatedAt)
             ? listedCompanion
             : companion;
     const threads = useMemo(() => parseCommentThreads(savedCompanion?.content ?? ""), [savedCompanion?.content]);

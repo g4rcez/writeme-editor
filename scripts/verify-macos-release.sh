@@ -9,7 +9,7 @@
 #     that macOS keeps the permissions of the users through the upgrade;
 #   - the signatures are intact, Apple notarized the app, the DMG and the CLI, and the tickets are stapled to the app and
 #     the DMG (a bare executable cannot carry one);
-#   - the CLI, standalone and inside the app, runs JavaScript under the hardened runtime;
+#   - the standalone CLI runs JavaScript under the hardened runtime, and the app does not carry a copy of it;
 #   - the files name no user, home folder or computer of this Mac.
 set -euo pipefail
 
@@ -57,7 +57,7 @@ check_cli() {
 }
 
 check_app() {
-    local app="$1" requirement bundled
+    local app="$1" requirement
     [ -d "$app" ] || die "no writeme.app in $2"
     requirement="$(codesign -dr - "$app" 2>/dev/null | sed -n 's/^designated => //p')"
     [ "$requirement" = "$pinned" ] || die "$2 has another designated requirement: users would have to grant the permissions again
@@ -68,8 +68,7 @@ check_app() {
     gatekeeper --type execute "$app"
     [ "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")" = "$version" ] \
         || die "the app in $2 is not version $version"
-    bundled="$app/Contents/Resources/app.asar.unpacked/packages/cli/dist/writeme"
-    check_cli "$bundled"
+    [ ! -e "$app/Contents/Resources/app.asar.unpacked/packages/cli" ] || die "the app in $2 bundles the CLI, which it downloads on demand"
     check_private "$app"
 }
 

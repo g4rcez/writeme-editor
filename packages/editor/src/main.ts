@@ -34,7 +34,7 @@ import { getOrCreateAiProxyToken } from "./main-process/ai-proxy-token";
 import { AIRunner } from "./main-process/ai-runner";
 import { startAppUpdater } from "./main-process/app-updater";
 import { createApplicationMenuTemplate } from "./main-process/application-menu";
-import { installBundledCli } from "./main-process/cli-installer";
+import { installCliForApp, refreshCliForApp } from "./main-process/cli-install-app";
 import { notifyFileClosed, startCliServer, stopCliServer } from "./main-process/cli-server";
 import { dbManager } from "./main-process/database";
 import { FileWatcher } from "./main-process/file-watcher";
@@ -246,7 +246,7 @@ function openSettings(pathname: string = "/settings/quick"): void {
 async function installCliFromMenu(): Promise<void> {
     if (!FEATURES.cli) {return;}
     try {
-        const result = await installBundledCli({ appPath: app.getAppPath() });
+        const result = await installCliForApp();
         await dialog.showMessageBox({
             type: "info",
             title: "CLI installed",
@@ -737,6 +737,7 @@ async function main() {
         }
 
         if (FEATURES.autoUpdate && !isWorkspaceInstance && app.isPackaged) {void startAppUpdater();}
+        if (FEATURES.cli && !isWorkspaceInstance) {refreshCliForApp();}
 
         if (mainWindow && !isWorkspaceInstance) {
             try {

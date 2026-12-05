@@ -1,5 +1,3 @@
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { stepCountIs, streamText } from "ai";
 import { v4 as uuidv4 } from "uuid";
 import { proxyFetch } from "@/lib/proxy-fetch";
 import type {
@@ -122,6 +120,11 @@ export class AnthropicAdapter implements AIAdapter {
     options: SendOptions,
     signal?: AbortSignal,
   ): AsyncIterable<AIStreamEvent> {
+    // the SDKs load with the first message, not with the app
+    const [{ createAnthropic }, { stepCountIs, streamText }] = await Promise.all([
+      import("@ai-sdk/anthropic"),
+      import("ai"),
+    ]);
     const creds = options.credentials;
     const useOAuth = !!creds.accessToken && !creds.apiKey;
 

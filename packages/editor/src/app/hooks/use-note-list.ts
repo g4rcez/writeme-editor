@@ -6,6 +6,7 @@ import { filterNotesByQuery } from "@/lib/note-search";
 import { useGlobalStore } from "@/store/global.store";
 
 import { useNotesWithTags, type NoteWithTags } from "./use-notes-with-tags";
+import { useNoteContents } from "@/lib/note-contents";
 
 export type { NoteWithTags } from "./use-notes-with-tags";
 
@@ -22,6 +23,8 @@ export function useNoteList(options: UseNoteListOptions = {}) {
         : notes.filter((note) => note.noteType !== "template"), [notes, options.noteType]);
     const [search, setSearch] = useState("");
     const deferredSearch = useDeferredValue(search);
+    // search matches the text of the notes
+    useNoteContents(deferredSearch.trim() ? "all" : false);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
     const filteredNotes = useMemo(() => {

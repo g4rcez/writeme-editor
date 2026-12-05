@@ -228,7 +228,7 @@ export default function ReadItLaterPage() {
         try {
             const title = file.name.replace(/\.pdf$/i, "").trim() || "Imported PDF";
             await importPdfNote(file, title, { readItLater: true });
-            globalDispatch.notes(await repositories.notes.getAll());
+            globalDispatch.notes(await repositories.notes.list());
             setNotice(`Added “${title}” to your Inbox.`);
         } catch (error_) {
             const message = error_ instanceof Error ? error_.message : "Could not import this PDF.";

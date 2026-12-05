@@ -19,6 +19,8 @@ import { tildaDir } from "@/lib/file-utils";
 import { CommanderType, useGlobalStore } from "@/store/global.store";
 import { uiDispatch } from "@/store/ui.store";
 import { NoteTypeGuide } from "@/app/components/note-type-guide";
+import { useNoteContents } from "@/lib/note-contents";
+import { isNoteStub } from "@/store/note";
 
 type DashboardIcon = ComponentType<{
     size?: number;
@@ -58,8 +60,9 @@ function ActionCard({ title, description, icon: Icon, onClick, shortcut }: Actio
     );
 }
 
-function getNotePreview(content: string): string {
-    return content.slice(0, 160).replaceAll(/[#*`]/g, "").replaceAll(/\s+/g, " ").trim() || "No content yet";
+function getNotePreview(note: Note): string {
+    if (isNoteStub(note)) {return "Loading preview…";}
+    return note.content.slice(0, 160).replaceAll(/[#*`]/g, "").replaceAll(/\s+/g, " ").trim() || "No content yet";
 }
 
 function RecentNoteRow({ note }: { note: Note }) {
@@ -82,7 +85,7 @@ function RecentNoteRow({ note }: { note: Note }) {
                         ) : null}
                     </span>
                     <span className="mt-1 block truncate text-xs leading-5 text-muted-foreground">
-                        {getNotePreview(note.content)}
+                        {getNotePreview(note)}
                     </span>
                     <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <time dateTime={new Date(note.updatedAt).toISOString()}>
@@ -141,6 +144,7 @@ export default function DashboardPage() {
     const favoriteNotes = state.notes.filter((note: Note) => note.favorite);
     const favorites = favoriteNotes.slice(0, 4);
     const recent = state.notes.slice(0, 6);
+    useNoteContents([...recent, ...favorites].map((note) => note.id));
 
     return (
         <div className="writeme-home-shell min-h-full bg-background selection:bg-primary/20">
@@ -328,7 +332,7 @@ export default function DashboardPage() {
                                                         {note.title || "Untitled"}
                                                     </span>
                                                     <span className="mt-1 line-clamp-2 block text-xs leading-5 text-muted-foreground">
-                                                        {getNotePreview(note.content)}
+                                                        {getNotePreview(note)}
                                                     </span>
                                                 </span>
                                             </Link>

@@ -18,6 +18,8 @@ export enum NoteType {
 
 export class Note implements EntityBase {
     public readonly type = "__writeme_note";
+    /** Set on list entries whose content was not read. `declare` keeps it off every other note. */
+    declare public isStub?: true;
 
     private constructor(
         public title: string,
@@ -107,7 +109,7 @@ export class Note implements EntityBase {
     }
 
     public static parse(a: Partial<Note>): Note {
-        return new Note(
+        const note = new Note(
             a.title || "Untitled",
             a.content || "",
             a.id || uuid(),
@@ -128,12 +130,25 @@ export class Note implements EntityBase {
             a.favorite || false,
             a.deletedAt ? new Date(a.deletedAt) : null,
         );
+        if (a.isStub && !a.content) {note.isStub = true;}
+        return note;
     }
+}
+
+/** A note whose content was not read. It must never be edited, and saving it reads the content back first. */
+export function isNoteStub(note: Pick<Note, "isStub" | "content"> | null | undefined): boolean {
+    return note?.isStub === true && !note.content;
+}
+
+export function toNoteStub(note: Partial<Note>): Note {
+    return Note.parse({ ...note, content: "", isStub: true });
 }
 
 export type NoteDeletionOutcome = { deleted: number; failed: number };
 
 export interface INoteRepository extends Repository<Note> {
+    /** The notes for lists. In a folder workspace they are stubs, without content: see `isNoteStub`. */
+    list: () => Promise<Array<Note>>;
     getRecentNotes: (limit?: number) => Promise<Array<Note>>;
     /** Electron filesystem storage only: reloads just the files added or removed since `known` was loaded. */
     syncWorkspaceDelta?: (known: ReadonlyArray<Note>) => Promise<Array<Note> | null>;

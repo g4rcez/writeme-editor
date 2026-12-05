@@ -24,6 +24,7 @@ import { repositories } from "@/store/repositories";
 import { View } from "@/store/repositories/entities/view";
 import { SettingsService } from "@/store/settings";
 import { uiDispatch } from "@/store/ui.store";
+import { useNoteContents } from "@/lib/note-contents";
 
 function getSearchResultLocation(filePath: string | null | undefined, workspaceDirectory: string): string {
     if (!filePath) {return "Local note";}
@@ -78,7 +79,7 @@ export const SearchPane = () => {
     );
     const snippets = useMemo(() => new Map<string, string>(), [deferredQuery]);
     const snippetFor = (note: { id: string; updatedAt: Date; content: string }): string => {
-        const key = `${note.id}:${+note.updatedAt}`;
+        const key = `${note.id}:${+note.updatedAt}:${note.content.length}`;
         let snippet = snippets.get(key);
         if (snippet === undefined) {
             snippet = getNoteSearchSnippet(note.content, deferredQuery);
@@ -97,6 +98,7 @@ export const SearchPane = () => {
         }
     }, [filters, textMatches]);
     const hasTextSearch = searchQuery.trim().length > 0;
+    const contentsReady = useNoteContents(hasTextSearch || activeFilterCount > 0 ? "all" : false);
     const closeSaveForm = (): void => {
         if (saving) {return;}
         setShowSaveForm(false);
@@ -419,6 +421,10 @@ export const SearchPane = () => {
                             Create note
                         </button>
                     </div>
+                ) : filteredNotes.length === 0 && !contentsReady ? (
+                    <p role="status" className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        Reading note contents…
+                    </p>
                 ) : filteredNotes.length === 0 ? (
                     <div className="px-4 py-8 text-center">
                         <p className="text-sm font-medium text-foreground">No notes match</p>

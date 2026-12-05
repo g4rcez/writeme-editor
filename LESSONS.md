@@ -107,3 +107,19 @@ useEffect(() => {
 - Look up the token in `node_modules/@g4rcez/components/dist/styles/dark.js` and `light.js` to verify the actual HSL value.
 - Confirm the foreground/background pair has sufficient contrast in BOTH light and dark themes before committing.
 - When in doubt, use the `button.*` token subtree — it is the only part of the design system that is explicitly tested for foreground/background contrast.
+
+---
+
+## Notes From a List May Have No Content
+
+**Rule:** A note from `state.notes` may be a stub (`isNoteStub`). Never read its `content`, and never edit it, without loading it first.
+
+**Why this matters:** In a folder workspace the app starts from `repositories.notes.list()`, which returns titles only. A stub looks like an empty note: reading it shows nothing, and writing text derived from it would replace the file.
+
+**What to use:**
+
+- To open one note: `repositories.notes.getOne(id)`.
+- To read the text of listed notes in a view: `useNoteContents("all" | ids)` from `@/lib/note-contents`, and show a loading state while it returns `false`.
+- To refresh a list: `repositories.notes.list()`. Use `getAll()` only when the content is needed, because it reads every file.
+
+The store refuses to make a stub the open note, and the repository reads the content back before it saves a stub. Do not rely on these for text you derived from a stub: content that is not empty is saved as it is.

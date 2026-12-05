@@ -22,12 +22,12 @@ import { printDocument } from "@/lib/print-document";
 import { getRouteForTab, isAiChatTab, isTerminalTab } from "@/lib/tab-target";
 import { isFloatingEditorWindow } from "@/lib/window-mode";
 import { CommanderType, globalState, type CommanderState, type GlobalDispatchers } from "@/store/global.store";
-import { Note } from "@/store/note";
+import { isNoteStub, Note } from "@/store/note";
 import { repositories } from "@/store/repositories";
 import { SettingsService } from "@/store/settings";
 import { uiDispatch } from "@/store/ui.store";
 import { editorGlobalRef } from "./editor-global-ref";
-import { mapShortcutOS, Type, useShortcuts, useWritemeShortcuts } from "./elements/shortcut-items";
+import { mapShortcutOS, Type, useWritemeShortcuts } from "./elements/shortcut-items";
 import { useAiChatTabs } from "./hooks/use-ai-chat-tabs";
 import { useNoteTabs } from "./hooks/use-note-tabs";
 
@@ -54,7 +54,6 @@ type Props = {
 };
 
 export const Commander = (props: Props) => {
-    useShortcuts();
     const dispatch = props.dispatch;
     const [, layoutDispatch] = useLayoutStore();
     const { templates } = useTemplates();
@@ -80,12 +79,14 @@ export const Commander = (props: Props) => {
                 return;
             }
             const state = globalState();
-            const cached = state.note?.id === noteId ? state.note : state.notes.find((note) => note.id === noteId);
+            const listed = state.note?.id === noteId ? state.note : state.notes.find((note) => note.id === noteId);
+            const cached = isNoteStub(listed) ? undefined : listed;
             try {
                 const loaded = cached ?? await repositories.notes.getOne(noteId);
                 const current = globalState();
                 if (version !== openNoteVersion.current || current.directory !== state.directory) {return;}
-                const note = current.note?.id === noteId ? current.note : current.notes.find((note) => note.id === noteId) ?? loaded;
+                const found = current.note?.id === noteId ? current.note : current.notes.find((note) => note.id === noteId);
+                const note = found && !isNoteStub(found) ? found : loaded;
                 if (!note || note.deletedAt) {
                     uiDispatch.setError("This note is no longer available.");
                     return;
@@ -103,10 +104,6 @@ export const Commander = (props: Props) => {
     );
 
     const notesSig = useMemo(() => props.notes.map((n: Note) => `${n.id}:${n.title}`).join("|"), [props.notes]);
-
-    useEffect(() => {
-        dispatch.loadGroups();
-    }, []);
 
     const noteGroup = useMemo(
         (): Array<CommandItemTypes> => [
@@ -746,6 +743,11 @@ export const Commander = (props: Props) => {
                           type: "shortcut",
                           action: async (args) => {
                               args.setOpen(false);
+                              notificationRef.current?.(<span>Downloading the CLI…</span>, {
+                                  theme: "info",
+                                  closable: true,
+                                  timeout: 4000,
+                              });
                               const result = await window.electronAPI.app.installCli();
                               if (result.success) {
                                   notificationRef.current?.(<span>CLI installed at {result.installPath}</span>, {

@@ -27,7 +27,11 @@ const restrictedPaths: Partial<Record<FeatureName, Array<string>>> = {
     templateScripts: ["lib/run-template-script.ts", "app/components/settings/custom-variables.tsx"],
     vimScripts: ["app/vim/scripts/"],
     git: ["ipc/git.ipc.ts", "main-process/git-runner.ts", "app/components/git-"],
-    cli: ["main-process/cli-installer.ts", "main-process/cli-server.ts"],
+    cli: [
+        "main-process/cli-installer.ts",
+        "main-process/cli-install-app.ts",
+        "main-process/cli-server.ts",
+    ],
     meetingNotes: [
         "main-process/meeting-capture.ts",
         "lib/meeting-audio.ts",

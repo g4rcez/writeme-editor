@@ -14,6 +14,7 @@ import { filterNotesByQuery } from "@/lib/note-search";
 import { useGlobalStore } from "@/store/global.store";
 import { Note } from "@/store/note";
 import { repositories } from "@/store/repositories";
+import { isNoteStub } from "@/store/note";
 
 type SortableMemberRowProps = {
     member: NoteGroupMember;
@@ -157,7 +158,9 @@ export default function GroupDetailPage() {
         try {
             const parts: Array<string> = [];
             for (const member of localMembers) {
-                const note = noteMap.get(member.noteId) || (await repositories.notes.getOne(member.noteId));
+                const listed = noteMap.get(member.noteId);
+                const note =
+                    listed && !isNoteStub(listed) ? listed : await repositories.notes.getOne(member.noteId);
                 if (!note) {continue;}
                 parts.push(`## ${note.title || "Untitled"}\n\n${note.content || ""}`);
             }

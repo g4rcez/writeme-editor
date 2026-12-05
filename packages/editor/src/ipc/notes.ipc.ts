@@ -13,7 +13,10 @@ import {
     type FileSearchStartResult,
     type TreeNode,
 } from "../types/tree";
+import { mapConcurrent } from "../lib/map-concurrent";
 import { isWorkspaceDocumentFile, WORKSPACE_DOCUMENT_EXTENSIONS } from "../types/workspace-files";
+
+const STAT_CONCURRENCY = 64;
 
 const allowedFilesystemRoots = new Set<string>();
 const explicitlyGrantedFilesystemRoots = new Set<string>();
@@ -670,7 +673,13 @@ export const notesIpcHandler = async () => {
 
     ipcMain.handle(
         "fs:readDirRecursive",
-        async (_event, dirPath: string, maxDepth = DEFAULT_RECURSIVE_DIRECTORY_DEPTH, includeAllFiles = false) => {
+        async (
+            _event,
+            dirPath: string,
+            maxDepth = DEFAULT_RECURSIVE_DIRECTORY_DEPTH,
+            includeAllFiles = false,
+            includeStats = false,
+        ) => {
             const access = validatePaths(dirPath);
             if (!access.success) {
                 return access;
@@ -709,7 +718,13 @@ export const notesIpcHandler = async () => {
                     return { success: false, files: [], error: "Selected path is not a directory" };
                 }
                 await walk(dirPath, 0);
-                return { success: true, files: results };
+                if (!includeStats) {return { success: true, files: results };}
+                // lets the app skip reading the files that did not change since it last read them
+                const files = await mapConcurrent(results, STAT_CONCURRENCY, async (entry) => {
+                    const stats = await fs.stat(entry.path).catch(() => null);
+                    return stats ? { ...entry, lastModified: stats.mtime, fileSize: stats.size } : entry;
+                });
+                return { success: true, files };
             } catch (error: unknown) {
                 return {
                     success: false,

@@ -61,7 +61,7 @@ export const ExplorerPane = () => {
                 const note = Note.new(title, "");
                 note.filePath = targetPath;
                 await repositories.notes.save(note);
-                const updatedNotes = await repositories.notes.getAll();
+                const updatedNotes = await repositories.notes.list();
                 globalDispatch.notes(updatedNotes);
                 navigate(`/note/${note.id}`);
                 return true;
@@ -103,7 +103,7 @@ export const ExplorerPane = () => {
                     await repositories.notes.save(note);
                 }
 
-                const updatedNotes = await repositories.notes.getAll();
+                const updatedNotes = await repositories.notes.list();
                 globalDispatch.notes(updatedNotes);
                 const activeNote = state.note;
                 if (activeNote?.filePath) {
@@ -123,14 +123,14 @@ export const ExplorerPane = () => {
         const isDir = node.type === "directory";
         try {
             if (!isDir) {
-                const allNotes = await repositories.notes.getAll();
+                const allNotes = await repositories.notes.list();
                 const existingNote = allNotes.find((n) => n.filePath === node.path);
                 if (existingNote) {
                     await globalDispatch.deleteNote(existingNote.id);
                     return true;
                 }
             } else {
-                const allNotes = await repositories.notes.getAll();
+                const allNotes = await repositories.notes.list();
                 const notesInDir = allNotes.filter((n) => n.filePath?.startsWith(node.path + "/"));
                 for (const note of notesInDir) {
                     await globalDispatch.deleteNote(note.id);
@@ -164,7 +164,7 @@ export const ExplorerPane = () => {
     const onFileSelect = async (node: TreeNode) => {
         const extension = node.extension?.toLowerCase();
         if (node.type === "file" && extension && isWorkspaceDocumentFile(node.name)) {
-            const allNotes = await repositories.notes.getAll();
+            const allNotes = await repositories.notes.list();
             let note = allNotes.find((n) => n.filePath === node.path);
             if (!note) {
                 const result = await window.electronAPI.fs.readFile(node.path);
@@ -173,19 +173,19 @@ export const ExplorerPane = () => {
                 note.setFilePath(node.path, result.lastModified ? new Date(result.lastModified) : new Date());
                 note.fileSize = typeof result.fileSize === "number" ? result.fileSize : result.content.length;
                 await repositories.notes.save(note);
-                const updatedNotes = await repositories.notes.getAll();
+                const updatedNotes = await repositories.notes.list();
                 globalDispatch.notes(updatedNotes);
             }
             navigate(`/note/${note.id}`);
         } else if (node.type === "file" && extension === ".json") {
-            const allNotes = await repositories.notes.getAll();
+            const allNotes = await repositories.notes.list();
             let note = allNotes.find((n) => n.filePath === node.path);
             if (!note) {
                 const result = await window.electronAPI.fs.readFile(node.path);
                 note = Note.new(node.name.replace(".json", ""), result.content || "", NoteType.json);
                 note.filePath = node.path;
                 await repositories.notes.save(note);
-                const updatedNotes = await repositories.notes.getAll();
+                const updatedNotes = await repositories.notes.list();
                 globalDispatch.notes(updatedNotes);
             }
             navigate(`/note/${note.id}`);

@@ -8,7 +8,7 @@ import { canonicalImportPath, isPathWithinImportRoot } from "../../../lib/obsidi
 import { getStorageMode } from "../../../lib/storage-mode";
 import { isTaskNoteMarkdown } from "../../../lib/task-note-markdown";
 import { getWorkspaceDocumentTitle, isWorkspaceDocumentFile } from "../../../types/workspace-files";
-import { type INoteRepository, Note, NoteType, type NoteDeletionOutcome } from "../../note";
+import { type INoteRepository, isNoteStub, Note, NoteType, type NoteDeletionOutcome, toNoteStub } from "../../note";
 import { SettingsService } from "../../settings";
 import { ElectronStorageAdapter } from "../adapters/electron.adapter";
 import { BaseRepository } from "../base.repository";
@@ -19,7 +19,18 @@ type WorkspaceFile = {
     name: string;
     path: string;
     relativePath: string;
+    lastModified?: Date | string;
+    fileSize?: number;
 };
+
+/** Whether the file on disk differs from what its metadata row last saw. */
+function hasFileChanged(file: WorkspaceFile, metadata: Note | undefined): boolean {
+    if (!metadata?.lastSynced || file.lastModified === undefined) {return true;}
+    return (
+        new Date(metadata.lastSynced).getTime() !== new Date(file.lastModified).getTime() ||
+        metadata.fileSize !== file.fileSize
+    );
+}
 
 type WorkspaceNotesResult = {
     complete: boolean;
@@ -33,9 +44,28 @@ export class NotesRepository extends BaseRepository<Note> implements INoteReposi
     }
 
     private filesystemLoadPromise: Promise<WorkspaceNotesResult> | null = null;
+    private listPromise: Promise<Array<Note>> | null = null;
+    /** Workspace scans run one at a time: two at once would index the same new file twice. */
+    private scanQueue: Promise<unknown> = Promise.resolve();
 
     public constructor(private readonly tabsRepository: ITabRepository) {
         super(new ElectronStorageAdapter(), "notes", (a, b) => +b.updatedAt - +a.updatedAt);
+    }
+
+    private enqueueScan<T>(scan: () => Promise<T>): Promise<T> {
+        const result = this.scanQueue.then(scan);
+        this.scanQueue = result.catch(() => undefined);
+        return result;
+    }
+
+    /** A stub has no content to write. It takes the saved one, so a save from a list never empties a note. */
+    private async fillStub(item: Note): Promise<void> {
+        if (isNoteStub(item)) {
+            const saved = await this.getOne(item.id);
+            if (!saved) {throw new Error(`Could not read "${item.title}", so it was not changed.`);}
+            item.content = saved.content;
+        }
+        delete item.isStub;
     }
 
     private async saveSnapshot(noteId: string, content: string, createdAt: Date): Promise<void> {
@@ -43,6 +73,7 @@ export class NotesRepository extends BaseRepository<Note> implements INoteReposi
     }
 
     override async save(item: Note): Promise<Note> {
+        await this.fillStub(item);
         const settings = SettingsService.load();
         const mode = getStorageMode(settings.directory);
 
@@ -86,6 +117,7 @@ export class NotesRepository extends BaseRepository<Note> implements INoteReposi
     }
 
     override async update(id: EntityBase["id"], item: Note): Promise<Note> {
+        await this.fillStub(item);
         const settings = SettingsService.load();
         const mode = getStorageMode(settings.directory);
         if (item.filePath && !item.filePath.startsWith(settings.directory!) && mode === "filesystem") {
@@ -244,10 +276,16 @@ export class NotesRepository extends BaseRepository<Note> implements INoteReposi
         }
     }
 
-    private async readWorkspaceNotes(directory: string, existing: ReadonlyArray<Note>): Promise<WorkspaceNotesResult> {
+    private async readWorkspaceNotes(
+        directory: string,
+        existing: ReadonlyArray<Note>,
+        onlyChanged = false,
+    ): Promise<WorkspaceNotesResult> {
         let directoryResult: Awaited<ReturnType<typeof window.electronAPI.fs.readDirRecursive>>;
         try {
-            directoryResult = await window.electronAPI.fs.readDirRecursive(directory);
+            directoryResult = onlyChanged
+                ? await window.electronAPI.fs.readDirRecursive(directory, undefined, false, true)
+                : await window.electronAPI.fs.readDirRecursive(directory);
         } catch (error) {
             console.error("Failed to list workspace notes:", error);
             return { complete: false, filePaths: new Set(), notes: new Map() };
@@ -271,7 +309,10 @@ export class NotesRepository extends BaseRepository<Note> implements INoteReposi
         const workspaceFiles = directoryResult.files.flatMap((file: WorkspaceFile) =>
             isWorkspaceDocumentFile(file.path) ? [file] : [],
         );
-        const loadedNotes = await mapConcurrent(workspaceFiles, WORKSPACE_READ_CONCURRENCY, (file) =>
+        const filesToRead = onlyChanged
+            ? workspaceFiles.filter((file) => hasFileChanged(file, existingByPath.get(canonicalImportPath(file.path))))
+            : workspaceFiles;
+        const loadedNotes = await mapConcurrent(filesToRead, WORKSPACE_READ_CONCURRENCY, (file) =>
             this.loadWorkspaceFile(file, existingByPath.get(canonicalImportPath(file.path))),
         );
 
@@ -286,10 +327,13 @@ export class NotesRepository extends BaseRepository<Note> implements INoteReposi
         };
     }
 
-    private async loadWorkspaceNotes(directory: string, existing: ReadonlyArray<Note>): Promise<WorkspaceNotesResult> {
+    private async loadWorkspaceNotes(directory: string): Promise<WorkspaceNotesResult> {
         if (this.filesystemLoadPromise) {return this.filesystemLoadPromise;}
 
-        const loadPromise = this.readWorkspaceNotes(directory, existing);
+        // the rows are read inside the queue, because a scan that was ahead may have added some
+        const loadPromise = this.enqueueScan(async () =>
+            this.readWorkspaceNotes(directory, await this.adapter.getAll<Note>(this.collection)),
+        );
         this.filesystemLoadPromise = loadPromise;
         try {
             return await loadPromise;
@@ -317,10 +361,20 @@ export class NotesRepository extends BaseRepository<Note> implements INoteReposi
         let workspaceScan: WorkspaceNotesResult = { complete: false, filePaths: new Set(), notes: new Map() };
 
         if (workspaceDirectory) {
-            workspaceScan = await this.loadWorkspaceNotes(workspaceDirectory, all);
+            workspaceScan = await this.loadWorkspaceNotes(workspaceDirectory);
             all = await this.adapter.getAll<Note>(this.collection);
         }
 
+        const notes = this.mergeWorkspaceNotes(all, workspaceDirectory, workspaceScan);
+        return notes.toSorted((a, b) => +b.updatedAt - +a.updatedAt);
+    }
+
+    /** Joins the metadata rows with what a scan read, dropping deleted notes and files that are gone. */
+    private mergeWorkspaceNotes(
+        all: ReadonlyArray<Note>,
+        workspaceDirectory: string | null,
+        workspaceScan: WorkspaceNotesResult,
+    ): Array<Note> {
         let filtered = all.filter((n) => n.deletedAt === null || n.deletedAt === undefined);
         if (workspaceDirectory) {
             filtered = filtered.filter(
@@ -347,7 +401,40 @@ export class NotesRepository extends BaseRepository<Note> implements INoteReposi
             if (!hydratedPaths.has(canonicalImportPath(filePath))) {notes.push(note);}
         }
 
-        return notes.toSorted((a, b) => +b.updatedAt - +a.updatedAt);
+        return notes;
+    }
+
+    /**
+     * Reads only the files that are new or changed, so a start does not read the whole workspace. Notes that live in
+     * files come back as stubs. Without a folder workspace the content is in the database, and this is `getAll`.
+     */
+    async list(): Promise<Array<Note>> {
+        const settings = SettingsService.load();
+        const directory = getStorageMode(settings.directory) === "filesystem" ? settings.directory : null;
+        if (!directory) {return this.getAll();}
+        this.listPromise ??= this.enqueueScan(async () => {
+            const existing = await this.adapter.getAll<Note>(this.collection);
+            const scan = await this.readWorkspaceNotes(directory, existing, true);
+            const all = await this.adapter.getAll<Note>(this.collection);
+            return this.mergeWorkspaceNotes(all, directory, scan)
+                .map((note) => (note.filePath ? toNoteStub(note) : note))
+                .toSorted((a, b) => +b.updatedAt - +a.updatedAt);
+        }).finally(() => {
+            this.listPromise = null;
+        });
+        return this.listPromise;
+    }
+
+    /** Reads files that the list does not have yet, and returns their stubs. */
+    private async indexFiles(files: ReadonlyArray<WorkspaceFile>): Promise<Array<Note>> {
+        const rows = new Map<string, Note>();
+        for (const row of await this.adapter.getAll<Note>(this.collection)) {
+            if (row.filePath) {rows.set(canonicalImportPath(row.filePath), row);}
+        }
+        const results = await mapConcurrent([...files], WORKSPACE_READ_CONCURRENCY, (file) =>
+            this.loadWorkspaceFile(file, rows.get(canonicalImportPath(file.path))),
+        );
+        return results.flatMap((entry) => (entry ? [toNoteStub(entry[1])] : []));
     }
 
     /**
@@ -375,17 +462,7 @@ export class NotesRepository extends BaseRepository<Note> implements INoteReposi
         }
         const added = files.filter((file: WorkspaceFile) => !loaded.has(canonicalImportPath(file.path)));
 
-        let addedNotes: Array<Note> = [];
-        if (added.length > 0) {
-            const rows = new Map<string, Note>();
-            for (const row of await this.adapter.getAll<Note>(this.collection)) {
-                if (row.filePath) {rows.set(canonicalImportPath(row.filePath), row);}
-            }
-            const results = await mapConcurrent(added, WORKSPACE_READ_CONCURRENCY, (file) =>
-                this.loadWorkspaceFile(file, rows.get(canonicalImportPath(file.path))),
-            );
-            addedNotes = results.flatMap((entry) => (entry ? [entry[1]] : []));
-        }
+        const addedNotes = added.length === 0 ? [] : await this.enqueueScan(() => this.indexFiles(added));
 
         const kept = known.filter(
             (note) =>
@@ -400,7 +477,7 @@ export class NotesRepository extends BaseRepository<Note> implements INoteReposi
         const mode = getStorageMode(settings.directory);
         const workspacePath = mode === "filesystem" && settings.directory ? settings.directory : null;
         const notes = await window.electronAPI.db.notes.getRecentNotes(ipcLimit, workspacePath);
-        const parsed = notes.map((note) => Note.parse({ ...note, content: "" }));
+        const parsed = notes.map((note) => toNoteStub(note));
 
         if (limit) {
             return parsed.slice(0, limit);

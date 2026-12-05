@@ -56,9 +56,6 @@ export function resolveMacSigning(env: NodeJS.ProcessEnv = process.env): MacSign
             continueOnError: false,
             optionsForFile: (filePath: string) => {
                 const base = { hardenedRuntime: true, ...timestamp };
-                if (filePath.includes("/packages/cli/dist/")) {
-                    return { ...base, entitlements: path.join(root, "build/entitlements.cli.plist") };
-                }
                 if (filePath.endsWith("/writeme.app") || filePath.endsWith("/writeme.app/Contents/MacOS/writeme")) {
                     return { ...base, entitlements: path.join(root, "build/entitlements.mac.plist") };
                 }

@@ -20,7 +20,9 @@ import {
 } from "../store/global.store";
 import { SettingsService } from "../store/settings";
 import { setupAIAdapters } from "./ai/setup";
-import { router } from "./router";
+import { routerRef } from "./router-ref";
+import type { createAppRouter } from "./routes";
+import { StartupShell } from "./startup-shell";
 import { catppuccinMochaTheme } from "./styles/catppuccin-mocha";
 import { darkTheme } from "./styles/dark";
 import { lightTheme } from "./styles/light";
@@ -89,6 +91,20 @@ const themeConfiguration = () => {
     }
 };
 
+const STARTUP_THEME_KEY = "writeme:startup-theme";
+
+/** Settings are in the database, so the shell uses the theme remembered from the last run. */
+const applyStartupTheme = (): void => {
+    const theme = localStorage.getItem(STARTUP_THEME_KEY);
+    if (theme) {
+        document.documentElement.classList.remove("dark", "catppuccin-mocha", "tokyonight-night", "native");
+        if (theme !== "light") {document.documentElement.classList.add(theme);}
+    }
+    window.addEventListener("writeme-settings-changed", () => {
+        localStorage.setItem(STARTUP_THEME_KEY, SettingsService.load().theme);
+    });
+};
+
 function StartupFailureScreen() {
     return (
         <main role="alert" className="flex min-h-screen items-center justify-center p-8 text-foreground">
@@ -106,7 +122,8 @@ function StartupFailureScreen() {
     );
 }
 
-export async function main() {
+export async function main(router: ReturnType<typeof createAppRouter>) {
+    routerRef.current = router;
     const rootElement = document.getElementById("root");
     if (!rootElement) {
         throw new Error("Root element not found");
@@ -114,6 +131,10 @@ export async function main() {
     if (supportsAI()) {setupAIAdapters();}
     platformConfiguration();
     themeConfiguration();
+    applyStartupTheme();
+    // paints while storage loads; the app replaces it
+    const root = createRoot(rootElement);
+    root.render(<StartupShell compact={isSecondaryWindow} />);
     void initializeMobileRuntime().catch((error: unknown) => {
         console.error("Could not initialize mobile system features:", error);
     });
@@ -136,11 +157,11 @@ export async function main() {
             // the main window owns the watcher; floating windows restarting it only re-crawled the workspace
             if (!isSecondaryWindow) {await window.electronAPI.fs.startWatcher(directory);}
         }
-        // Each window is its own renderer process with its own heap, so a floating window cannot share the main
-        // window's notes. It gets titles and paths only (no file reads, no content) and loads a note when it opens it.
+        // The lists need titles only, and a note's content is read when it opens. Each window is its own renderer process,
+        // so a floating window cannot share the main window's notes: it takes them from the database without the scan.
         const notes = isSecondaryWindow
             ? await repositories.notes.getRecentNotes(10_000)
-            : await repositories.notes.getAll();
+            : await repositories.notes.list();
         const allTabs = await repositories.tabs.getAll();
         const allTerminalSessions = await repositories.terminalSessions.getAll();
         const workspaceKey = getWorkspaceKey(directory);
@@ -192,7 +213,7 @@ export async function main() {
         console.error("Failed to load notes:", error);
     }
 
-    createRoot(rootElement).render(
+    root.render(
         <StrictMode>
             <ComponentsProvider tweaks={tweaks}>
                 <Notifications timeout={10_000}>

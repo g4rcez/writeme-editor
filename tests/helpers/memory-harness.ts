@@ -327,6 +327,16 @@ export function inspectStartupBundle(build: Build): StartupBundle {
         }
     };
     for (const match of html.matchAll(/(?:src|href)="([^"]+\.js)"/g)) {add(match[1]!);}
+    // the entry picks the window's own entry with `import()`, and what the main window's imports is startup code too
+    const windowEntry = queue
+        .map((file) => asar.extractFile(archive, file).toString("utf8"))
+        .join("\n")
+        .match(/import\([`"'](\.\/main-entry-[\w-]+\.js)[`"']\)/)?.[1];
+    if (!windowEntry) {throw new Error("The renderer entry does not import the main window's entry");}
+    const entryFile = files.find((file) => file.startsWith(base) && file.endsWith(path.posix.basename(windowEntry)));
+    if (!entryFile) {throw new Error(`${windowEntry} not found inside app.asar`);}
+    eager.add(entryFile);
+    queue.push(entryFile);
     // static `import ... from "./x.js"` edges of every eagerly loaded chunk (dynamic `import()` is lazy and skipped)
     while (queue.length) {
         const current = queue.pop()!;

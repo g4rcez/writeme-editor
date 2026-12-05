@@ -62,8 +62,9 @@ function main(): void {
         return result.status === 0;
     };
     if (!listing && env.WRITEME_E2E_PREBUILT !== "1") {
-        if (suite === "native" && !run(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "package:app"]))
-            {return;}
+        const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+        // The app does not ship the CLI, but the native suite drives the one built from this checkout.
+        if (suite === "native" && !(run(npm, ["run", "build:cli"]) && run(npm, ["run", "package:app"]))) {return;}
         if (suite === "profiles" && platform === "osx" && matchesProject("native-store", projects)) {
             if (
                 !run(process.execPath, ["--import", "tsx", "scripts/build-native-profile.ts"], {

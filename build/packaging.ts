@@ -4,9 +4,9 @@ import type { BuildProfile } from "./profiles.mts";
 
 export function runtimePathsForProfile(profile: BuildProfile): Array<string> {
     return [
-        "public",
+        // Only what the main process reads from disk. The renderer has its own copy of public/ in .vite/renderer.
+        ...["logo.svg", "icon.icns", "favicon.ico", "favicon-32x32.png"].map((name) => `public/${name}`),
         "node_modules/better-sqlite3",
-        ...(profile.features.cli ? ["packages/cli/dist"] : []),
         ...(profile.features.terminal ? ["node_modules/node-pty"] : []),
     ];
 }

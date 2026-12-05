@@ -234,7 +234,7 @@ export const DirectoryBrowserDialog = () => {
                     return;
                 }
 
-                const allNotes = await repositories.notes.getAll();
+                const allNotes = await repositories.notes.list();
                 const existingNote = allNotes.find((note) => note.filePath === node.path);
                 if (existingNote) {
                     const fullNote = await repositories.notes.getOne(existingNote.id);

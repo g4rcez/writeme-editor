@@ -124,7 +124,7 @@ export function ObsidianImporter({ destinationDirectory }: ObsidianImporterProps
                 setProgress({ current: index + 1, total: files.length, path: displayPath });
             }
 
-            dispatch.notes(await repositories.notes.getAll());
+            dispatch.notes(await repositories.notes.list());
             setSummary(nextSummary);
         } catch (error_) {
             setError(getErrorMessage(error_));

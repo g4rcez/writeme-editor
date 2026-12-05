@@ -16,7 +16,7 @@ import { findCompatibleNote } from "@/lib/note-lookup";
 import { supportsAI, isMobile } from "@/lib/platform";
 import { tiptapToHtml } from "@/lib/render-tiptap-to-html";
 import { globalState as readGlobalState, useGlobalStore } from "@/store/global.store";
-import { Note } from "@/store/note";
+import { isNoteStub, Note } from "@/store/note";
 import { repositories } from "@/store/repositories";
 import { SettingsService } from "@/store/settings";
 import { uiDispatch } from "@/store/ui.store";
@@ -48,6 +48,7 @@ import { useVimConfiguration } from "./vim/use-vim-configuration";
 import { useVimSettings } from "./vim/use-vim-settings";
 import { createTiptapWritingEditorAdapter } from "./writing-assistant/tiptap-adapter";
 import { WritingAssistant } from "./writing-assistant/writing-assistant";
+import { useNoteContents } from "@/lib/note-contents";
 
 const useCopyEvents = (editor: TipTapEditor | null) => {
     const monitoring = useRef(false);
@@ -1244,8 +1245,11 @@ export const Editor = (props: {
     const requestedMode = props.mode ?? settings.editorMode;
     const mode = isLatexFilePath(props.note?.filePath) ? "markdown" : requestedMode;
     const vimMode = props.vimMode ?? vimSettings.enabled;
+    // an editor saves what it shows, so it waits for a note from a list to be read
+    const stub = isNoteStub(props.note);
+    useNoteContents(stub ? [props.note!.id] : false);
 
-    if (props.content === undefined) {
+    if (props.content === undefined || stub) {
         return <div className="flex items-center justify-center">Loading...</div>;
     }
 

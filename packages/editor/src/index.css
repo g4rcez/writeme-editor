@@ -1,4 +1,6 @@
 @config "../../../tailwind.config.mts";
+@import "@fontsource-variable/ibm-plex-sans";
+@import "@fontsource-variable/ibm-plex-sans/wght-italic.css";
 @import "@fontsource-variable/jetbrains-mono";
 @import "@excalidraw/excalidraw/index.css";
 @import "@g4rcez/components/foundation.css";
@@ -82,7 +84,7 @@ html,
 body,
 #root {
     font-size: 16px;
-    font-family: "IBM Plex Sans", sans-serif;
+    font-family: "IBM Plex Sans Variable", "IBM Plex Sans", sans-serif;
     font-optical-sizing: auto;
     font-weight: normal;
     font-style: normal;
@@ -96,7 +98,7 @@ h3,
 h4,
 h5,
 h6 {
-    font-family: "IBM Plex Sans", sans-serif;
+    font-family: "IBM Plex Sans Variable", "IBM Plex Sans", sans-serif;
     font-weight: 700;
     letter-spacing: 0.05ch;
 }

@@ -1,5 +1,3 @@
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { stepCountIs, streamText } from "ai";
 import { v4 as uuidv4 } from "uuid";
 import { proxyFetch } from "@/lib/proxy-fetch";
 import type {
@@ -102,6 +100,11 @@ export class GeminiAdapter implements AIAdapter {
         options: SendOptions,
         signal?: AbortSignal,
     ): AsyncIterable<AIStreamEvent> {
+        // the SDKs load with the first message, not with the app
+        const [{ createGoogleGenerativeAI }, { stepCountIs, streamText }] = await Promise.all([
+            import("@ai-sdk/google"),
+            import("ai"),
+        ]);
         const creds = options.credentials;
         const google = createGoogleGenerativeAI({
             apiKey: creds.apiKey ?? undefined,

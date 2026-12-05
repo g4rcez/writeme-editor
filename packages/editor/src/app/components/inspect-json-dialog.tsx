@@ -35,7 +35,7 @@ export const InspectJsonDialog = () => {
             const finalTitle = title.trim() || getUniqueNoteTitle("JSON", state.notes);
             const note = Note.new(finalTitle, json, "json" as any);
             await repositories.notes.save(note);
-            dispatch.notes(await repositories.notes.getAll());
+            dispatch.notes(await repositories.notes.list());
             dispatch.note(note);
             onClose();
             navigate(`/note/${note.id}`);

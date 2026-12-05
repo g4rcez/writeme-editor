@@ -18,6 +18,8 @@ import { isReadItLaterNote } from "@/lib/read-it-later-library";
 import { globalDispatch, useGlobalStore } from "@/store/global.store";
 import { Note } from "@/store/note";
 import { repositories } from "@/store/repositories";
+import { useNoteContents } from "@/lib/note-contents";
+import { isNoteStub } from "@/store/note";
 
 type NoteItemProps = {
     note: NoteWithTags;
@@ -71,7 +73,9 @@ const NoteItem = ({
                         {note.title || "Untitled"}
                     </h3>
                     <p className="mb-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                        {note.description || note.content.slice(0, 150).replaceAll(/[#*`]/g, "") || "No content"}
+                        {note.description ||
+                            note.content.slice(0, 150).replaceAll(/[#*`]/g, "") ||
+                            (isNoteStub(note) ? "Loading preview…" : "No content")}
                     </p>
                     {note.tags.length > 0 && (
                         <div className="mb-1.5 flex flex-wrap gap-1">
@@ -133,6 +137,8 @@ const NoteListItems = (props: {
 }) => {
     const navigate = useNavigate();
     const [pendingFavoriteIds, setPendingFavoriteIds] = useState<Set<string>>(() => new Set());
+    // each row shows the start of its note
+    useNoteContents(props.notes.map((note) => note.id));
     const toggleFavorite = async (e: React.MouseEvent, note: NoteWithTags) => {
         e.stopPropagation();
         if (pendingFavoriteIds.has(note.id)) {return;}

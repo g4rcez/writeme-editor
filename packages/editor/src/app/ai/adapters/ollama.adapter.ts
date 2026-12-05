@@ -1,5 +1,3 @@
-import { createOpenAI } from "@ai-sdk/openai";
-import { stepCountIs, streamText } from "ai";
 import { v4 as uuidv4 } from "uuid";
 import { proxyFetch } from "@/lib/proxy-fetch";
 import type {
@@ -83,6 +81,11 @@ export class OllamaAdapter implements AIAdapter {
         options: SendOptions,
         signal?: AbortSignal,
     ): AsyncIterable<AIStreamEvent> {
+        // the SDKs load with the first message, not with the app
+        const [{ createOpenAI }, { stepCountIs, streamText }] = await Promise.all([
+            import("@ai-sdk/openai"),
+            import("ai"),
+        ]);
         const baseURL = normalizeBaseUrl(options.baseUrl ?? options.credentials.baseUrl);
         const ollama = createOpenAI({
             baseURL,

@@ -1,5 +1,3 @@
-import { createOpenAI } from "@ai-sdk/openai";
-import { stepCountIs, streamText } from "ai";
 import { v4 as uuidv4 } from "uuid";
 import { proxyFetch } from "@/lib/proxy-fetch";
 import { decodeJwtPayload } from "@/lib/jwt";
@@ -244,6 +242,11 @@ export class OpenAIAdapter implements AIAdapter {
     options: SendOptions,
     signal?: AbortSignal,
   ): AsyncIterable<AIStreamEvent> {
+    // the SDKs load with the first message, not with the app
+    const [{ createOpenAI }, { stepCountIs, streamText }] = await Promise.all([
+      import("@ai-sdk/openai"),
+      import("ai"),
+    ]);
     const codexCredentials = isCodexOAuthCredentials(options.credentials) ? options.credentials : null;
     const usesCodexBackend = codexCredentials != null;
     const openai = createOpenAI({

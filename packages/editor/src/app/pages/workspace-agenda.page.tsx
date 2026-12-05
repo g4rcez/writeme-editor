@@ -13,6 +13,7 @@ import { parseOpenWorkspaceTasks, type WorkspaceTask } from "@/lib/workspace-tas
 import { useGlobalStore } from "@/store/global.store";
 import { NoteType } from "@/store/note";
 import { repositories } from "@/store/repositories";
+import { useNoteContents } from "@/lib/note-contents";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -67,6 +68,7 @@ export default function WorkspaceAgendaPage(): JSX.Element {
     const date = useMemo(() => parseJournalDay(searchParams.get("date")) ?? new Date(), [searchParams]);
     const loadedNotes = state.notes.filter((note) => !note.deletedAt && note.noteType !== NoteType.template);
     const tasks = useMemo(() => parseOpenWorkspaceTasks(state.notes), [state.notes]);
+    useNoteContents("all");
     const dailyNote = findDailyQuickNote(loadedNotes, date);
     const recentNotes = useMemo(
         () => [...loadedNotes].sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime()).slice(0, 5),

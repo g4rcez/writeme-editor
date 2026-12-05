@@ -27,7 +27,7 @@ vi.mock("@/store/global.store", () => ({
 vi.mock("@/store/repositories", () => ({
     repositories: {
         notes: {
-            getAll: vi.fn(),
+            list: vi.fn(),
             getOne: vi.fn(),
             save: vi.fn(),
         },
@@ -91,7 +91,7 @@ describe("DirectoryBrowserDialog", () => {
         });
         startFileSearch.mockResolvedValue({ success: true });
         cancelFileSearch.mockResolvedValue({ success: true });
-        vi.mocked(repositories.notes.getAll).mockResolvedValue([]);
+        vi.mocked(repositories.notes.list).mockResolvedValue([]);
         vi.mocked(repositories.notes.save).mockImplementation(async (note) => note);
         dispatch.note.mockResolvedValue(undefined);
         vi.mocked(useGlobalStore).mockReturnValue([state, dispatch] as never);

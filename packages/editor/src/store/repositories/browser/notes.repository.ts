@@ -152,6 +152,10 @@ export class NotesRepository extends BaseRepository<Note> implements INoteReposi
       .map((metadata) => Note.parse({ ...metadata, content: metadata.content || "" }));
   }
 
+  list(): Promise<Array<Note>> {
+    return this.getAll();
+  }
+
   async getRecentNotes(limit?: number): Promise<Array<Note>> {
     const metadataList = await db.notes
       .where("noteType")
