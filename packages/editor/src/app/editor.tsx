@@ -1,4 +1,5 @@
 import { uuid } from "@g4rcez/components";
+import { isAndroid, isiOS } from "@tiptap/core";
 import { CircleNotchIcon } from "@phosphor-icons/react";
 import { EditorContent, EditorContext, useEditor, type Editor as TipTapEditor } from "@tiptap/react";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -283,6 +284,12 @@ const TiptapEditorCore = memo(
             onUpdate: ({ editor: currentEditor }) => {
                 setEditorNote(currentEditor, noteRef.current);
                 lastEditorContentRef.current = null;
+            },
+            onMount: ({ editor: mounted }) => {
+                // On Android and iOS the autofocus focuses the element at once. The focus event's transaction then lets a
+                // plugin add to the document under the focus command, which throws "mismatched transaction", as after a
+                // final drawing block. Completing the document first avoids that.
+                if (isAndroid() || isiOS()) {mounted.view.dispatch(mounted.state.tr);}
             },
             onCreate: ({ editor: currentEditor }) => {
                 setEditorNote(currentEditor, note);
