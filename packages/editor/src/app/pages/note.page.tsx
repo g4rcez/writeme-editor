@@ -21,7 +21,7 @@ import { isMobile } from "@/lib/platform";
 import { printDocument } from "@/lib/print-document";
 import { isNoteTabForNoteId } from "@/lib/tab-target";
 import { repositories, useGlobalStore } from "@/store/global.store";
-import { Note, NoteType } from "@/store/note";
+import { isNoteStub, Note, NoteType } from "@/store/note";
 import { type EditorMode, SettingsService } from "@/store/settings";
 import { uiDispatch, useUIStore } from "@/store/ui.store";
 import { isLatexFilePath } from "@/types/workspace-files";
@@ -384,7 +384,7 @@ export default function NotePage() {
             }
 
             const cached = state.notes.find((note) => note.id === id);
-            const note = cached ?? await repositories.notes.getOne(id);
+            const note = cached && !isNoteStub(cached) ? cached : await repositories.notes.getOne(id);
             if (cancelled) {return;}
 
             if (!note) {

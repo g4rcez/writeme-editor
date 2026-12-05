@@ -17,7 +17,7 @@ Writeme is in the tap [g4rcez/homebrew-tap](https://github.com/g4rcez/homebrew-t
 
 | Command | Installs |
 |---|---|
-| `brew install --cask g4rcez/tap/writeme` | The app, and its `writeme` and `math-cli` commands in Homebrew's `bin` |
+| `brew install --cask g4rcez/tap/writeme` | The app, and the `writeme` command from the formula below |
 | `brew install g4rcez/tap/writeme-cli` | Only the `writeme` command |
 
 Install one of the two: both put `writeme` in Homebrew's `bin`. Each release writes `Casks/writeme.rb` and

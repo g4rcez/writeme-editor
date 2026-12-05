@@ -4,6 +4,7 @@ import { executeQuery, type DataSources, type Row } from "@/lib/views/engine";
 import { parse } from "@/lib/views/parser";
 import { useGlobalStore } from "@/store/global.store";
 import { repositories } from "@/store/repositories";
+import { useNoteContents } from "@/lib/note-contents";
 
 type QueryResult = {
     results: Array<Row>;
@@ -51,6 +52,8 @@ async function loadDataSources(parsed: Query, notes: Array<object>): Promise<Dat
 export function useViewQuery(queryString: string, debounceMs = 300): QueryResult {
     const [state] = useGlobalStore();
     const notes = state.notes;
+    // a query can read any field, the content included
+    useNoteContents("all");
 
     const [result, setResult] = useState<QueryResult>(EMPTY);
     const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);

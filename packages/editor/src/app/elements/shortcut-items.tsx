@@ -110,7 +110,7 @@ export const useWritemeShortcuts = () => {
                                         );
                                         note.filePath = result.path;
                                         await repositories.notes.save(note);
-                                        dispatch.notes(await repositories.notes.getAll());
+                                        dispatch.notes(await repositories.notes.list());
                                         dispatch.setNote(note);
                                         navigate(`/note/${note.id}`);
                                     } catch (error) {

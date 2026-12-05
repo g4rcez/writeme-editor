@@ -122,12 +122,13 @@ const electronAPI = {
             dirPath: string,
             maxDepth?: number,
             includeAllFiles?: boolean,
+            includeStats?: boolean,
         ): Promise<{
             success: boolean;
-            files: Array<{ name: string; path: string; relativePath: string }>;
+            files: Array<{ name: string; path: string; relativePath: string; lastModified?: Date; fileSize?: number }>;
             error?: string;
         }> => {
-            return ipcRenderer.invoke("fs:readDirRecursive", dirPath, maxDepth, includeAllFiles);
+            return ipcRenderer.invoke("fs:readDirRecursive", dirPath, maxDepth, includeAllFiles, includeStats);
         },
         openFileOrDirectory: async (): Promise<{
             path: string;
@@ -392,9 +393,16 @@ declare global {
                     dirPath: string,
                     maxDepth?: number,
                     includeAllFiles?: boolean,
+                    includeStats?: boolean,
                 ): Promise<{
                     success: boolean;
-                    files: Array<{ name: string; path: string; relativePath: string }>;
+                    files: Array<{
+                        name: string;
+                        path: string;
+                        relativePath: string;
+                        lastModified?: Date;
+                        fileSize?: number;
+                    }>;
                     error?: string;
                 }>;
                 openFileOrDirectory(): Promise<{

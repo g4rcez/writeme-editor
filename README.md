@@ -56,7 +56,7 @@ Download the desktop app for your platform from the [latest release](https://git
 
 ### Writeme CLI
 
-The desktop app includes a platform-matched `writeme` CLI. In the desktop app, open the command palette and run **Install CLI**. Then use `writeme .` to open the current directory as a vault, or `writeme /path/to/note.md` to open a file. The `--wait` (or `-w`) flag makes file opening suitable for external-editor integrations.
+In the desktop app, open the command palette and run **Install CLI**. The app downloads the `writeme` binary of its own version from the GitHub release, verifies it, and keeps it up to date after app updates. Then use `writeme .` to open the current directory as a vault, or `writeme /path/to/note.md` to open a file. The `--wait` (or `-w`) flag makes file opening suitable for external-editor integrations.
 
 Alternatively, install the portable npm package with Node.js 22.13 or later:
 

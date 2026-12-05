@@ -14,6 +14,8 @@ import path from "node:path";
 import { resolveMacSigning } from "./build/macos-signing.ts";
 import { cleanNativeModules } from "./build/native-modules.ts";
 import { assertCompiledProfiles, assertPackagePlatform, runtimePathsForProfile } from "./build/packaging.ts";
+import { pruneElectronLocales } from "./build/prune-locales.ts";
+import { pruneNativeModules } from "./build/prune-native-modules.ts";
 import { desktopProfile, isStoreProfile } from "./build/profiles.mts";
 
 const buildProfile = desktopProfile();
@@ -35,10 +37,7 @@ async function copyRuntimePaths(buildPath: string): Promise<void> {
 
 // node-pty starts shells through the `spawn-helper` executable. AutoUnpackNativesPlugin only unpacks `*.node`, and an
 // executable cannot run from inside app.asar, so every terminal spawn failed with `posix_spawnp failed`.
-const asarUnpack = [
-    ...(buildProfile.features.cli ? ["**/packages/cli/dist/**"] : []),
-    ...(buildProfile.features.terminal ? ["**/node_modules/node-pty/**/spawn-helper"] : []),
-];
+const asarUnpack = buildProfile.features.terminal ? ["**/node_modules/node-pty/**/spawn-helper"] : [];
 
 async function makeSpawnHelpersExecutable(buildPath: string): Promise<void> {
     if (process.platform === "win32") {
@@ -55,9 +54,7 @@ async function makeSpawnHelpersExecutable(buildPath: string): Promise<void> {
 
 const config: ForgeConfig = {
     packagerConfig: {
-        asar: asarUnpack.length
-            ? { unpack: asarUnpack.length === 1 ? asarUnpack[0]! : `{${asarUnpack.join(",")}}` }
-            : true,
+        asar: asarUnpack.length ? { unpack: asarUnpack[0]! } : true,
         name: "writeme",
         executableName: "writeme",
         appBundleId: "dev.writeme.app",
@@ -109,7 +106,11 @@ const config: ForgeConfig = {
                 );
             }
         },
-        packageAfterPrune: async (_config, buildPath, _electronVersion, platform) => {
+        packageAfterExtract: async (_config, electronPath) => {
+            await pruneElectronLocales(electronPath);
+        },
+        packageAfterPrune: async (_config, buildPath, _electronVersion, platform, arch) => {
+            await pruneNativeModules(buildPath, { platform, arch });
             if (platform === "darwin") {
                 await cleanNativeModules(buildPath);
             }
@@ -121,9 +122,6 @@ const config: ForgeConfig = {
         },
         packageAfterCopy: async (_config, buildPath) => {
             await assertCompiledProfiles(buildProfile, buildPath);
-            if (!buildProfile.features.cli) {
-                await fs.rm(path.join(buildPath, "packages/cli"), { recursive: true, force: true });
-            }
             if (!buildProfile.features.terminal) {
                 await fs.rm(path.join(buildPath, "node_modules/node-pty"), { recursive: true, force: true });
             }

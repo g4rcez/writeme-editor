@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, nativeTheme, systemPreferences } from "electron";
 import { FEATURES } from "../lib/build-features";
 import { isCliEditorFilePath } from "../main-process/cli-file-access";
-import { installBundledCli } from "../main-process/cli-installer";
+import { installCliForApp } from "../main-process/cli-install-app";
 import { markCliRendererReady } from "../main-process/cli-server";
 import { createFloatingEditorWindow, createQuickNoteWindow } from "../main-process/quicknote-window";
 
@@ -63,7 +63,7 @@ export const appIpcHandler = (
     if (FEATURES.cli)
         {ipcMain.handle("app:install-cli", async () => {
             try {
-                const result = await installBundledCli({ appPath: app.getAppPath() });
+                const result = await installCliForApp();
                 return { success: true, ...result };
             } catch (error) {
                 const message = error instanceof Error ? error.message : String(error);

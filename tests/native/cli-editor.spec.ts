@@ -107,13 +107,14 @@ test("CLI wait mode saves prompt edits to the source file and releases on tab cl
         await expect
             .poll(() => page.evaluate((filePath) => window.electronAPI.app.isCliEditorFile(filePath), promptFile))
             .toBe(false);
-        expect(await readFile(promptFile, "utf8")).toBe("Updated prompt from Writeme.");
+        // the file ended with a newline, and the edit keeps it
+        expect(await readFile(promptFile, "utf8")).toBe("Updated prompt from Writeme.\n");
         const unauthorizedWrite = await page.evaluate(
             (filePath) => window.electronAPI.fs.writeFile(filePath, "Unauthorized after editor close."),
             promptFile,
         );
         expect(unauthorizedWrite.success).toBe(false);
-        expect(await readFile(promptFile, "utf8")).toBe("Updated prompt from Writeme.");
+        expect(await readFile(promptFile, "utf8")).toBe("Updated prompt from Writeme.\n");
     } finally {
         if (cliProcess && cliProcess.exitCode === null) {cliProcess.kill();}
         await application?.close();

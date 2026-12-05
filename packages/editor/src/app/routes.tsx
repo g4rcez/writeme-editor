@@ -1,11 +1,10 @@
-import { lazy } from "react";
+import { lazy, type ReactElement } from "react";
 import { createHashRouter, createBrowserRouter, Navigate } from "react-router-dom";
 import { BUILD, FEATURES } from "../lib/build-features";
 import { isElectron } from "../lib/is-electron";
 import { isMobile } from "../lib/platform";
 import { RouteErrorBoundary } from "./components/route-error-boundary";
 import { usePhoneShell } from "./hooks/use-is-compact";
-import { RootLayout } from "./root-layout";
 
 const WorkspaceAgendaPage = lazy(() => import("./pages/workspace-agenda.page"));
 const DashboardPage = lazy(() => import("./pages/dashboard.page"));
@@ -64,10 +63,11 @@ const HomeRoute = () => (usePhoneShell() ? <Navigate to="/notes" replace /> : <D
 
 const createRouter = isElectron() || isMobile() || BUILD.os !== "web" ? createHashRouter : createBrowserRouter;
 
-export const router = createRouter([
+/** Every window has the same routes. What differs is the layout around them. */
+export const createAppRouter = (layout: ReactElement) => createRouter([
     {
         path: "/",
-        element: <RootLayout />,
+        element: layout,
         errorElement: <RouteErrorBoundary />,
         children: [
             {

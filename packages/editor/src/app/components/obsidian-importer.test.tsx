@@ -42,7 +42,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/store/global.store", () => ({
-    repositories: { notes: { save: mocks.save, getAll: mocks.getAll } },
+    repositories: { notes: { save: mocks.save, getAll: mocks.getAll, list: mocks.getAll } },
     useGlobalStore: () => [{}, { notes: mocks.dispatchNotes }],
 }));
 

@@ -42,8 +42,6 @@ describe("Forge configuration", () => {
                             assert.equal("timestamp" in app, false);
                             assert.match(app.entitlements, /entitlements[.]mac[.]plist$/);
                             assert.deepEqual(optionsForFile("/out/writeme.app/Contents/MacOS/writeme"), app);
-                            const cli = "/out/writeme.app/Contents/Resources/app.asar.unpacked/packages/cli/dist/writeme";
-                            assert.match(optionsForFile(cli).entitlements, /entitlements[.]cli[.]plist$/);
                             const helper = "/out/writeme.app/Contents/Frameworks/writeme Helper (GPU).app";
                             assert.deepEqual(optionsForFile(helper), { hardenedRuntime: true });
                             assert.deepEqual(config.packagerConfig.osxNotarize, { keychainProfile: "fixture-profile" });

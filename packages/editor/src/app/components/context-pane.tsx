@@ -24,6 +24,7 @@ import {
   type WorkspaceFileReference,
 } from "@/lib/note-links";
 import { parseObsidianLink, formatObsidianLink } from "@/lib/obsidian-links";
+import { useNoteContents } from "@/lib/note-contents";
 
 type OutlineHeading = {
   id: string;
@@ -266,6 +267,8 @@ export function ContextPane({ note, notes, workspaceDirectory, open, onClose }: 
   );
 
   const linkedNotes = useMemo(() => open ? resolveNoteLinks(note, notes) : [], [note, notes, open]);
+  // backlinks and unlinked mentions are in the text of the other notes
+  const contentsReady = useNoteContents(open ? "all" : false);
   const incomingNotes = useMemo(() => open ? findIncomingNoteLinks(note, notes) : [], [note, notes, open]);
   const unresolvedLinks = useMemo(() => open ? findUnresolvedNoteLinks(note, notes) : [], [note, notes, open]);
   const unlinkedMentions = useMemo(() => open ? findUnlinkedNoteMentions(note, notes) : [], [note, notes, open]);
@@ -436,7 +439,9 @@ export function ContextPane({ note, notes, workspaceDirectory, open, onClose }: 
         )}
       </ContextSection>
       <ContextSection title="Unlinked mentions" count={unlinkedMentions.length}>
-        {unlinkedMentions.length === 0 ? (
+        {!contentsReady ? (
+          <p className="writeme-context-empty" role="status">Reading note contents…</p>
+        ) : unlinkedMentions.length === 0 ? (
           <p className="writeme-context-empty">No unlinked title or alias mentions in other notes.</p>
         ) : (
           <ul className="writeme-context-list">
@@ -619,7 +624,9 @@ export function ContextPane({ note, notes, workspaceDirectory, open, onClose }: 
       </ContextSection>
 
       <ContextSection title="Incoming links" count={incomingNotes.length}>
-        {incomingNotes.length > 0 ? (
+        {!contentsReady ? (
+          <p className="writeme-context-empty" role="status">Reading note contents…</p>
+        ) : incomingNotes.length > 0 ? (
           <ul className="writeme-context-list">
             {incomingNotes.map(({ note: source, excerpt }) => (
               <li key={source.id} className="px-2 py-1.5">

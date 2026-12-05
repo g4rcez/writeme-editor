@@ -2,7 +2,10 @@ import { type NodeViewProps, NodeViewWrapper } from "@tiptap/react";
 import type { ComponentType, ReactNode } from "react";
 import { getEditorAllNotes } from "@/lib/editor-storage";
 import { innerUrl } from "@/lib/encoding";
-import { createNoteLinkPreview, LinkPreview, NoteMentionPreview } from "./link-preview";
+import { createNoteLinkPreview, findMentionNote, LinkPreview, NoteMentionPreview } from "./link-preview";
+import { useNoteContents } from "@/lib/note-contents";
+import { useGlobalStore } from "@/store/global.store";
+import { isNoteStub, type Note } from "@/store/note";
 
 type LinkRendererProps = {
     href: string;
@@ -31,11 +34,12 @@ export const MentionNodeView = (props: NodeViewProps) => {
     const title = label || id;
     const isFileReference = id.startsWith("file:");
     const notes = getEditorAllNotes(props.editor);
-    const preview = createNoteLinkPreview(
-        notes,
-        { id, label, path: href, target: `${obsidianTarget}${obsidianSubpath}` },
-        title,
-    );
+    const target = { id, label, path: href, target: `${obsidianTarget}${obsidianSubpath}` };
+    const listed = findMentionNote(notes, target);
+    const [current] = useGlobalStore((state): Note | undefined => state.notes.find((note) => note.id === listed?.id));
+    // the hover card shows the start of the linked note
+    useNoteContents(current && isNoteStub(current) ? [current.id] : false);
+    const preview = createNoteLinkPreview(current ? [current] : notes, target, title);
     const LinkComp: LinkRenderer = props.extension.options.linkRenderer ?? DefaultLink;
     const trigger = isFileReference ? (
         <span className="mention">{title}</span>

@@ -13,7 +13,7 @@ import {
   isNoteTabForNoteId,
   isTerminalTab,
 } from "@/lib/tab-target";
-import { Note } from "./note";
+import { isNoteStub, Note } from "./note";
 import type { Tab } from "./repositories/entities/tab";
 import type { Toggle } from "./types";
 import { repositories } from "./repositories";
@@ -196,13 +196,41 @@ export const useGlobalStore = createZustandCompatStore(initialState, (get) => {
       let freshest = note;
       // an unchanged note keeps its previous object: stable identity keeps memoized views valid and lets the
       // freshly parsed copy (and its content string) be collected
-      if (existing && existing.updatedAt >= freshest.updatedAt && existing.content === freshest.content) {
+      if (existing && isNoteStub(existing) !== isNoteStub(note)) {
+        freshest = mergeStub(existing, note);
+      } else if (existing && existing.updatedAt >= freshest.updatedAt && existing.content === freshest.content) {
         freshest = existing;
       } else if (existing && existing.updatedAt > freshest.updatedAt) {freshest = existing;}
       if (current && current.updatedAt > freshest.updatedAt) {freshest = current;}
       mergedNotesMap.set(note.id, freshest);
     }
     return { notes: Array.from(mergedNotesMap.values()) };
+  };
+
+  /** Of two copies of a note where only one has content. */
+  const mergeStub = (existing: Note, incoming: Note): Note => {
+    // content that was just read is always taken
+    if (isNoteStub(existing)) {return incoming;}
+    if (incoming.updatedAt > existing.updatedAt) {return incoming;}
+    const same = existing.filePath === incoming.filePath && existing.title === incoming.title;
+    if (existing.updatedAt > incoming.updatedAt || same) {return existing;}
+    return Note.parse({ ...incoming, isStub: undefined, content: existing.content });
+  };
+
+  /**
+   * The open note is edited and saved, so it is never a stub. A stub of the open note updates it and keeps its content.
+   * A stub of another note is read from storage first, when `open` says that the caller meant to open it.
+   */
+  const withoutStub = (note: Note, open: boolean): Note | null => {
+    if (!isNoteStub(note)) {return note;}
+    const current = get.state().note;
+    if (current?.id === note.id) {return Note.parse({ ...note, isStub: undefined, content: current.content });}
+    if (open) {
+      void repositories.notes.getOne(note.id).then((saved) => {
+        if (saved) {get.patch({ note: saved, notes: updateNoteInList(saved) });}
+      });
+    }
+    return null;
   };
 
   const updateNoteInList = (note: Note) => {
@@ -302,7 +330,11 @@ export const useGlobalStore = createZustandCompatStore(initialState, (get) => {
     notes: setNotes,
     tabs: (tabs: Array<Tab>) => ({ tabs }),
     help: (help: boolean) => ({ help }),
-    setNote: (note: Note | null) => ({ note }),
+    setNote: (note: Note | null) => {
+      if (!note) {return { note };}
+      const opened = withoutStub(note, true);
+      return opened ? { note: opened } : {};
+    },
     recentNotes: (recentNotes: Array<Note>) => ({ recentNotes }),
     activeTabId: (activeTabId: string | null) => ({ activeTabId }),
     commander: (enabled: boolean, type?: CommanderType) => ({
@@ -310,17 +342,20 @@ export const useGlobalStore = createZustandCompatStore(initialState, (get) => {
     }),
     syncNoteState: (note: Note) => {
       const state = get.state();
-      const updatedNotes = state.notes.map((n) => (n.id === note.id ? note : n));
+      const opened = withoutStub(note, false);
+      const listed = opened ?? note;
+      const updatedNotes = state.notes.map((n) => (n.id === note.id ? listed : n));
       return {
-        note,
+        ...(opened ? { note: opened } : {}),
         notes: updatedNotes,
       };
     },
     syncNoteFromRepository: (note: Note) => {
       const state = get.state();
+      const opened = state.note?.id === note.id ? withoutStub(note, false) : null;
       return {
-        note: state.note?.id === note.id ? note : state.note,
-        notes: updateNoteInList(note),
+        note: opened ?? state.note,
+        notes: updateNoteInList(opened ?? note),
       };
     },
     init: async (
@@ -634,6 +669,7 @@ export const useGlobalStore = createZustandCompatStore(initialState, (get) => {
           Object.assign(Object.create(Object.getPrototypeOf(n)), n, {
             content,
             updatedAt,
+            isStub: undefined,
           });
         const notes = state.notes.map((n) => (n.id === id ? patch(n) : n));
         const note = state.note?.id === id ? patch(state.note) : state.note;
@@ -684,7 +720,7 @@ export const useGlobalStore = createZustandCompatStore(initialState, (get) => {
     selectNoteById: (noteId: string) => {
       const state = get.state();
       const cached = state.note?.id === noteId ? state.note : state.notes.find((note) => note.id === noteId);
-      if (cached) {return selectOrAddTab(cached);}
+      if (cached && !isNoteStub(cached)) {return selectOrAddTab(cached);}
       const version = ++tabSelectionVersion;
       const workspace = state.directory;
       return repositories.notes.getOne(noteId).then((note) => {

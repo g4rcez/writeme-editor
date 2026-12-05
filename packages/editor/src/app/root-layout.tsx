@@ -1,36 +1,19 @@
 import { useNotification } from "@g4rcez/components";
 import { CornersOutIcon } from "@phosphor-icons/react/dist/csr/CornersOut";
-import { Fragment, Suspense, useCallback, useEffect, useRef } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { AIDrawer } from "@/app/ai/ai-drawer";
-import { createWorkspaceAiChat } from "@/app/ai/create-ai-chat";
-import { Commander } from "@/app/commander";
-import { AddToGroupDialog } from "@/app/components/add-to-group-dialog";
 import { Alert } from "@/app/components/alert";
 import { Confirm } from "@/app/components/confirm";
-import { CreateNoteDialog } from "@/app/components/create-note-dialog";
-import { CreateTemplateDialog } from "@/app/components/create-template-dialog";
-import { CreateVariableDialog } from "@/app/components/create-variable-dialog";
-import { DirectoryBrowserDialog } from "@/app/components/directory-browser-dialog";
-import { FindReplaceBar } from "@/app/components/find-replace-bar";
-import { GitSyncDialog } from "@/app/components/git-sync-dialog";
-import { InspectJsonDialog } from "@/app/components/inspect-json-dialog";
-import { KeyboardClickHints } from "@/app/components/keyboard-click-hints";
-import { MediaPreview } from "@/app/components/media-preview";
 import { Prompt } from "@/app/components/prompt";
-import { ReadItLaterDialog } from "@/app/components/read-it-later-dialog";
-import { RecentNotesDialog } from "@/app/components/recent-notes-dialog";
-import { TasksDialog } from "@/app/components/tasks-dialog";
 import { useLayoutStore } from "@/app/contexts/layout-context";
 import { editorSearchGlobalRef, editorGlobalRef } from "@/app/editor-global-ref";
 import { usePhoneShell } from "@/app/hooks/use-is-compact";
 import { useMobileNavigation } from "@/app/hooks/use-mobile-navigation";
 import { usePwaUpdate } from "@/app/hooks/use-pwa-update";
+import { LayoutDialogs } from "@/app/layouts/layout-dialogs";
 import { MainLayout } from "@/app/layouts/main.layout";
-import { PhoneLayout } from "@/app/layouts/phone.layout";
 import { migrateWebOnlyNotesToDirectory } from "@/app/lib/open-directory-as-workspace";
 import { notificationRef } from "@/app/notification-ref";
-import { ShortcutsCommands } from "@/app/tutorial/shortcuts-commands";
 import { registerHotkeys } from "@/lib/hotkeys";
 import { isElectron } from "@/lib/is-electron";
 import { getTabNavigationHotkey, type TabNavigationShortcut } from "@/lib/keyboard-shortcuts";
@@ -49,11 +32,13 @@ import {
 } from "@/lib/tab-target";
 import { isFloatingEditorWindow } from "@/lib/window-mode";
 import { globalState, hasPendingTabPersistence, useGlobalStore } from "@/store/global.store";
-import { Note } from "@/store/note";
+import { isNoteStub, Note, toNoteStub } from "@/store/note";
 import { repositories } from "@/store/repositories";
 import { useUIStore } from "@/store/ui.store";
 import { canonicalImportPath } from "@/lib/obsidian-import";
 import { isWorkspaceDocumentFile } from "@/types/workspace-files";
+
+const PhoneLayout = lazy(() => import("@/app/layouts/phone.layout").then((m) => ({ default: m.PhoneLayout })));
 
 const waitMap = new Map<string, string>();
 
@@ -72,9 +57,6 @@ export const RootLayout = () => {
         directory: state.directory,
         terminalSessions: state.terminalSessions,
         note: state.note,
-        notes: state.notes,
-        commander: state.commander,
-        noteGroups: state.noteGroups,
     }));
     const [uiState, uiDispatch] = useUIStore((state) => ({
         alert: state.alert,
@@ -133,6 +115,7 @@ export const RootLayout = () => {
 
     const createNewAiChat = useCallback(async (): Promise<void> => {
         if (!supportsAI()) {return;}
+        const { createWorkspaceAiChat } = await import("@/app/ai/create-ai-chat");
         const chat = await createWorkspaceAiChat(state.directory);
         await dispatch.addAiChatTab(chat.id);
         navigate(`/chat?chatId=${encodeURIComponent(chat.id)}`);
@@ -236,7 +219,7 @@ export const RootLayout = () => {
                 const sync = repositories.notes.syncWorkspaceDelta?.bind(repositories.notes);
                 const load = sync
                     ? sync(globalState().notes)
-                    : repositories.notes.getAll();
+                    : repositories.notes.list();
                 void load
                     .then((notes) => {
                         if (notes) {dispatch.notes(notes);}
@@ -261,7 +244,9 @@ export const RootLayout = () => {
                         .then((fresh) => {
                             if (!fresh) {return refreshDirectory();}
                             // list only: the open note is not replaced underneath an editor that may hold edits
-                            dispatch.notes(globalState().notes.map((note) => (note.id === fresh.id ? fresh : note)));
+                            // a title-only entry stays title-only
+                            const entry = isNoteStub(known) ? toNoteStub(fresh) : fresh;
+                            dispatch.notes(globalState().notes.map((note) => (note.id === entry.id ? entry : note)));
                         })
                         .catch((error) => console.error("Failed to refresh changed note:", error));
                 }, 150),
@@ -516,30 +501,7 @@ export const RootLayout = () => {
                 <div className="quicknote-window-drag-strip" />
                 {isFloatingEditorWindow && (
                     <Fragment>
-                        <Commander
-                            note={state.note}
-                            tabs={state.tabs}
-                            dispatch={dispatch}
-                            notes={state.notes}
-                            commander={state.commander}
-                            noteGroups={state.noteGroups}
-                            terminalSessions={state.terminalSessions}
-                        />
-                        <ShortcutsCommands />
-                        <FindReplaceBar />
-                        <CreateNoteDialog />
-                        <CreateTemplateDialog />
-                        <CreateVariableDialog />
-                        <RecentNotesDialog />
-                        <ReadItLaterDialog />
-                        <AddToGroupDialog />
-                        <DirectoryBrowserDialog />
-                        <InspectJsonDialog />
-                        <TasksDialog />
-                        <GitSyncDialog />
-                        <MediaPreview />
-                        {supportsAI() && <AIDrawer />}
-                        <KeyboardClickHints />
+                        <LayoutDialogs />
                         {uiState.alert && (
                             <Alert
                                 open={uiState.alert.open}
@@ -594,33 +556,14 @@ export const RootLayout = () => {
 
     return (
         <div className="isolate flex h-screen flex-1 flex-col items-center justify-center overflow-hidden print:block print:h-auto print:overflow-visible">
-            <Fragment>
-                <Commander
-                    note={state.note}
-                    tabs={state.tabs}
-                    dispatch={dispatch}
-                    notes={state.notes}
-                    commander={state.commander}
-                    noteGroups={state.noteGroups}
-                    terminalSessions={state.terminalSessions}
-                />
-                <ShortcutsCommands />
-                <FindReplaceBar />
-                <CreateNoteDialog />
-                <CreateTemplateDialog />
-                <CreateVariableDialog />
-                <RecentNotesDialog />
-                <ReadItLaterDialog />
-                <AddToGroupDialog />
-                <DirectoryBrowserDialog />
-                <InspectJsonDialog />
-                <TasksDialog />
-                <GitSyncDialog />
-                <MediaPreview />
-                {supportsAI() && <AIDrawer />}
-                <KeyboardClickHints />
-            </Fragment>
-            {phoneShell ? <PhoneLayout /> : <MainLayout />}
+            <LayoutDialogs />
+            {phoneShell ? (
+                <Suspense fallback={null}>
+                    <PhoneLayout />
+                </Suspense>
+            ) : (
+                <MainLayout />
+            )}
             {uiState.focusMode && (
                 <button
                     type="button"

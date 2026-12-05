@@ -35,7 +35,7 @@ for (const mode of ["formatted", "markdown"] as const) {
 
     test(`saves ${mode} immediately with Ctrl/Cmd+S and clears the tab dot`, async ({ cleanPage: page }) => {
         await page.goto("/settings/editor", { waitUntil: "domcontentloaded" });
-        await page.getByRole("checkbox").first().uncheck();
+        await page.getByRole("checkbox", { name: "Autosave", exact: true }).uncheck();
         await page.getByRole("button", { name: "Save Editor", exact: true }).click();
         const confirmation = page.getByRole("dialog", { name: "Success", exact: true });
         await expect(confirmation).toBeVisible();

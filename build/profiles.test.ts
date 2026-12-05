@@ -17,7 +17,8 @@ describe("immutable distribution profiles", () => {
         (name) => {
             const profile = resolveBuildProfile(name);
             expect(FEATURE_NAMES.every((feature) => profile.features[feature])).toBe(true);
-            expect(runtimePathsForProfile(profile)).toContain("packages/cli/dist");
+            expect(runtimePathsForProfile(profile)).not.toContain("packages/cli/dist");
+            expect(runtimePathsForProfile(profile)).not.toContain("public");
             expect(runtimePathsForProfile(profile)).toContain("node_modules/node-pty");
         },
     );

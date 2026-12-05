@@ -212,6 +212,8 @@ export function platformConfig(platform: Platform, env: NodeJS.ProcessEnv = proc
     workers: 1,
     forbidOnly: Boolean(env.CI),
     retries: suite === "browser" && env.CI ? 2 : 0,
+    // the dev server loads an editor or a dialog on first use, which takes more than the default 5 seconds on CI runners
+    expect: { timeout: suite === "browser" && env.CI ? 15_000 : 5000 },
     timeout: suite === "device" ? 180_000 : suite === "native" || suite === "profiles" ? 90_000 : 60_000,
     outputDir: path.join(artifactDirectory, "results"),
     reporter: [

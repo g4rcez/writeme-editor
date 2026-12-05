@@ -48,7 +48,8 @@ export const AIDrawer = () => {
     });
 
     useEffect(() => {
-        if (aiContext && aiDrawer.isOpen && !isStreaming) {
+        // the drawer mounts when it first opens: sending before the chat and its configuration load would drop the text
+        if (aiContext && aiDrawer.isOpen && !isStreaming && !isLoading) {
             send(aiContext.selection, {
                 context: aiContext.context,
                 selection: aiContext.selection,
@@ -56,7 +57,7 @@ export const AIDrawer = () => {
             });
             globalDispatch.setAiContext(null);
         }
-    }, [aiContext, aiDrawer.isOpen, isStreaming, send]);
+    }, [aiContext, aiDrawer.isOpen, isStreaming, isLoading, send]);
 
     useEffect(() => {
         if (messages.length > 0) {

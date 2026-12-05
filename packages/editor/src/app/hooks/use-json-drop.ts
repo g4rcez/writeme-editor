@@ -25,7 +25,7 @@ export const useJsonDrop = () => {
                     const note = Note.new(title, text, "json" as any);
 
                     await repositories.notes.save(note);
-                    globalDispatch.notes(await repositories.notes.getAll());
+                    globalDispatch.notes(await repositories.notes.list());
 
                     // Open the first dropped JSON file
                     if (file === jsonFiles[0]) {

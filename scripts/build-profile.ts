@@ -46,7 +46,7 @@ if (mobile) {
     if (action !== "assets") {throw new Error("Web profiles build assets only.");}
     run(["exec", "--", "vite", "build", "--outDir", `artifacts/build-profiles/${name}`]);
 } else if (action === "package") {
-    if (profile.features.cli) {run(["run", "build:cli"]);}
+    run(["run", "build:math"]);
     const platform =
         profile.os === "macos"
             ? isStoreProfile(profile)

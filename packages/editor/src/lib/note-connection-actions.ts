@@ -9,7 +9,7 @@ import { findCompatibleNotes, getNoteAliases } from "./note-lookup";
 const creations = new Map<string, Promise<Note>>();
 
 export async function refreshConnectionNotes(): Promise<void> {
-    globalDispatch.notes(await repositories.notes.getAll());
+    globalDispatch.notes(await repositories.notes.list());
 }
 
 export function createConnectionTarget(title: string): Promise<Note> {
@@ -36,7 +36,7 @@ export function createConnectionTarget(title: string): Promise<Note> {
             note = Note.new(relativeTitle, "");
             await repositories.notes.save(note);
         }
-        globalDispatch.notes(await repositories.notes.getAll());
+        globalDispatch.notes(await repositories.notes.list());
         return note;
     })().finally(() => creations.delete(key));
     creations.set(key, creation);
@@ -61,7 +61,7 @@ export async function applyConnectionRepair(repair: ConnectionRepair): Promise<N
         target.filePath !== repair.target.filePath ||
         JSON.stringify(getNoteAliases(target)) !== JSON.stringify(getNoteAliases(repair.target))
     ) {
-        globalDispatch.notes(await repositories.notes.getAll());
+        globalDispatch.notes(await repositories.notes.list());
         throw new Error("The target note changed or was deleted. Review the refreshed suggestions.");
     }
     const request = { noteId: repair.source.id, expectedContent: repair.source.content, ...repair };
@@ -74,7 +74,7 @@ export async function applyConnectionRepair(repair: ConnectionRepair): Promise<N
         source.title !== repair.source.title ||
         source.content !== repair.source.content
     ) {
-        globalDispatch.notes(await repositories.notes.getAll());
+        globalDispatch.notes(await repositories.notes.list());
         throw new Error("The source note changed or was deleted. Review the refreshed suggestions before linking.");
     }
     const result = requestNoteLinkRepair(request);
@@ -85,7 +85,7 @@ export async function applyConnectionRepair(repair: ConnectionRepair): Promise<N
     if (result === "applied") {return null;}
     const saved = await repositories.notes.updateContentIfUnchanged(source.id, source, updated);
     if (!saved) {
-        globalDispatch.notes(await repositories.notes.getAll());
+        globalDispatch.notes(await repositories.notes.list());
         throw new Error("The source note changed. Review the refreshed suggestion before linking.");
     }
     await globalDispatch.syncNoteFromRepository(saved);

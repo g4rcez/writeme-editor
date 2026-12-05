@@ -3,6 +3,7 @@ import { CircleNotchIcon } from "@phosphor-icons/react";
 import { EditorContent, EditorContext, useEditor, type Editor as TipTapEditor } from "@tiptap/react";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COPY_EVENT_DISPATCHED, COPY_EVENT_FINISHED, COPY_EVENT_STARTED } from "@/ipc/copy-event";
+import { withSavedEnding } from "@/lib/markdown-file-ending";
 import { getEditorMarkdown, setEditorAllNotesSource, setEditorNote } from "@/lib/editor-storage";
 import { YAML } from "@/lib/encoding";
 import { isElectron } from "@/lib/is-electron";
@@ -16,7 +17,7 @@ import { findCompatibleNote } from "@/lib/note-lookup";
 import { supportsAI, isMobile } from "@/lib/platform";
 import { tiptapToHtml } from "@/lib/render-tiptap-to-html";
 import { globalState as readGlobalState, useGlobalStore } from "@/store/global.store";
-import { Note } from "@/store/note";
+import { isNoteStub, Note } from "@/store/note";
 import { repositories } from "@/store/repositories";
 import { SettingsService } from "@/store/settings";
 import { uiDispatch } from "@/store/ui.store";
@@ -48,6 +49,7 @@ import { useVimConfiguration } from "./vim/use-vim-configuration";
 import { useVimSettings } from "./vim/use-vim-settings";
 import { createTiptapWritingEditorAdapter } from "./writing-assistant/tiptap-adapter";
 import { WritingAssistant } from "./writing-assistant/writing-assistant";
+import { useNoteContents } from "@/lib/note-contents";
 
 const useCopyEvents = (editor: TipTapEditor | null) => {
     const monitoring = useRef(false);
@@ -123,10 +125,13 @@ export type EditorMode = "formatted" | "markdown";
 
 async function saveEditorDraft(expected: Note, content: string, dispatch: GlobalDispatch): Promise<Note> {
     const current = await repositories.notes.getOne(expected.id);
-    const saved =
-        current && current.deletedAt == null && current.title === expected.title && current.content === expected.content
-            ? await repositories.notes.updateContentIfUnchanged(expected.id, current, content)
-            : null;
+    const unchangedElsewhere =
+        current && current.deletedAt == null && current.title === expected.title && current.content === expected.content;
+    // nothing to write, as after a layout change; a change made elsewhere is still reported below
+    if (unchangedElsewhere && content === current.content) {return current;}
+    const saved = unchangedElsewhere
+        ? await repositories.notes.updateContentIfUnchanged(expected.id, current, content)
+        : null;
     if (!saved) {
         throw new Error(
             "This note changed in another editor or was deleted. Your draft is still here and has not overwritten the saved note. Copy your draft before reloading to reconcile the changes.",
@@ -792,16 +797,16 @@ const TiptapEditorCore = memo(
                     uiDispatch.setEditorSaveStatus("saving", noteRef.current?.id ?? id);
                     try {
                         setSaveError(null);
+                        let written = markdown;
                         if (onSave) {
                             await onSave(markdown);
                         } else if (savingNote) {
-                            persistedNoteRef.current = await saveEditorDraft(
-                                persistedNoteRef.current ?? savingNote,
-                                markdown,
-                                dispatch,
-                            );
+                            const expected = persistedNoteRef.current ?? savingNote;
+                            // the formatted editor drops the note's final newline
+                            written = withSavedEnding(expected.content, markdown);
+                            persistedNoteRef.current = await saveEditorDraft(expected, written, dispatch);
                         }
-                        persistedContentRef.current = markdown;
+                        persistedContentRef.current = written;
                         if (editor.isDestroyed || getCurrentMarkdown() === markdown) {dirty.current = false;}
                         uiDispatch.setEditorSaveStatus(dirty.current ? "unsaved" : "saved", noteRef.current?.id ?? id);
                     } catch (error) {
@@ -1244,8 +1249,11 @@ export const Editor = (props: {
     const requestedMode = props.mode ?? settings.editorMode;
     const mode = isLatexFilePath(props.note?.filePath) ? "markdown" : requestedMode;
     const vimMode = props.vimMode ?? vimSettings.enabled;
+    // an editor saves what it shows, so it waits for a note from a list to be read
+    const stub = isNoteStub(props.note);
+    useNoteContents(stub ? [props.note!.id] : false);
 
-    if (props.content === undefined) {
+    if (props.content === undefined || stub) {
         return <div className="flex items-center justify-center">Loading...</div>;
     }
 

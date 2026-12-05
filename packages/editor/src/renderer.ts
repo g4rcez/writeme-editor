@@ -1,4 +1,5 @@
 import "./index.css";
-import { main } from "./app/main";
+import { isQuickNoteWindow } from "./lib/window-mode";
 
-main();
+// quick note windows have their own entry, so they do not load the full app layout
+void (isQuickNoteWindow ? import("./app/quick-entry") : import("./app/main-entry"));

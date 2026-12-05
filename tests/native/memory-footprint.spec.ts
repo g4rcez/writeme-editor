@@ -19,7 +19,7 @@ test("stays inside the memory budget", async () => {
     // soft expectations: every budget is evaluated and reported, even when an earlier one fails
     await test.step("does not load the heavy editor libraries at startup", () => {
         expect.soft(result.bundle.heavyChunksAtStartup).toEqual([]);
-        expect.soft(result.bundle.startupJsKB).toBeLessThan(12_000);
+        expect.soft(result.bundle.startupJsKB).toBeLessThan(3000);
     });
 
     await test.step("reads each workspace file once on startup, not twice", () => {

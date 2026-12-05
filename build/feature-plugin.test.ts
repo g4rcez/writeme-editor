@@ -78,6 +78,7 @@ describe("compiled capability removal", () => {
             "ipc/terminal.ipc.ts",
             "ipc/execution.ipc.ts",
             "ipc/git.ipc.ts",
+            "main-process/cli-install-app.ts",
             "main-process/cli-installer.ts",
             "main-process/cli-server.ts",
             "lib/meeting-installer.ts",
