@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { Note, NoteType } from "../../packages/editor/src/store/note";
 
 type DrawingElement = { type: string; width: number; height: number; isDeleted: boolean };
@@ -64,6 +64,8 @@ for (const embedded of [false, true]) {
                 { ...note },
             );
             await page.goto(`/note/${note.id}`);
+            // a reload while parts of the app are still downloading reports their imports as page errors
+            await page.waitForLoadState("networkidle");
             await page.reload();
         }
         if (embedded) {
@@ -128,6 +130,7 @@ for (const embedded of [false, true]) {
         if (!embedded) {expect(saved.appState).toMatchObject(drawingViewport);}
         await page.waitForTimeout(1200);
         expect(await readDrawing(page, embedded)).toEqual(saved);
+        await page.waitForLoadState("networkidle");
         await page.reload();
         await expect(canvas).toBeVisible();
         expect(await readDrawing(page, embedded)).toEqual(saved);
