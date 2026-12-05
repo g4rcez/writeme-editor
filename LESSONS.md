@@ -135,3 +135,19 @@ The store refuses to make a stub the open note, and the repository reads the con
 On-demand editor and dialog chunks also load on first use, 200 to 350 requests against the dev server, so the browser suite allows 15 seconds per assertion on CI.
 
 **To reproduce a slow machine:** throttle the CPU with the CDP command `Emulation.setCPUThrottlingRate`.
+
+---
+
+## Suspense: Do Not Add a Boundary Above an Editor That Is Already Mounted
+
+**Rule:** Never wrap a layout in `<Suspense>` to load it lazily when an editor lives inside it and nothing between them has its own boundary.
+
+**Why this matters:** Anything lazy that suspends later then hides the whole layout. React runs the effects again when it reappears, before TipTap has mounted its view, and `editor.view.dom` throws. A lazy `PhoneLayout` made every note with an embedded drawing crash after a reload on phones. The desktop layout had no such boundary, so only the mobile suite showed it. Run `--platform ios --suite mobile` after changing what loads lazily.
+
+---
+
+## TipTap Autofocus on Android and iOS
+
+**Rule:** Let the document be complete before the autofocus (see `onMount` in `editor.tsx`).
+
+**Why this matters:** On those platforms the focus command focuses the element at once. The focus event dispatches a transaction while the command still holds its own, and a plugin that adds to the document, such as the trailing paragraph after a final code block, makes it throw "Applying a mismatched transaction". The editor's `create` callback then never runs.
