@@ -123,3 +123,13 @@ useEffect(() => {
 - To refresh a list: `repositories.notes.list()`. Use `getAll()` only when the content is needed, because it reads every file.
 
 The store refuses to make a stub the open note, and the repository reads the content back before it saves a stub. Do not rely on these for text you derived from a stub: content that is not empty is saved as it is.
+
+---
+
+## Dynamic Entry: `load` No Longer Means the App Is Running
+
+**Rule:** In browser tests, import `test` from `./fixtures`, which makes `goto` and `reload` wait until the app is on screen.
+
+**Why this matters:** `renderer.ts` imports the app entry with `import()`, so that quick note windows do not load the full layout. `DOMContentLoaded` and `load` then fire before any app code has run, and top-level `await` does not change that. Assertions with a 5 second timeout had to cover the whole boot: they passed on a fast machine and failed in about 40% of the tests on CI.
+
+**To reproduce a slow machine:** throttle the CPU with the CDP command `Emulation.setCPUThrottlingRate`.
