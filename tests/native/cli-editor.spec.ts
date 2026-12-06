@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -32,6 +32,10 @@ test("CLI wait mode saves prompt edits to the source file and releases on tab cl
         await mkdir(videoDirectory, { recursive: true });
         if (process.platform !== "win32") {await symlink("writeme-dev", path.join(appData, "writeme"));}
         await writeFile(promptFile, "Original prompt text.\n", "utf8");
+        // without it the test would only see that no file ever opens
+        await access(cliPath).catch(() => {
+            throw new Error(`The CLI is not built, run npm run build:cli: ${cliPath}`);
+        });
         await writeFile(
             bootstrap,
             `const { app } = require("electron");\napp.setPath("appData", ${JSON.stringify(appData)});\napp.setPath("userData", ${JSON.stringify(userData)});\nrequire(${JSON.stringify(entry)});\n`,

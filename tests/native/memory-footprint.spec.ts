@@ -11,6 +11,7 @@ import { runScenarios, type ScenarioResult } from "../helpers/memory-scenarios";
  * `scripts/measure-memory.mts` produces the A/B numbers behind these limits.
  */
 test("stays inside the memory budget", async () => {
+    test.skip(process.platform === "win32", "The harness reads process memory with ps");
     test.setTimeout(10 * 60_000);
     const result: ScenarioResult = await runScenarios(currentBuild());
     const files = result.workspace.notes + result.workspace.bigNotes;

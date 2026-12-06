@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { readFile } from "node:fs/promises";
 
 async function importMarkdown(page: Page, title: string, content: string): Promise<void> {
@@ -67,7 +67,14 @@ test("imports, edits, saves on backgrounding and exports a note offline", async 
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export note", exact: true }).click();
     expect((await download).suggestedFilename()).toBe("Mobile note.md");
-    await page.context().setOffline(true);
+    // a native app carries its files: cut the network, but keep serving the parts of the app that load later
+    const origin = new URL(page.url()).origin;
+    await page.route("**/*", (route) => {
+        const url = new URL(route.request().url());
+        return url.origin === origin && url.pathname.startsWith("/assets/")
+            ? route.continue()
+            : route.abort("internetdisconnected");
+    });
     await page.getByRole("button", { name: "New note", exact: true }).first().click();
     const dialog = page.getByRole("dialog", { name: "Create new note" });
     await dialog.getByTitle("Note title").fill("Offline note");

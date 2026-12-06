@@ -4,6 +4,13 @@ function route(page: Page, pathname: string): Promise<unknown> {
     return page.goto(`/#${pathname}`);
 }
 
+/** The home of a phone is the notes list; the desktop builds open on the dashboard. */
+const home = (page: Page) =>
+    page.getByRole("heading", {
+        name: /^(?:ios|android)-/.test(test.info().project.name) ? "All notes" : "Your notes, ready when you are.",
+        exact: true,
+    });
+
 test("keeps Vim editing in both editors and ignores stored init.ts in restricted builds", async ({ page, request }) => {
     const response = await request.get("/writeme-build-renderer.json");
     const manifest = await response.json();
@@ -103,7 +110,7 @@ test("distribution controls routes, commands and runnable code while preserving 
     if (store) {expect(manifest.excludedModules).toContain("packages/editor/src/lib/run-javascript.ts");}
 
     await route(page, "/");
-    await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
+    await expect(home(page)).toBeVisible();
     await route(page, "/settings/ai");
     if (store) {await expect(page.getByRole("heading", { name: "Not found", exact: true })).toBeVisible();}
     else {await expect(page.getByRole("heading", { name: "AI", exact: true })).toBeVisible();}
@@ -121,7 +128,7 @@ test("distribution controls routes, commands and runnable code while preserving 
     if (store) {
         for (const pathname of ["/chat", "/oauth/callback", "/terminal/saved-session"]) {
             await route(page, pathname);
-            await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
+            await expect(home(page)).toBeVisible();
         }
         await page.evaluate(() => {
             localStorage.setItem("WRITEME_ENABLE_FEATURES", "ai,terminal,codeExecution,vimScripts");

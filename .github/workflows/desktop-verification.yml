@@ -72,6 +72,9 @@ jobs:
               run: npm run build --workspace @writeme.dev/mcp
             - name: Build distributables and package once
               run: npm run make
+            # the app does not ship the CLI, and the native scenarios drive the one built from this checkout
+            - name: Build the CLI
+              run: npm run build:cli
             - name: Verify all native scenarios
               if: matrix.platform != 'linux'
               run: npm run test:e2e -- --platform ${{ matrix.platform }} --suite native

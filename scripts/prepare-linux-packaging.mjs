@@ -16,4 +16,15 @@ if (process.platform === "linux" && supportedArchitecture) {
             )
             .map((filename) => fs.rm(path.join(prebuildsPath, filename), { force: true })),
     );
+
+    // rpm 4.20 and later run %install in a folder of their own, where the template's relative `usr/*` matches nothing.
+    // The packager stages the files in <topdir>/BUILD/usr and offers no way to replace its template.
+    const specPath = path.resolve("node_modules/electron-installer-redhat/resources/spec.ejs");
+    const spec = await fs.readFile(specPath, "utf8");
+    const relative = " usr/* %{buildroot}/usr/";
+    const absolute = " %{_topdir}/BUILD/usr/* %{buildroot}/usr/";
+    if (!spec.includes(absolute)) {
+        if (!spec.includes(relative)) {throw new Error(`The RPM template changed, check ${specPath}`);}
+        await fs.writeFile(specPath, spec.replace(relative, absolute));
+    }
 }
