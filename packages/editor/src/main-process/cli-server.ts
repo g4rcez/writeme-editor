@@ -41,8 +41,18 @@ function getSocketPath(): string {
 export function startCliServer(mainWindow: BrowserWindow, options: CliServerOptions = {}): void {
     windowRef = mainWindow;
     cliServerOptions = options;
-    mainWindow.webContents.on("did-start-loading", () => {
-        readyWebContentsIds.delete(mainWindow.webContents.id);
+    // Only a new main-frame document discards the renderer's ready handshake. `did-start-loading` also fires for in-page
+    // (hash) navigations and subframes: the renderer stays mounted and never announces readiness again, so clearing
+    // on it left every CLI open queued forever.
+    mainWindow.webContents.on("did-start-navigation", (details) => {
+        if (details.isMainFrame && !details.isSameDocument) {
+            readyWebContentsIds.delete(mainWindow.webContents.id);
+        }
+    });
+    mainWindow.webContents.on("did-stop-loading", () => {
+        if (readyWebContentsIds.has(mainWindow.webContents.id)) {
+            flushPendingRendererSends(mainWindow.webContents.id);
+        }
     });
     const socketPath = getSocketPath();
 
@@ -82,17 +92,19 @@ export function startCliServer(mainWindow: BrowserWindow, options: CliServerOpti
     });
 }
 
+function flushPendingRendererSends(webContentsId: number): void {
+    const ready = pendingRendererSends.filter((pending) => pending.webContentsId === webContentsId);
+    if (ready.length === 0) {return;}
+    for (const pending of ready) {
+        pendingRendererSends.splice(pendingRendererSends.indexOf(pending), 1);
+    }
+    for (const pending of ready) {pending.send();}
+}
+
 export function markCliRendererReady(webContents: WebContents, workspacePath: string | null): void {
     readyWebContentsIds.add(webContents.id);
     workspacePathByWebContentsId.set(webContents.id, workspacePath);
-    for (let index = pendingRendererSends.length - 1; index >= 0; index--) {
-        const pending = pendingRendererSends[index];
-        if (!pending) {continue;}
-        if (pending.webContentsId === webContents.id) {
-            pendingRendererSends.splice(index, 1);
-            pending.send();
-        }
-    }
+    flushPendingRendererSends(webContents.id);
 }
 
 function sendToRendererWhenReady(targetWindow: BrowserWindow, channel: string, payload: Record<string, unknown>): void {
@@ -158,6 +170,10 @@ function handleCliMessage(socket: net.Socket, msg: CliMessage): void {
         windowRef.focus();
 
         if (filePath) {
+            // The user named this exact path on the command line, so the renderer may read it even outside the
+            // workspace (an image or note anywhere on disk). Plain opens keep the grant for the app session since the
+            // socket closes at once; `--wait` ties it to the connection below.
+            allowCliEditorFile(requestId, filePath);
             sendToRendererWhenReady(windowRef, "app:open-file", {
                 filePath,
                 wait,
@@ -167,7 +183,6 @@ function handleCliMessage(socket: net.Socket, msg: CliMessage): void {
 
         if (wait && filePath) {
             waitConnections.set(requestId, { socket });
-            allowCliEditorFile(requestId, filePath);
             socket.once("close", () => {
                 if (waitConnections.get(requestId)?.socket === socket) {
                     waitConnections.delete(requestId);

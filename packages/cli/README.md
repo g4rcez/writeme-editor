@@ -26,6 +26,8 @@ writeme open /path/to/folder
 writeme /path/to/note.md
 ```
 
+`writeme <file>` opens a file according to its type: Markdown, LaTeX and plain text open as notes, JSON opens as a JSON note, and images, videos and PDFs open in the media preview. Files outside the current workspace open too; Writeme only reads the exact path you passed. With `--wait` every file opens as an editable note, so `$EDITOR` keeps working for any filename.
+
 `math-cli` starts the interactive math REPL directly; `writeme math` remains available as an alias. `writeme .` opens the working directory as a vault. To use Writeme for prompt editing in terminal coding agents, configure the standard external-editor variables before starting the agent:
 
 ```sh

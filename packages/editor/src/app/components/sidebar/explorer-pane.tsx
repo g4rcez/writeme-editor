@@ -8,32 +8,14 @@ import { useNavigate } from "react-router-dom";
 import type { TreeNode } from "@/types/tree";
 import { useLayoutStore } from "@/app/contexts/layout-context";
 import { migrateWebOnlyNotesToDirectory } from "@/app/lib/open-directory-as-workspace";
+import { MEDIA_EXTENSION_MAP, type MediaExtension } from "@/lib/file-kind";
 import { isElectron } from "@/lib/is-electron";
 import { globalDispatch, repositories, useGlobalStore } from "@/store/global.store";
 import { Note, NoteType } from "@/store/note";
-import { useUIStore, type MediaSource } from "@/store/ui.store";
+import { useUIStore } from "@/store/ui.store";
 import { getWorkspaceDocumentTitle, isWorkspaceDocumentFile } from "@/types/workspace-files";
 import { NoteListSidebar } from "../note-list/note-list-sidebar";
 import { TreeView, type TreeCreateRequest } from "../tree-view";
-
-type Mime = { mediaType: MediaSource["type"]; mimeType: string };
-
-const MEDIA_EXTENSION_MAP = {
-    ".bmp": { mediaType: "image", mimeType: "image/bmp" },
-    ".gif": { mediaType: "image", mimeType: "image/gif" },
-    ".mp4": { mediaType: "video", mimeType: "video/mp4" },
-    ".ogg": { mediaType: "video", mimeType: "video/ogg" },
-    ".png": { mediaType: "image", mimeType: "image/png" },
-    ".jpg": { mediaType: "image", mimeType: "image/jpeg" },
-    ".jpeg": { mediaType: "image", mimeType: "image/jpeg" },
-    ".webm": { mediaType: "video", mimeType: "video/webm" },
-    ".webp": { mediaType: "image", mimeType: "image/webp" },
-    ".pdf": { mediaType: "pdf", mimeType: "application/pdf" },
-    ".svg": { mediaType: "image", mimeType: "image/svg+xml" },
-    ".mov": { mediaType: "video", mimeType: "video/quicktime" },
-} satisfies Record<string, Mime>;
-
-type EXTENSION_TYPE = keyof typeof MEDIA_EXTENSION_MAP;
 
 export const ExplorerPane = () => {
     const [state] = useGlobalStore();
@@ -189,17 +171,17 @@ export const ExplorerPane = () => {
                 globalDispatch.notes(updatedNotes);
             }
             navigate(`/note/${note.id}`);
-        } else if (node.type === "file" && node.extension && MEDIA_EXTENSION_MAP[node.extension as EXTENSION_TYPE]) {
+        } else if (node.type === "file" && node.extension && MEDIA_EXTENSION_MAP[node.extension as MediaExtension]) {
             const parentDir = node.path.substring(0, node.path.lastIndexOf("/"));
             const dirResult = await window.electronAPI.fs.readDir(parentDir);
             const siblingMediaFiles = (dirResult?.entries ?? []).filter(
                 (entry) =>
-                    entry.type === "file" && entry.extension && MEDIA_EXTENSION_MAP[entry.extension as EXTENSION_TYPE],
+                    entry.type === "file" && entry.extension && MEDIA_EXTENSION_MAP[entry.extension as MediaExtension],
             );
             const sources = (
                 await Promise.all(
                     siblingMediaFiles.map(async (sibling) => {
-                        const { mediaType, mimeType } = MEDIA_EXTENSION_MAP[sibling.extension! as EXTENSION_TYPE];
+                        const { mediaType, mimeType } = MEDIA_EXTENSION_MAP[sibling.extension! as MediaExtension];
                         const result = await window.electronAPI.fs.readBinaryFile(sibling.path);
                         if (!result || result.success === false || !result.data) {return null;}
                         const blobUrl = URL.createObjectURL(
