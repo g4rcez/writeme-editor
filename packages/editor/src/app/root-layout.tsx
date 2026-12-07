@@ -16,6 +16,7 @@ import { PhoneLayout } from "@/app/layouts/phone.layout";
 import { migrateWebOnlyNotesToDirectory } from "@/app/lib/open-directory-as-workspace";
 import { notificationRef } from "@/app/notification-ref";
 import { registerHotkeys } from "@/lib/hotkeys";
+import { classifyFile } from "@/lib/file-kind";
 import { isElectron } from "@/lib/is-electron";
 import { getTabNavigationHotkey, type TabNavigationShortcut } from "@/lib/keyboard-shortcuts";
 import { clearSuppressedNoteRouteTabOpens, suppressNoteRouteTabOpen } from "@/lib/note-route-tab-open-suppression";
@@ -33,7 +34,7 @@ import {
 } from "@/lib/tab-target";
 import { isFloatingEditorWindow } from "@/lib/window-mode";
 import { globalState, hasPendingTabPersistence, useGlobalStore } from "@/store/global.store";
-import { isNoteStub, Note, toNoteStub } from "@/store/note";
+import { isNoteStub, Note, NoteType, toNoteStub } from "@/store/note";
 import { repositories } from "@/store/repositories";
 import { useUIStore } from "@/store/ui.store";
 import { canonicalImportPath } from "@/lib/obsidian-import";
@@ -150,6 +151,21 @@ export const RootLayout = () => {
         if (!isElectron()) {return;}
         return window.electronAPI.onOpenFile(async ({ filePath, wait, requestId }) => {
             try {
+                // `--wait` is the external-editor contract ($EDITOR): the file must open as an editable note
+                // whatever its extension, so only plain opens are routed by file type.
+                const fileKind = wait ? ({ kind: "text" } as const) : classifyFile(filePath);
+                const basename = filePath.split(/[\\/]/).pop() ?? filePath;
+                if (fileKind.kind === "media") {
+                    const result = await window.electronAPI.fs.readBinaryFile(filePath);
+                    if (!result?.success || !result.data) {
+                        throw new Error(result?.error ?? "Failed to read file");
+                    }
+                    const blob = new Blob([result.data as BlobPart], { type: fileKind.mimeType });
+                    uiDispatch.openMediaPreview([
+                        { src: URL.createObjectURL(blob), type: fileKind.mediaType, title: basename },
+                    ]);
+                    return;
+                }
                 const existing = await window.electronAPI.db.notes.getByFilePath(filePath);
                 let noteId: string;
                 if (existing) {
@@ -159,9 +175,9 @@ export const RootLayout = () => {
                     if (!result?.success || typeof result.content !== "string") {
                         throw new Error(result?.error ?? "Failed to read file");
                     }
-                    const basename = filePath.split(/[\\/]/).pop() ?? filePath;
                     const title = basename.replace(/\.[^.]+$/, "");
-                    const note = Note.new(title, result.content);
+                    const noteType = fileKind.kind === "json" ? NoteType.json : undefined;
+                    const note = Note.new(title, result.content, noteType);
                     note.setFilePath(filePath, result.lastModified ? new Date(result.lastModified) : new Date());
                     note.fileSize = typeof result.fileSize === "number" ? result.fileSize : result.content.length;
                     await repositories.notes.save(note);

@@ -16,6 +16,12 @@ const usage = `Usage:
 Open the current directory as a vault:
   writeme .
 
+Open a file according to its type:
+  writeme notes.md        markdown, LaTeX and text open as notes
+  writeme data.json       JSON opens as a JSON note
+  writeme photo.png       images, videos (mp4, mov, webm) and PDFs open in the preview
+  Combined with --wait, every file opens as an editable note.
+
 Use Writeme as an external editor for CLI prompts (Claude Code, Codex, Pi):
   export EDITOR="writeme --wait"
   export VISUAL="$EDITOR"
