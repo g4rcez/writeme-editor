@@ -25,9 +25,14 @@ function createWindow(id: number) {
     return { webContents, show: vi.fn(), focus: vi.fn() };
 }
 
+// Mirrors getSocketPath() in cli-server.ts: a named pipe on Windows, a socket file in the user data directory elsewhere.
+function getSocketPath(): string {
+    return process.platform === "win32" ? String.raw`\\.\pipe\writeme-cli` : path.join(userData.dir, "writeme.sock");
+}
+
 function sendOpenFile(filePath: string): Promise<string> {
     return new Promise((resolve, reject) => {
-        const socket = net.createConnection(path.join(userData.dir, "writeme.sock"));
+        const socket = net.createConnection(getSocketPath());
         let reply = "";
         socket.on("connect", () =>
             socket.write(JSON.stringify({ action: "open-file", filePath, wait: false, requestId: filePath }) + "\n"),
@@ -40,10 +45,21 @@ function sendOpenFile(filePath: string): Promise<string> {
     });
 }
 
+function canConnect(): Promise<boolean> {
+    return new Promise((resolve) => {
+        const socket = net.createConnection(getSocketPath());
+        socket.on("connect", () => {
+            socket.destroy();
+            resolve(true);
+        });
+        socket.on("error", () => resolve(false));
+    });
+}
+
+// Connecting works for both socket files and Windows named pipes, unlike checking that a file exists.
 async function waitForServer(): Promise<void> {
-    const socketPath = path.join(userData.dir, "writeme.sock");
-    for (let attempt = 0; attempt < 50; attempt++) {
-        if (fs.existsSync(socketPath)) {return;}
+    for (let attempt = 0; attempt < 100; attempt++) {
+        if (await canConnect()) {return;}
         await new Promise((resolve) => setTimeout(resolve, 20));
     }
     throw new Error("CLI server did not start");
