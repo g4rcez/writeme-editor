@@ -27,9 +27,11 @@ function readTextSelection(page: HTMLElement | null, text: HTMLElement | null): 
             clampUnit(rect.height / box.height),
         ]);
     }
+    const first = rects[0];
     const last = rects.at(-1);
-    if (!last) {return null;}
-    return { rects, left: last[0] + last[2], top: last[1] + last[3] };
+    if (!first || !last) {return null;}
+    // Anchored above the selection: iOS draws its own callout below it.
+    return { rects, left: last[0] + last[2], top: first[1] };
 }
 
 export function PdfPage({

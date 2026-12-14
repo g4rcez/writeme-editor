@@ -310,7 +310,7 @@
 .wm-pdf-highlight-action {
     position: absolute;
     z-index: 3;
-    transform: translate(-100%, 0.5rem);
+    transform: translate(-100%, calc(-100% - 0.5rem));
 }
 .wm-pdf-loading {
     @apply absolute inset-0 z-2 flex items-center justify-center bg-card-background p-6 text-foreground;
