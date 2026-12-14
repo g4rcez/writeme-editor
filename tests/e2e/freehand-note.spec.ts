@@ -5,6 +5,9 @@ import { expectCanvasZoomShortcuts, expectCanvasZoomWheel } from "../helpers/can
 import { navigateHome } from "../helpers/handwriting";
 import { expect, goHome, test } from "./fixtures";
 
+// iPadOS reports a fingertip as a contact about 64px wide.
+const FINGERTIP = { radiusX: 32, radiusY: 32 };
+
 async function closeWorkspaceMenu(page: Page): Promise<void> {
     const close = page.getByRole("button", { name: "Close workspace menu", exact: true });
     if (await close.isVisible()) {
@@ -485,7 +488,7 @@ test.describe("sticky note links", () => {
         await expect.poll(async () => (await readNotebook(page)).pages[0]!.links![0]!.y).toBeGreaterThan(initial.y);
         const penPosition = (await readNotebook(page)).pages[0]!.links![0]!;
         let currentBounds = (await handle.boundingBox())!;
-        const touchPoint = { x: currentBounds.x + 22, y: currentBounds.y + 22, id: 1, radiusX: 2, radiusY: 2 };
+        const touchPoint = { x: currentBounds.x + 22, y: currentBounds.y + 22, id: 1, ...FINGERTIP };
         await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touchPoint] });
         await session.send("Input.dispatchTouchEvent", {
             type: "touchMove",
@@ -933,8 +936,10 @@ test.describe("tablet handwriting", () => {
             type: "touchMove",
             touchPoints: [{ ...first, x: first.x + 40 }],
         });
-        await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(1);
+        const live = page.locator("[data-live-ink] [data-ink-stroke]");
+        await expect(live).toHaveCount(1);
         await session.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+        await expect(live).toHaveCount(0);
         await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(0);
         await page.touchscreen.tap(first.x, first.y);
         await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(1);
@@ -1016,6 +1021,59 @@ test.describe("tablet handwriting", () => {
         await expect(page.locator(".wm-save-state output")).toHaveText("Saved");
         await page.reload();
         await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(1);
+    });
+
+    test("pans and writes with an iPad-sized fingertip @chromium-input", async ({ cleanPage: page }) => {
+        await createHandwrittenNote(page);
+        const canvas = page.getByLabel("Handwriting canvas", { exact: true });
+        const bounds = (await canvas.boundingBox())!;
+        const scrollTop = () => canvas.evaluate((element) => element.closest(".wm-paper-viewport")!.scrollTop);
+        const session = await page.context().newCDPSession(page);
+        const start = { x: bounds.x + 100, y: bounds.y + 320, id: 1, ...FINGERTIP };
+        async function swipeUp(): Promise<void> {
+            await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+            await session.send("Input.dispatchTouchEvent", {
+                type: "touchMove",
+                touchPoints: [{ ...start, y: start.y - 120 }],
+            });
+            await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        }
+        await swipeUp();
+        await expect.poll(scrollTop).toBeGreaterThan(0);
+        await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(0);
+        await enableTouchDrawing(page);
+        await swipeUp();
+        await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(1);
+        await session.detach();
+    });
+
+    test("writes a stroke without touching the committed paper until it is lifted", async ({ cleanPage: page }) => {
+        await createHandwrittenNote(page);
+        await draw(page, 220);
+        const canvas = page.getByLabel("Handwriting canvas", { exact: true });
+        const bounds = (await canvas.boundingBox())!;
+        await page.mouse.move(bounds.x + 80, bounds.y + 320);
+        await page.mouse.down();
+        await canvas.evaluate((element) => {
+            const paper = window as unknown as { paperMutations: number };
+            paper.paperMutations = 0;
+            new MutationObserver((records) => {
+                paper.paperMutations += records.length;
+            }).observe(element, { attributes: true, childList: true, subtree: true });
+        });
+        await page.mouse.move(bounds.x + 260, bounds.y + 360, { steps: 20 });
+        await expect(page.locator("[data-live-ink] [data-ink-stroke]")).toHaveCount(1);
+        expect(await page.evaluate(() => (window as unknown as { paperMutations: number }).paperMutations)).toBe(0);
+        await page.mouse.up();
+        await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(2);
+        await expect(page.locator("[data-live-ink] [data-ink-stroke]")).toHaveCount(0);
+    });
+
+    test("saves a waiting stroke as soon as the app is paused", async ({ cleanPage: page }) => {
+        await createHandwrittenNote(page);
+        await draw(page);
+        await page.evaluate(() => window.dispatchEvent(new Event("writeme:mobile-pause")));
+        await expect.poll(async () => (await readNotebook(page)).pages[0]?.strokes.length, { timeout: 500 }).toBe(1);
     });
 
     for (const theme of ["dark", "light"]) {
