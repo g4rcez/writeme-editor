@@ -5,6 +5,7 @@ import { Extension, Node, mergeAttributes, type Editor } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { useRef, useState } from "react";
+import { scrollToPos } from "@/lib/editor-scroll";
 
 type FootnoteEntry = {
     definition?: { position: number; text: string };
@@ -34,15 +35,7 @@ function buildFootnoteIndex(doc: ProseMirrorNode): Map<string, FootnoteEntry> {
 
 function scrollToPosition(editor: Editor, position: number): void {
     requestAnimationFrame(() => {
-        const container = document.getElementById("main-scroll-container");
-        if (!container || editor.isDestroyed) {return;}
-        try {
-            const coords = editor.view.coordsAtPos(position);
-            const rect = container.getBoundingClientRect();
-            container.scrollTop = Math.max(0, container.scrollTop + coords.top - rect.top - rect.height / 3);
-        } catch {
-            return;
-        }
+        if (!editor.isDestroyed) {scrollToPos(editor.view, position);}
     });
 }
 

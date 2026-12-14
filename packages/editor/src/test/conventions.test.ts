@@ -65,4 +65,30 @@ describe("source conventions", () => {
         expect(versions).toEqual([...new Set(versions)].sort((a, b) => a - b));
         expect(schema).not.toMatch(/\.stores\(\{[^}]*:\s*null\b/);
     });
+
+    it("scrolling to a document position goes through scrollToPos", () => {
+        const manual = sources
+            .filter(({ text }) => /coordsAtPos/.test(text) && /\.scrollTop\s*=[^=]|\.scrollTo\(/.test(text))
+            .map(({ file }) => file);
+        expect(manual).toEqual(["lib/editor-scroll.ts"]);
+    });
+
+    it("components load stub notes with useNoteContents, not with their own fetch", () => {
+        // A fetch of its own never puts the content back in the store, so every view reads the file again.
+        const handRolled = sources
+            .filter(({ file }) => file.startsWith("app/components/"))
+            .filter(({ text }) => /\bisNoteStub\b/.test(text) && /\bnotes\.getOne\(/.test(text))
+            .map(({ file }) => file);
+        expect(handRolled).toEqual([]);
+    });
+
+    it("every Mod shortcut of an editor extension is listed in the command reference", () => {
+        const reference = sources.find(({ file }) => file === "app/tutorial/command-reference.ts")?.text ?? "";
+        const listed = new Set([...reference.matchAll(/keyboard\("([^"]+)"/g)].map((match) => match[1]?.toLowerCase()));
+        const missing = sources
+            .filter(({ file }) => file.startsWith("app/"))
+            .flatMap(({ text }) => [...text.matchAll(/["'](Mod-[\w-]+)["']\s*:/g)].map((match) => match[1] ?? ""))
+            .filter((key) => !listed.has(key.replaceAll("-", "+").toLowerCase()));
+        expect(missing).toEqual([]);
+    });
 });
