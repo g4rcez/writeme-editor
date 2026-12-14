@@ -20,6 +20,22 @@ const stroke: InkStroke = {
 };
 
 describe("handwritten note content", () => {
+    it("keeps highlights on a page and reads notes saved before highlights", () => {
+        const highlight = { id: "h1", rects: [[0.1, 0.2, 0.5, 0.03] as [number, number, number, number]] };
+        const data = { ...emptyFreehandNotebook(), pages: [{ strokes: [], highlights: [highlight] }] };
+        expect(parseFreehandNote(buildFreehandNoteContent(data))).toEqual(data);
+        const saved = parseFreehandNote(buildFreehandNoteContent({ ...emptyFreehandNotebook(), pages: [{ strokes: [] }] }));
+        expect(saved.pages[0]!.highlights).toBeUndefined();
+    });
+
+    it("rejects highlight rectangles outside the page", () => {
+        const data = {
+            ...emptyFreehandNotebook(),
+            pages: [{ strokes: [], highlights: [{ id: "h1", rects: [[1.2, 0, 0.1, 0.1]] }] }],
+        };
+        expect(() => parseFreehandNote(buildFreehandNoteContent(data as never))).toThrow();
+    });
+
     it("roundtrips pages, paper, tools and stylus pressure", () => {
         const data = {
             ...emptyFreehandNotebook(),

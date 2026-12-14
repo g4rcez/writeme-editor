@@ -300,6 +300,18 @@
 .wm-pdf-text-layer ::selection {
     background: color-mix(in srgb, var(--var-color-primary) 25%, transparent);
 }
+.wm-pdf-highlight {
+    position: absolute;
+    border-radius: 2px;
+    background: color-mix(in srgb, #f3cf46 40%, transparent);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+}
+.wm-pdf-highlight-action {
+    position: absolute;
+    z-index: 3;
+    transform: translate(-100%, calc(-100% - 0.5rem));
+}
 .wm-pdf-loading {
     @apply absolute inset-0 z-2 flex items-center justify-center bg-card-background p-6 text-foreground;
 }

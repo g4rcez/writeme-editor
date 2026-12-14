@@ -39,6 +39,7 @@ import {
     PAPER_WIDTH,
     strokeIntersects,
     type FreehandNotebook,
+    type FreehandHighlight,
     type FreehandNoteLink,
     type InkPoint,
     type InkStroke,
@@ -62,6 +63,10 @@ type Drawing = {
 };
 
 type Touch = { x: number; y: number };
+export type PageAnnotations = {
+    highlights: Array<FreehandHighlight>;
+    addHighlight: (rects: FreehandHighlight["rects"]) => void;
+};
 
 const ZOOM_STEP = 0.15;
 
@@ -209,7 +214,7 @@ export function FreehandCanvas({
     linkableNotes: ReadonlyArray<NoteLinkTarget>;
     selectionAction?: ReactNode;
     initialPageIndex?: number;
-    pageBackground?: (pageIndex: number, zoom: number) => ReactNode;
+    pageBackground?: (pageIndex: number, zoom: number, annotations: PageAnnotations) => ReactNode;
     fixedPages?: boolean;
     title?: string;
 }): JSX.Element {
@@ -403,6 +408,18 @@ export function FreehandCanvas({
         const base = notebookRef.current;
         commit({ ...base, pages: base.pages.map((page, index) => (index === pageIndex ? { ...page, links } : page)) });
         setPlacingLinkId(null);
+    }
+
+    function addHighlight(rects: FreehandHighlight["rects"]): void {
+        cancelDrawing();
+        const base = notebookRef.current;
+        const highlight: FreehandHighlight = { id: crypto.randomUUID(), rects };
+        commit({
+            ...base,
+            pages: base.pages.map((item, index) =>
+                index === pageIndex ? { ...item, highlights: [...(item.highlights ?? []), highlight] } : item,
+            ),
+        });
     }
 
     function updateAppearance(changes: Partial<PaperAppearance>): void {
@@ -887,7 +904,10 @@ export function FreehandCanvas({
             : `max(${zoom * 100}%, calc(100cqh * ${PAPER_WIDTH / pageHeight} * ${zoom}))`,
         transform: pdfGestures.offset ? `translateX(${pdfGestures.offset}px)` : undefined,
     };
-    const pageBackgroundElement = pageBackground?.(pageIndex, zoom);
+    const pageBackgroundElement = pageBackground?.(pageIndex, zoom, {
+        highlights: page.highlights ?? [],
+        addHighlight,
+    });
     const strokeElements = page.strokes.map((stroke, index) => <StrokePath key={index} stroke={stroke} />);
     const noteLinkElements = (page.links ?? []).map((link) => {
         function handleMove(position: Pick<FreehandNoteLink, "x" | "y">): void {

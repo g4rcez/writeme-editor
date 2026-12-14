@@ -331,3 +331,26 @@ test("rejects a malformed PDF without creating a note", async ({ page }) => {
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
 });
+
+test("highlights selected PDF text and keeps the highlight after reload", async ({ page }) => {
+    await importPdf(page);
+    await page.evaluate(() => {
+        const span = [...document.querySelectorAll<HTMLElement>(".wm-pdf-text-layer span")].find((item) =>
+            item.textContent?.includes("Portrait"),
+        );
+        const range = document.createRange();
+        range.selectNodeContents(span!);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+    });
+    await page.getByRole("button", { name: "Highlight", exact: true }).click();
+    await expect(page.locator(".wm-pdf-highlight").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Highlight", exact: true })).toBeHidden();
+    await expect(page.locator('.wm-save-state[title="Saved"]')).toBeVisible({ timeout: 10_000 });
+    await page.reload();
+    await expect(page.getByLabel("PDF page 1", { exact: true })).toHaveAttribute("data-pdf-ready", "true", {
+        timeout: 30_000,
+    });
+    await expect(page.locator(".wm-pdf-highlight").first()).toBeVisible();
+});

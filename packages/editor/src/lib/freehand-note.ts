@@ -21,6 +21,12 @@ const noteLinkSchema = z.looseObject({
     x: z.number().finite().min(0).max(PAPER_WIDTH),
     y: z.number().finite().min(0),
 });
+const unitSchema = z.number().finite().min(0).max(1);
+// Fractions of the page box, so a highlight keeps its place at any zoom.
+const highlightSchema = z.looseObject({
+    id: z.string().min(1),
+    rects: z.array(z.tuple([unitSchema, unitSchema, unitSchema, unitSchema])).min(1),
+});
 const paperAppearanceSchema = z.looseObject({
     background: z.string().regex(/^#[\da-f]{6}$/i),
     color: z.string().regex(/^#[\da-f]{6}$/i),
@@ -36,6 +42,7 @@ const notebookSchema = z.looseObject({
             z.looseObject({
                 strokes: z.array(strokeSchema),
                 links: z.array(noteLinkSchema).optional(),
+                highlights: z.array(highlightSchema).optional(),
                 height: z.number().finite().positive().optional(),
             }),
         )
@@ -46,6 +53,7 @@ export type InkPoint = z.infer<typeof pointSchema>;
 export type InkStroke = z.infer<typeof strokeSchema>;
 export type PenStyle = z.infer<typeof penStyleSchema>;
 export type FreehandNoteLink = z.infer<typeof noteLinkSchema>;
+export type FreehandHighlight = z.infer<typeof highlightSchema>;
 export type FreehandNotebook = z.infer<typeof notebookSchema>;
 export type PaperStyle = FreehandNotebook["paper"];
 export type PaperAppearance = z.infer<typeof paperAppearanceSchema>;

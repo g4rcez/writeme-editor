@@ -8,7 +8,7 @@ import { MOBILE_PAUSE_EVENT } from "@/lib/mobile-runtime";
 import { isPathWithinImportRoot } from "@/lib/obsidian-import";
 import { getWorkspaceKey, globalDispatch, globalState, repositories, useGlobalStore } from "@/store/global.store";
 import { uiDispatch } from "@/store/ui.store";
-import { FreehandCanvas } from "./freehand-canvas";
+import { FreehandCanvas, type PageAnnotations } from "./freehand-canvas";
 
 class NotebookConflict extends Error {}
 
@@ -27,7 +27,7 @@ export function FreehandNoteView({
     actions?: ReactNode;
     selectionAction?: ReactNode;
     initialPageIndex?: number;
-    pageBackground?: (pageIndex: number, zoom: number) => ReactNode;
+    pageBackground?: (pageIndex: number, zoom: number, annotations: PageAnnotations) => ReactNode;
     fixedPages?: boolean;
 }): JSX.Element {
     const [state] = useGlobalStore();
