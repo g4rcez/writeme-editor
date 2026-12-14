@@ -8,7 +8,7 @@ import { astToFilterGroup, filterGroupToQueryString } from "./views/query-builde
 describe("starter Views", () => {
     it("offers useful queries with deterministic IDs without duplicating or overwriting edited Views", () => {
         const starters = getMissingStarterViews([], new Date());
-        expect(starters.map((view) => view.title)).toEqual(["Recently edited", "Reading queue"]);
+        expect(starters.map((view) => view.title)).toEqual(["Recently edited", "Reading queue", "Status board"]);
         expect(getMissingStarterViews(starters, new Date())).toEqual([]);
         const edited = starters.map((view) => ({ ...view, title: "My View", query: "WHERE favorite = true" }));
         expect(getMissingStarterViews(edited, new Date())).toEqual([]);
@@ -16,7 +16,14 @@ describe("starter Views", () => {
             getMissingStarterViews([{ ...starters[0]!, id: "existing-custom-id" }], new Date()).map(
                 (view) => view.title,
             ),
-        ).toEqual(["Reading queue"]);
+        ).toEqual(["Reading queue", "Status board"]);
+    });
+
+    it("shows on the status board only the notes that have a status, grouped by it", () => {
+        const board = getMissingStarterViews([], new Date())[2]!;
+        expect([board.viewType, board.viewConfig]).toEqual(["kanban", { groupBy: "status" }]);
+        const notes = [{ id: "a", properties: { status: "done" } }, { id: "b", properties: {} }];
+        expect(executeQuery(parse(board.query), { notes }).map((row) => row["notes.id"])).toEqual(["a"]);
     });
 
     it("sorts recent notes, limits them to 20 and includes only reading notes in the queue", () => {

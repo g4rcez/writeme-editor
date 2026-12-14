@@ -1,3 +1,4 @@
+import { withProperties } from "@/lib/properties";
 import { tool, type ToolSet } from "ai";
 import { v7 as uuid } from "uuid";
 import { z } from "zod";
@@ -209,7 +210,7 @@ function createTools(onChange?: (snapshot: AIWorkspaceData) => void): WorkspaceT
                     return { success: false as const, message: "Joins are currently supported only for the notes dataset and notes aliases." };
                 }
                 const notes = await getAllNotes();
-                const queryRows = executeQuery(parsed, { notes: notes.map(toQueryableNote) as Array<Record<string, unknown>> });
+                const queryRows = executeQuery(parsed, { notes: withProperties(notes.map(toQueryableNote)) as Array<Record<string, unknown>> });
                 const normalizedRows = toQueryRows(queryRows);
                 const limited = normalizedRows.slice(0, withLimits(limit));
                 const ids = new Set(limited.map((row) => row.id).filter((id): id is string => typeof id === "string"));

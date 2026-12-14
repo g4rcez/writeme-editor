@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { executeQuery } from "../engine";
 import { parse } from "../parser";
-import { astToFilterGroup, filterGroupToQueryString } from "../query-builder";
+import { astToFilterGroup, filterGroupToQueryString, toFieldPath } from "../query-builder";
 
 describe("visual numeric filters", () => {
     it.each(["1e3", "+1000", "0x3e8", ".5", "1e-7", "-1e21", "1e21", "5e-324"])(
@@ -32,5 +32,29 @@ describe("visual numeric filters", () => {
         expect(parse(filterGroupToQueryString(group)).where).toMatchObject({ value: { type: "Number", value: 1000 } });
         group.filters = [];
         expect(parse(filterGroupToQueryString(group)).where).toBeNull();
+    });
+});
+
+describe("property paths", () => {
+    it("quotes names the tokenizer cannot read and reads them back", () => {
+        const field = toFieldPath(["properties", "due date"]);
+        expect(field).toBe("properties.`due date`");
+        expect(toFieldPath(["properties", "order"])).toBe("properties.`order`");
+        expect(toFieldPath(["properties", "revisão"])).toBe("properties.revisão");
+        const group = astToFilterGroup(parse(`WHERE ${field} CONTAINS '12'`).where)!;
+        expect(group.filters[0]?.field).toBe(field);
+        expect(filterGroupToQueryString(group)).toBe(`WHERE ${field} CONTAINS '12'`);
+    });
+
+    it("filters and sorts notes by typed properties", () => {
+        const notes = [
+            { id: "a", properties: { rating: 4, due: "2026-12-20", tags: ["x"] } },
+            { id: "b", properties: { rating: 10, due: "2027-01-05", tags: [] } },
+        ];
+        const ids = (query: string) => executeQuery(parse(query), { notes }).map((row) => row["notes.id"]);
+        expect(ids("WHERE properties.rating > 5")).toEqual(["b"]);
+        expect(ids("WHERE properties.due < '2027-01-01'")).toEqual(["a"]);
+        expect(ids("WHERE properties.tags CONTAINS 'x'")).toEqual(["a"]);
+        expect(ids("ORDER BY properties.rating DESC")).toEqual(["b", "a"]);
     });
 });

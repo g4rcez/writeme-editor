@@ -6,7 +6,7 @@ export type ViewColumn = {
     width?: number;
 };
 
-export type ViewDisplayType = "table" | "kanban" | "calendar";
+export type ViewDisplayType = "table" | "cards" | "kanban" | "calendar";
 
 export class View implements EntityBase {
     public readonly type = "view" as const;

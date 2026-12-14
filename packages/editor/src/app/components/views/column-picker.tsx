@@ -100,15 +100,17 @@ type ColumnPickerProps = {
     columns: Array<ViewColumn>;
     onChange: (columns: Array<ViewColumn>) => void;
     metadataKeys?: Array<string>;
+    propertyKeys?: Array<string>;
     joinedTables?: Array<string>;
 };
 
-export function ColumnPicker({ columns, onChange, metadataKeys = [], joinedTables = [] }: ColumnPickerProps) {
+export function ColumnPicker({ columns, onChange, metadataKeys = [], propertyKeys = [], joinedTables = [] }: ColumnPickerProps) {
     const allCols: Array<ViewColumn> =
         joinedTables.length > 1
             ? joinedTables.flatMap((t) => ENTITY_FIELDS[t] ?? [])
             : [
                   ...NOTE_COLUMNS,
+                  ...propertyKeys.map((k) => ({ field: `properties.${k}`, label: k })),
                   ...metadataKeys.map((k) => ({
                       field: `metadata.${k}`,
                       label: `metadata.${k}`,

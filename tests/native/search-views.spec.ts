@@ -28,7 +28,7 @@ async function storedViews(page: Page): Promise<Array<StoredView>> {
     return page.evaluate(() => window.electronAPI.db.getAll<StoredView>("views"));
 }
 
-test("adds, reloads, edits and reopens both starter Views through Electron SQLite", async () => {
+test("adds, reloads, edits and reopens the starter Views through Electron SQLite", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "writeme-views-native-"));
     let application: ElectronApplication | undefined;
     const errors: Array<string> = [];
@@ -44,10 +44,11 @@ test("adds, reloads, edits and reopens both starter Views through Electron SQLit
         await page.getByRole("button", { name: "Add starter Views", exact: true }).click();
         await expect(page.getByRole("button", { name: "Recently edited", exact: true })).toBeVisible();
         await expect(page.getByRole("button", { name: "Reading queue", exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Status board", exact: true })).toBeVisible();
         await expect(page.getByRole("alert")).toHaveCount(0);
         await access(path.join(userData, "writeme.sqlite"));
         const original = await storedViews(page);
-        expect(original).toHaveLength(2);
+        expect(original).toHaveLength(3);
         for (const view of original) {
             expect(typeof view.createdAt).toBe("string");
             expect(typeof view.updatedAt).toBe("string");
