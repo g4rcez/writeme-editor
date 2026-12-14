@@ -3,7 +3,7 @@ import { DOMParser, Fragment, Slice } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { detectMarkdown } from "@/lib/markdown-paste/detect-markdown";
 import { dedent } from "@/lib/markdown-worker/dedent";
-import { elementFromString } from "../../util/dom";
+import { elementFromString } from "@/app/extensions/tiptap-markdown/util/dom";
 
 const FRONTMATTER_RE = /^---\n([\s\S]*?)\n---(?:\n|$)/;
 

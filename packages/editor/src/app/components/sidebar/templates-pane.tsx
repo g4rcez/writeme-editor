@@ -16,7 +16,7 @@ import { getTemplateVariables } from "@/app/templates/template-summary";
 import { SYSTEM_VARIABLES, type SystemVariable } from "@/lib/template-utils";
 import { useGlobalStore } from "@/store/global.store";
 import { repositories } from "@/store/repositories";
-import { Editor } from "../../editor";
+import { Editor } from "@/app/editor";
 import { Confirm } from "../confirm";
 
 export const TemplatesPane = () => {

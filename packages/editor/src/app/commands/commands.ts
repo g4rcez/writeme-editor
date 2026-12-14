@@ -10,7 +10,7 @@ import { Dates } from "@/lib/dates";
 import { runJavascript } from "@/lib/run-javascript";
 import { uiDispatch } from "@/store/ui.store";
 import type { ReplacerHandlerParams } from "./types";
-import { convertCurrency, formatConversionResult } from "../../lib/currency";
+import { convertCurrency, formatConversionResult } from "@/lib/currency";
 import { ClipboardCloseListenerCommand, ClipboardListenerCommand } from "./clipboard-listener.command";
 import { replacerRules } from "./replace-rules";
 

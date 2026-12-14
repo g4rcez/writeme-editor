@@ -1,11 +1,11 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { __resetMathInstanceCache } from "@writeme.dev/math";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fetchExchangeRates } from "../../../lib/currency";
+import { fetchExchangeRates } from "@/lib/currency";
 import { MathBlock } from "./math-block";
 
-vi.mock("../../../lib/currency", async () => {
-    const actual = await vi.importActual<typeof import("../../../lib/currency")>("../../../lib/currency");
+vi.mock("@/lib/currency", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/currency")>("@/lib/currency");
     return {
         ...actual,
         fetchExchangeRates: vi.fn(),

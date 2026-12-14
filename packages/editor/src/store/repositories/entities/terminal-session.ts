@@ -1,4 +1,4 @@
-import type { EntityBase, Repository } from "../../repository";
+import type { EntityBase, Repository } from "@/store/repository";
 
 export const TERMINAL_SESSION_ENTITY_TYPE = "terminal-session";
 

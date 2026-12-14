@@ -6,15 +6,15 @@ import {
     parseCommentThreads,
     uniqueCommentId,
 } from "@/lib/note-comments";
-import { Note } from "../../note";
+import { Note } from "@/store/note";
 import {
     noteCommentThreads,
     type NoteCommentThread,
     type CommentSourceUpdate,
     type CommentSaveResult,
-} from "../../note-comment";
-import { appendNoteSnapshot } from "../../note-history";
-import { SettingsService } from "../../settings";
+} from "@/store/note-comment";
+import { appendNoteSnapshot } from "@/store/note-history";
+import { SettingsService } from "@/store/settings";
 import { db } from "./dexie-db";
 
 export async function syncCommentThreads(

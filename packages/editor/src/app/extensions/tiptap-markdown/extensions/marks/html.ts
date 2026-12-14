@@ -2,7 +2,7 @@ import type { Mark as ProseMirrorMark } from "@tiptap/pm/model";
 import type { MarkdownSerializerState } from "prosemirror-markdown";
 import { getHTMLFromFragment, Mark } from "@tiptap/core";
 import { Fragment } from "@tiptap/pm/model";
-import type { SerializeContext } from "../../serialize/types";
+import type { SerializeContext } from "@/app/extensions/tiptap-markdown/serialize/types";
 
 export default Mark.create({
     name: "markdownHTMLMark",

@@ -1,6 +1,6 @@
 import { Node, nodeInputRule } from "@tiptap/core";
 import { ReactNodeViewRenderer, type ReactNodeViewProps, NodeViewWrapper } from "@tiptap/react";
-import { identifyDomain } from "../../lib/url-utils";
+import { identifyDomain } from "@/lib/url-utils";
 
 const YoutubeView = (props: ReactNodeViewProps) => {
     const { videoId } = props.node.attrs;

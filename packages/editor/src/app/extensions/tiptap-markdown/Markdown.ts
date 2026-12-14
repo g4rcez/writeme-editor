@@ -1,9 +1,9 @@
 import { getEditorAllNotes } from "@/lib/editor-storage";
 import { type Content, Extension, createNodeFromContent } from "@tiptap/core";
 import { DOMParser, Fragment, type Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { safeMarkdown } from "../../../lib/encoding";
-import { linkify } from "../../../lib/link-utils";
-import { normalizeMarkdownPaste } from "../../../lib/markdown-paste/normalize-markdown";
+import { safeMarkdown } from "@/lib/encoding";
+import { linkify } from "@/lib/link-utils";
+import { normalizeMarkdownPaste } from "@/lib/markdown-paste/normalize-markdown";
 import { MarkdownClipboard } from "./extensions/tiptap/clipboard";
 import { MarkdownTightLists } from "./extensions/tiptap/tight-lists";
 import { MarkdownParser } from "./parse/MarkdownParser";

@@ -10,8 +10,8 @@ import Raphael from "raphael";
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useThemeChange } from "@/app/hooks/use-theme-change";
 import { parseHslaToHex } from "@/lib/color-utils";
-import { darkTheme } from "../../styles/dark";
-import { lightTheme } from "../../styles/light";
+import { darkTheme } from "@/app/styles/dark";
+import { lightTheme } from "@/app/styles/light";
 
 if (typeof window !== "undefined") {
     (window as any).Raphael = Raphael;

@@ -1,4 +1,5 @@
 import type { CommandItemTypes } from "@g4rcez/components";
+// oxlint-disable-next-line eslint/no-restricted-imports -- outside packages/editor/src, so @/ cannot reach it
 import type { FeatureName } from "../../../../build/profiles.mts";
 import { FEATURES } from "./build-features";
 import { isMobile } from "./platform";

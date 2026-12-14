@@ -2,6 +2,7 @@ import { app } from "electron";
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
+// oxlint-disable-next-line eslint/no-restricted-imports -- outside packages/editor/src, so @/ cannot reach it
 import teamId from "../../../../scripts/signing-team-id?raw";
 import { installCli, refreshInstalledCli, type CliInstallResult, type InstallCliOptions } from "./cli-installer";
 

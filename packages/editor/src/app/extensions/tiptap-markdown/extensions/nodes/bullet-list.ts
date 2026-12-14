@@ -1,7 +1,7 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { MarkdownSerializerState } from "prosemirror-markdown";
 import { Node } from "@tiptap/core";
-import type { SerializeContext } from "../../serialize/types";
+import type { SerializeContext } from "@/app/extensions/tiptap-markdown/serialize/types";
 
 const BulletList = Node.create({
     name: "bulletList",

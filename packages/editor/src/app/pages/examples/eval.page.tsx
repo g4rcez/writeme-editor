@@ -1,4 +1,4 @@
-import { Editor } from "../../editor";
+import { Editor } from "@/app/editor";
 
 const content = `# >>eval
 You can execute JavaScript code directly in your editor using the \`>>eval\` command.

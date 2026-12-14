@@ -1,8 +1,8 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { MarkdownSerializerState } from "prosemirror-markdown";
 import { Node } from "@tiptap/core";
-import type { SerializeContext } from "../../serialize/types";
-import { childNodes } from "../../util/prosemirror";
+import type { SerializeContext } from "@/app/extensions/tiptap-markdown/serialize/types";
+import { childNodes } from "@/app/extensions/tiptap-markdown/util/prosemirror";
 import HTMLNode from "./html";
 
 const Table = Node.create({

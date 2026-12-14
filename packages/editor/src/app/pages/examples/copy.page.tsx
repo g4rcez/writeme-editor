@@ -1,4 +1,4 @@
-import { Editor } from "../../editor";
+import { Editor } from "@/app/editor";
 
 const content = `# >>copy
 You can start listening to your clipboard and automatically paste content into the editor using the \`>>copy\` command.

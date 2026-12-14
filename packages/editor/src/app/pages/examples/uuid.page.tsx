@@ -1,4 +1,4 @@
-import { Editor } from "../../editor";
+import { Editor } from "@/app/editor";
 
 const content = `# >>uuid
 You can generate unique identifiers using the \`>>uuid\` command.

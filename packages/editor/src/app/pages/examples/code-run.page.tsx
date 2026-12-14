@@ -1,4 +1,4 @@
-import { Editor } from "../../editor";
+import { Editor } from "@/app/editor";
 
 const content = `# Code Runner
 The Coderunner feature allows you to execute code snippets directly within your notes. It uses Electron IPC to spawn a child process on your operating system, piping your code to STDIN and capturing STDOUT and STDERR.
