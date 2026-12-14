@@ -40,6 +40,7 @@ Regenerate icons and splash screens from `assets/logo.svg` with `npm run mobile:
 ## Mobile behavior
 
 - Notes and PDF attachments are stored locally in IndexedDB. Packaged web assets, fonts, and PDF resources support offline editing. External links and remote content still require a connection.
+- Sharing a link to Writeme from another app opens a form for the title, tags and description, then saves a read-it-later note. iOS uses the `WritemeShare` extension, which asks "Open in Writeme?" the first time; Android uses a `SEND` intent. Both hand the link to the app as `writeme://share`. Files and images are not accepted.
 - The header imports Markdown and exports the current note through the native share sheet. Markdown frontmatter preserves supported note types, including handwritten and Excalidraw notes. PDF export shares the original PDF; annotations are preserved in library backups.
 - Settings > Backup exports and restores notes, PDF attachments, drawings, comments, tags, groups, views, scripts, and note history. Device settings, credentials, AI conversations, and terminal sessions are excluded. Restore is atomic and rejects duplicate records instead of overwriting them. Export before uninstalling; there is no automatic desktop/mobile sync.
 - Backgrounding flushes pending text autosaves when autosave is enabled. Android Back dismisses common dialogs and the sidebar, returns through navigation history, then minimizes the app. Safe areas, keyboard resizing, bundled fonts, status-bar appearance, and external-link handling are configured for native use.

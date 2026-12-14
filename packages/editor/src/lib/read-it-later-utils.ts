@@ -1,3 +1,4 @@
+import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { isElectron } from "./is-electron";
 import { isSafeHttpUrl } from "./read-it-later-library";
 
@@ -10,6 +11,15 @@ export async function fetchReadItLaterUrl(url: string): Promise<string> {
             throw new Error(result.error || "Could not fetch this URL.");
         }
         return result.html;
+    }
+
+    // Most sites send no CORS headers, so a phone asks through the native side.
+    if (Capacitor.isNativePlatform()) {
+        const native = await CapacitorHttp.get({ url, responseType: "text" });
+        if (native.status >= 400 || typeof native.data !== "string") {
+            throw new Error(`Could not fetch this URL (HTTP ${native.status}).`);
+        }
+        return native.data;
     }
 
     const response = await fetch(url);

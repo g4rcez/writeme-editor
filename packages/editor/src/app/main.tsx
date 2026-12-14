@@ -7,7 +7,8 @@ import { sortByNewest } from "@/lib/array";
 import { isElectron } from "@/lib/is-electron";
 import { isMobile, supportsAI } from "@/lib/platform";
 import { FEATURES } from "@/lib/build-features";
-import { initializeMobileRuntime } from "@/lib/mobile-runtime";
+import { initializeMobileRuntime, MOBILE_LINK_EVENT } from "@/lib/mobile-runtime";
+import { receiveSharedLink } from "./receive-shared-link";
 import { isAiChatTab, isTerminalTab } from "@/lib/tab-target";
 import { runPurge } from "@/lib/trash/purge";
 import { migrateDexieToSqlite } from "../lib/dexie-to-sqlite-migration";
@@ -135,6 +136,7 @@ export async function main(router: ReturnType<typeof createAppRouter>) {
     // paints while storage loads; the app replaces it
     const root = createRoot(rootElement);
     root.render(<StartupShell compact={isSecondaryWindow} />);
+    window.addEventListener(MOBILE_LINK_EVENT, receiveSharedLink);
     void initializeMobileRuntime().catch((error: unknown) => {
         console.error("Could not initialize mobile system features:", error);
     });
