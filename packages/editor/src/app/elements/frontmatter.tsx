@@ -3,16 +3,18 @@ import { negate } from "@g4rcez/components";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
-import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { CodeIcon } from "@phosphor-icons/react/dist/csr/Code";
+import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { mergeAttributes, Node, NodeViewContent, ReactNodeViewRenderer } from "@tiptap/react";
 import { useEffect, useMemo, useState } from "react";
 import * as YAML from "yaml";
 import { addFrontmatterToEditor } from "@/app/frontmatter";
 import { getEditorNote } from "@/lib/editor-storage";
+import { isEditableYaml, mergeFrontmatterMetadata } from "@/lib/properties";
 import { globalDispatch, globalState } from "@/store/global.store";
 import { getThemeForMode, ShikiPlugin, CodeBlockFrame } from "./code-block";
-import { FrontmatterBuilder } from "./frontmatter-builder";
+import { PropertiesForm } from "./properties-form";
 
 const FRONTMATTER_ID = "frontmatter-block";
 
@@ -20,10 +22,27 @@ const FRONTMATTER_BUTTON_ID = `${FRONTMATTER_ID}-button`;
 
 const FrontmatterView = (props: any) => {
     const [isCollapsed, setIsCollapsed] = useState(false);
-    const [builderOpen, setBuilderOpen] = useState(false);
+    const [showSource, setShowSource] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const { node, editor, getPos } = props;
     const content = node.textContent;
+    const showForm = !showSource && isEditableYaml(content);
+    const [autoFocus] = useState(() => content === "");
+
+    useEffect(() => {
+        // The YAML is hidden behind the form, so a caret that moves into it shows the source instead of typing blind.
+        const revealSource = () => {
+            const pos = getPos();
+            const current = editor.state.doc.nodeAt(pos);
+            if (!current?.textContent || !editor.isFocused) {return;}
+            const { from, to } = editor.state.selection;
+            if (from > pos && to < pos + current.nodeSize) {setShowSource(true);}
+        };
+        editor.on("selectionUpdate", revealSource);
+        return () => {
+            editor.off("selectionUpdate", revealSource);
+        };
+    }, [editor, getPos]);
 
     useEffect(() => {
         try {
@@ -31,8 +50,9 @@ const FrontmatterView = (props: any) => {
             setError(null);
             const note = getEditorNote(editor);
             if (!note) {return;}
+            const patch: Record<string, unknown> = {};
             if (parsed.title && typeof parsed.title === "string" && parsed.title !== note.title) {
-                globalDispatch.syncNoteState({ ...note, title: parsed.title } as any);
+                patch.title = parsed.title;
             }
             if (parsed.tags) {
                 let newTags: Array<string> = [];
@@ -45,16 +65,11 @@ const FrontmatterView = (props: any) => {
                         .filter((t: string) => t.length > 0);
                 }
                 const currentTags = [...note.tags].sort().join(",");
-                const sortedNewTags = [...newTags].sort().join(",");
-                if (sortedNewTags !== currentTags) {
-                    globalDispatch.syncNoteState({ ...note, tags: newTags } as any);
-                }
+                if ([...newTags].sort().join(",") !== currentTags) {patch.tags = newTags;}
             }
-            const currentMetadataStr = JSON.stringify(note.metadata || {});
-            const newMetadataStr = JSON.stringify(parsed);
-            if (currentMetadataStr !== newMetadataStr) {
-                globalDispatch.syncNoteState({ ...note, metadata: parsed } as any);
-            }
+            const metadata = mergeFrontmatterMetadata(note.metadata, parsed);
+            if (JSON.stringify(note.metadata || {}) !== JSON.stringify(metadata)) {patch.metadata = metadata;}
+            if (Object.keys(patch).length > 0) {globalDispatch.syncNoteState({ ...note, ...patch } as any);}
         } catch (error_: any) {
             setError(error_.message);
         }
@@ -80,21 +95,14 @@ const FrontmatterView = (props: any) => {
             .run();
     };
 
-    const onSave = (yaml: string) => {
+    const replaceYaml = (yaml: string) => {
+        if (yaml === node.textContent) {return;}
         const pos = getPos();
-        editor
-            .chain()
-            .focus()
-            .command(({ tr, dispatch }: any) => {
-                if (dispatch) {
-                    const from = pos + 1;
-                    const to = pos + node.nodeSize - 1;
-                    tr.replaceWith(from, to, yaml ? editor.schema.text(yaml) : []);
-                }
-                return true;
-            })
-            .run();
+        const { tr, schema } = editor.state;
+        editor.view.dispatch(tr.replaceWith(pos + 1, pos + node.nodeSize - 1, yaml ? schema.text(yaml) : []));
     };
+
+    const toggleSource = () => setShowSource(negate);
 
     const metadataCount = useMemo(() => {
         try {
@@ -105,64 +113,59 @@ const FrontmatterView = (props: any) => {
     }, [content]);
 
     return (
-        <>
-            <CodeBlockFrame
-                isTransparent
-                id={FRONTMATTER_ID}
-                isBodyVisible={!isCollapsed}
-                lineCount={props.node.textContent.split("\n").length}
-                header={
-                    <div className="flex justify-between items-center w-full border-t border-card-border">
-                        <div className="flex gap-2 items-center py-2 px-4 text-xs text-muted-foreground">
-                            <GearIcon size={14} />
-                            <span>Metadata ({metadataCount} keys)</span>
-                            {error && <span className="ml-1 font-bold text-destructive">!</span>}
-                        </div>
-                        <div className="flex items-center">
-                            <button
-                                type="button"
-                                onClick={convertToText}
-                                title="Convert frontmatter to plain text"
-                                className="py-2 px-4 text-xs font-medium bg-transparent transition-colors text-muted-foreground hover:bg-muted/20 hover:text-foreground"
-                            >
-                                Convert to text
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setBuilderOpen(true)}
-                                className="flex gap-1 items-center py-2 px-4 text-xs font-medium bg-transparent transition-colors text-muted-foreground hover:bg-muted/20 hover:text-foreground"
-                            >
-                                <PencilSimpleIcon size={14} />
-                                Edit
-                            </button>
-                            <button
-                                type="button"
-                                onClick={toggleCollapse}
-                                id={FRONTMATTER_BUTTON_ID}
-                                className="flex gap-1 items-center py-2 px-4 text-xs font-medium bg-transparent transition-colors text-muted-foreground hover:bg-muted/20 hover:text-foreground"
-                            >
-                                {isCollapsed ? <span>Expand</span> : <span>Collapse</span>}
-                                {isCollapsed ? <CaretDownIcon size={14} /> : <CaretUpIcon size={14} />}
-                            </button>
-                        </div>
+        <CodeBlockFrame
+            isTransparent
+            id={FRONTMATTER_ID}
+            isBodyVisible={!isCollapsed}
+            lineCount={props.node.textContent.split("\n").length}
+            header={
+                <div className="flex justify-between items-center w-full border-t border-card-border">
+                    <div className="flex gap-2 items-center py-2 px-4 max-sm:px-2 text-xs text-muted-foreground">
+                        <GearIcon size={14} />
+                        <span>Metadata ({metadataCount} keys)</span>
+                        {error && <span className="ml-1 font-bold text-destructive">!</span>}
                     </div>
-                }
-            >
-                <NodeViewContent className="font-mono whitespace-pre bg-transparent outline-none content is-editable code-content-renderer" />
-                {error && (
-                    <div className="flex gap-2 items-center mt-2 text-xs text-destructive">
-                        <WarningCircleIcon size={14} />
-                        <span>{error}</span>
+                    <div className="flex items-center">
+                        <button
+                            type="button"
+                            onClick={convertToText}
+                            title="Convert frontmatter to plain text"
+                            className="py-2 px-4 max-sm:px-2 text-xs font-medium bg-transparent transition-colors text-muted-foreground hover:bg-muted/20 hover:text-foreground"
+                        >
+                            Convert to text
+                        </button>
+                        <button
+                            type="button"
+                            onClick={toggleSource}
+                            className="flex gap-1 items-center py-2 px-4 max-sm:px-2 text-xs font-medium bg-transparent transition-colors text-muted-foreground hover:bg-muted/20 hover:text-foreground"
+                        >
+                            {showForm ? <CodeIcon size={14} /> : <ListBulletsIcon size={14} />}
+                            {showForm ? "Source" : "Properties"}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={toggleCollapse}
+                            id={FRONTMATTER_BUTTON_ID}
+                            className="flex gap-1 items-center py-2 px-4 max-sm:px-2 text-xs font-medium bg-transparent transition-colors text-muted-foreground hover:bg-muted/20 hover:text-foreground"
+                        >
+                            {isCollapsed ? <span>Expand</span> : <span>Collapse</span>}
+                            {isCollapsed ? <CaretDownIcon size={14} /> : <CaretUpIcon size={14} />}
+                        </button>
                     </div>
-                )}
-            </CodeBlockFrame>
-            <FrontmatterBuilder
-                onSave={onSave}
-                content={content}
-                open={builderOpen}
-                onClose={() => setBuilderOpen(false)}
+                </div>
+            }
+        >
+            {showForm ? <PropertiesForm yaml={content} autoFocus={autoFocus} onChange={replaceYaml} /> : null}
+            <NodeViewContent
+                className={`font-mono whitespace-pre bg-transparent outline-none content is-editable code-content-renderer${showForm ? " hidden!" : ""}`}
             />
-        </>
+            {error && (
+                <div className="flex gap-2 items-center mt-2 text-xs text-destructive">
+                    <WarningCircleIcon size={14} />
+                    <span>{error}</span>
+                </div>
+            )}
+        </CodeBlockFrame>
     );
 };
 
