@@ -1,6 +1,8 @@
 import { Capacitor } from "@capacitor/core";
 
 export const MOBILE_PAUSE_EVENT = "writeme:mobile-pause";
+/** A link the app was opened with; `detail` is the URL. */
+export const MOBILE_LINK_EVENT = "writeme:mobile-link";
 
 export async function initializeMobileRuntime(): Promise<void> {
     if (!Capacitor.isNativePlatform()) {return;}
@@ -13,6 +15,13 @@ export async function initializeMobileRuntime(): Promise<void> {
     await App.addListener("appStateChange", ({ isActive }) => {
         if (!isActive) {window.dispatchEvent(new Event(MOBILE_PAUSE_EVENT));}
     });
+
+    const announceLink = (url: string): void => {
+        window.dispatchEvent(new CustomEvent(MOBILE_LINK_EVENT, { detail: url }));
+    };
+    await App.addListener("appUrlOpen", ({ url }) => announceLink(url));
+    const launch = await App.getLaunchUrl();
+    if (launch) {announceLink(launch.url);}
 
     const applyStatusBar = async (): Promise<void> => {
         const dark =

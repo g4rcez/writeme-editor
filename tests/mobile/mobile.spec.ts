@@ -263,3 +263,85 @@ test("the keyboard swaps the tab bar for formatting tools without dropping edito
     await expect(tabbar).toBeVisible();
     await expect(formatting).toHaveCount(0);
 });
+
+/** What the phone does when another app shares to Writeme. */
+async function share(page: Page, text: string, subject = ""): Promise<void> {
+    await page.goto("/");
+    await expect(page).toHaveURL(/#\/notes$/);
+    const link = `writeme://share?text=${encodeURIComponent(text)}&subject=${encodeURIComponent(subject)}`;
+    await page.evaluate((detail) => dispatchEvent(new CustomEvent("writeme:mobile-link", { detail })), link);
+}
+
+test("opens a note that starts with frontmatter and stays responsive", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Import Markdown file", { exact: true }).setInputFiles({
+        name: "Metadata.md",
+        mimeType: "text/markdown",
+        buffer: Buffer.from("---\nstatus: inbox\n---\n\nText under the metadata."),
+    });
+    const editor = page.locator(".ProseMirror").first();
+    await expect(editor).toContainText("Text under the metadata.");
+    // A React mount read as typing used to add paragraphs without end.
+    await expect.poll(() => editor.locator("p").count()).toBeLessThan(4);
+    // The metadata itself still takes typing.
+    const yaml = editor.locator("[data-node-view-content-react]").first();
+    await yaml.click();
+    await page.keyboard.insertText("ed");
+    await expect(yaml).toContainText("status: inboxed");
+    await expect(editor.getByText("Metadata (1 keys)")).toBeVisible();
+});
+
+test("a shared link asks for its title, tags and description before it is saved", async ({ page }) => {
+    await page.route("https://article.test/**", (route) =>
+        route.fulfill({
+            contentType: "text/html",
+            headers: { "access-control-allow-origin": "*" },
+            body: `<html><head><title>Page title</title><meta name="description" content="Page summary"></head>
+                <body><article><p>The body of the shared article.</p></article></body></html>`,
+        }),
+    );
+    await share(page, "https://article.test/post", "Shared title");
+    const dialog = page.getByRole("dialog", { name: "Read it later", exact: true });
+    await expect(dialog.getByRole("textbox", { name: "Title" })).toHaveValue("Shared title");
+    await expect(dialog.getByRole("textbox", { name: "Description" })).toHaveValue("Page summary");
+    await dialog.getByRole("textbox", { name: "Title" }).fill("My reading");
+    await dialog.getByRole("textbox", { name: "Description" }).fill("Read on the train");
+    const tags = page.getByRole("combobox", { name: "Tags" });
+    await tags.click();
+    await tags.pressSequentially("travel");
+    await page.getByRole("option", { name: "travel" }).click();
+    // The picker stays open for more tags. Closing it must leave the dialog open.
+    await tags.press("Escape");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Create Note", exact: true }).click();
+    await expect(page).toHaveURL(/#\/note\//);
+    await expect(page.locator(".ProseMirror").first()).toContainText("The body of the shared article.");
+    await page.goto("/#/read-it-later");
+    await page.reload();
+    const saved = page.getByRole("article").filter({ hasText: "My reading" });
+    await expect(saved).toContainText("Read on the train");
+    await expect(dialog).toHaveCount(0);
+    await page.goto("/#/notes");
+    // The phone's note table shows how many tags a note has.
+    const listed = page.getByRole("row").filter({ hasText: "My reading" });
+    await expect(listed.getByRole("cell", { name: "Tags 1" })).toBeVisible();
+});
+
+test("a shared link to a page that cannot be read can still be saved", async ({ page }) => {
+    await page.route("https://article.test/**", (route) => route.abort("internetdisconnected"));
+    await share(page, "https://article.test/gone");
+    const dialog = page.getByRole("dialog", { name: "Read it later", exact: true });
+    await expect(dialog.getByRole("alert")).toContainText("You can still save the link");
+    await expect(dialog.getByRole("textbox", { name: "Title" })).toHaveValue("article.test");
+    await dialog.getByRole("button", { name: "Create Note", exact: true }).click();
+    await expect(page.locator(".ProseMirror").first().getByRole("link")).toHaveAttribute(
+        "href",
+        "https://article.test/gone",
+    );
+});
+
+test("sharing something without a link explains what to share", async ({ page }) => {
+    await share(page, "just some words");
+    await expect(page.getByText("Share a link to save it for later.")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Title" })).toHaveCount(0);
+});

@@ -1,5 +1,6 @@
 import { v7 as uuid } from "uuid";
 import { Dates } from "@/lib/dates";
+import type { SharedLink } from "@/lib/incoming-share";
 import { isElectron } from "@/lib/is-electron";
 import { getJournalDate } from "@/lib/journal-date";
 import { rememberClosedTab } from "@/lib/recently-closed-tabs";
@@ -125,6 +126,8 @@ type State = {
   activeTabId: string | null;
   inspectJsonDialog: boolean;
   readItLaterDialog: boolean;
+  /** A link shared from another app, waiting in the read-it-later dialog. */
+  readItLaterShare: SharedLink | null;
   recentNotesDialog: boolean;
   aiContext: AiContext | null;
   explorerRoot: string | null;
@@ -156,6 +159,7 @@ const initialState: State = {
   addToGroupDialog: false,
   inspectJsonDialog: false,
   readItLaterDialog: false,
+  readItLaterShare: null as SharedLink | null,
   recentNotesDialog: false,
   note: null as Note | null,
   recentNotes: [] as Array<Note>,
@@ -401,8 +405,12 @@ export const useGlobalStore = createZustandCompatStore(initialState, (get) => {
       inspectJsonDialog,
       inspectJsonInitialContent: content ?? null,
     }),
-    readItLaterDialog: (readItLaterDialog: boolean) => ({
-      readItLaterDialog,
+    // Opening by hand forgets the last share. Closing keeps it, so the fields don't change while the dialog leaves.
+    readItLaterDialog: (readItLaterDialog: boolean) =>
+      readItLaterDialog ? { readItLaterDialog, readItLaterShare: null } : { readItLaterDialog },
+    shareToReadItLater: (readItLaterShare: SharedLink) => ({
+      readItLaterDialog: true,
+      readItLaterShare,
     }),
     setAddToGroupDialog: (addToGroupDialog: boolean) => ({
       addToGroupDialog,
