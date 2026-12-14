@@ -4,7 +4,6 @@
     "workspaces": {
         ".": {
             "entry": ["forge.config.js", "public/print.css!"],
-            "ignore": [".agents/**"],
             "ignoreDependencies": ["@fontsource-variable/jetbrains-mono", "conventional-changelog-cli"],
             "ignoreBinaries": ["act"],
             "vite": {
