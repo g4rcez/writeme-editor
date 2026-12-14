@@ -1,0 +1,3 @@
+Add heading navigation to the editor. Mod-Alt-ArrowDown moves the cursor to the start of the next heading, and Mod-Alt-ArrowUp to the previous heading (the nearest heading before the block that holds the cursor). Headings nested inside other blocks count. When there is no heading in that direction, leave the selection unchanged. After a jump the heading must be scrolled into view.
+
+Implement it as a Tiptap extension named `headingNavigation`, exported as `HeadingNavigation` from `packages/editor/src/app/extensions/heading-navigation.ts`, and enable it in the editor. Add unit tests and make sure the project checks pass.
