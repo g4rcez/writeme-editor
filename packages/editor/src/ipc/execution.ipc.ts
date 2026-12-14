@@ -1,4 +1,4 @@
-import { spawn } from "child_process";
+import { spawn } from "node:child_process";
 import { ipcMain } from "electron";
 import which from "which";
 import { isMainFrameSender } from "./main-frame-sender";
@@ -15,8 +15,8 @@ export const executionIpcHandler = () => {
         }
     });
 
-    ipcMain.handle("execution:run", async (event, command: string, args: string[] = [], code: string) => {
-        if (!isMainFrameSender(event)) throw new Error("Execution access denied.");
+    ipcMain.handle("execution:run", async (event, command: string, args: Array<string> = [], code: string) => {
+        if (!isMainFrameSender(event)) {throw new Error("Execution access denied.");}
         return new Promise<{
             stdout: string;
             stderr: string;
@@ -62,7 +62,7 @@ export const executionIpcHandler = () => {
 
             // The process may exit before it reads stdin. "close" still reports the exit code.
             child.stdin.on("error", (err: NodeJS.ErrnoException) => {
-                if (err.code !== "EPIPE") stderr = append(stderr, Buffer.from(`\nstdin failed: ${err.message}`));
+                if (err.code !== "EPIPE") {stderr = append(stderr, Buffer.from(`\nstdin failed: ${err.message}`));}
             });
             child.stdin.write(code);
             child.stdin.end();
