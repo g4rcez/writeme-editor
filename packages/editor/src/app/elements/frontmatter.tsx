@@ -249,7 +249,16 @@ export const Frontmatter = Node.create({
     },
 
     addNodeView() {
-        return ReactNodeViewRenderer(FrontmatterView);
+        return ReactNodeViewRenderer(FrontmatterView, {
+            // Only the YAML is typed into. On a focused Android or iOS editor, React mounting the view otherwise reads as
+            // an Enter key, which repeats forever.
+            ignoreMutation: ({ mutation }) => {
+                if (mutation.type === "selection") {return false;}
+                if (mutation.type === "attributes") {return true;}
+                const element = mutation.target instanceof Element ? mutation.target : mutation.target.parentElement;
+                return !element?.closest("[data-node-view-content-react]");
+            },
+        });
     },
 
     addKeyboardShortcuts() {
