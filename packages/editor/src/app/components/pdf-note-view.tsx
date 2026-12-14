@@ -7,6 +7,7 @@ import type { Note } from "@/store/note";
 import { loadPdfDocument } from "@/lib/pdf-document";
 import { readPdfAsset } from "@/lib/pdf-import";
 import { parsePdfNote } from "@/lib/pdf-note";
+import type { PageAnnotations } from "./freehand-canvas";
 import { FreehandNoteView } from "./freehand-note-view";
 import { PdfPage } from "./pdf-page";
 import { SendResearchExcerpt } from "./send-research-excerpt";
@@ -86,8 +87,17 @@ export function PdfNoteView({ note, actions }: { note: Note; actions?: ReactNode
         );
     }
     const source: ResearchExcerptSource = { kind: "pdf", note, page: requestedPage, fingerprint };
-    function renderPdfPage(pageIndex: number): JSX.Element {
-        return <PdfPage key={pageIndex} document={loadedDocument} pageNumber={pageIndex + 1} noteId={note.id} />;
+    function renderPdfPage(pageIndex: number, _zoom: number, annotations: PageAnnotations): JSX.Element {
+        return (
+            <PdfPage
+                key={pageIndex}
+                document={loadedDocument}
+                pageNumber={pageIndex + 1}
+                noteId={note.id}
+                highlights={annotations.highlights}
+                onHighlight={annotations.addHighlight}
+            />
+        );
     }
     const selectionAction = <SendResearchExcerpt source={source} />;
     return (

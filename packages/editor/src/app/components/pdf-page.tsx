@@ -1,14 +1,49 @@
+import { Button } from "@g4rcez/components";
 import { TextLayer, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist";
 import { useEffect, useRef, useState, type JSX } from "react";
+import type { FreehandHighlight } from "@/lib/freehand-note";
+
+type HighlightRects = FreehandHighlight["rects"];
+type Selection = { rects: HighlightRects; left: number; top: number };
+
+const percent = (fraction: number): string => `${fraction * 100}%`;
+const clampUnit = (value: number): number => Math.min(1, Math.max(0, value));
+
+// Reads the page's current text selection as fractions of the page box.
+function readTextSelection(page: HTMLElement | null, text: HTMLElement | null): Selection | null {
+    const selection = window.getSelection();
+    if (!page || !text || !selection || selection.rangeCount === 0 || selection.isCollapsed) {return null;}
+    const range = selection.getRangeAt(0);
+    if (!text.contains(range.commonAncestorContainer)) {return null;}
+    const box = page.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {return null;}
+    const rects: HighlightRects = [];
+    for (const rect of range.getClientRects()) {
+        if (rect.width === 0 || rect.height === 0) {continue;}
+        rects.push([
+            clampUnit((rect.left - box.left) / box.width),
+            clampUnit((rect.top - box.top) / box.height),
+            clampUnit(rect.width / box.width),
+            clampUnit(rect.height / box.height),
+        ]);
+    }
+    const last = rects.at(-1);
+    if (!last) {return null;}
+    return { rects, left: last[0] + last[2], top: last[1] + last[3] };
+}
 
 export function PdfPage({
     document,
     pageNumber,
     noteId,
+    highlights = [],
+    onHighlight,
 }: {
     document: PDFDocumentProxy;
     pageNumber: number;
     noteId?: string;
+    highlights?: Array<FreehandHighlight>;
+    onHighlight?: (rects: HighlightRects) => void;
 }): JSX.Element {
     const container = useRef<HTMLDivElement>(null);
     const canvasHost = useRef<HTMLDivElement>(null);
@@ -16,6 +51,7 @@ export function PdfPage({
     const [width, setWidth] = useState(0);
     const [renderedWidth, setRenderedWidth] = useState(0);
     const [error, setError] = useState<string | null>(null);
+    const [selection, setSelection] = useState<Selection | null>(null);
 
     useEffect(() => {
         const element = container.current;
@@ -24,6 +60,21 @@ export function PdfPage({
         observer.observe(element);
         return () => observer.disconnect();
     }, []);
+
+    useEffect(() => {
+        function onSelectionChange(): void {
+            setSelection(readTextSelection(container.current, textHost.current));
+        }
+        window.document.addEventListener("selectionchange", onSelectionChange);
+        return () => window.document.removeEventListener("selectionchange", onSelectionChange);
+    }, []);
+
+    function highlightSelection(): void {
+        if (!selection || !onHighlight) {return;}
+        onHighlight(selection.rects);
+        setSelection(null);
+        window.getSelection()?.removeAllRanges();
+    }
 
     useEffect(() => {
         if (!width || !canvasHost.current || !textHost.current) {return;}
@@ -90,7 +141,29 @@ export function PdfPage({
             data-pdf-ready={renderedWidth === width && width > 0 && !error}
         >
             <div ref={canvasHost} className="wm-pdf-image" aria-hidden="true" />
+            {highlights.flatMap((highlight) =>
+                highlight.rects.map(([x, y, w, h], index) => (
+                    <div
+                        key={`${highlight.id}-${index}`}
+                        className="wm-pdf-highlight"
+                        style={{ left: percent(x), top: percent(y), width: percent(w), height: percent(h) }}
+                    />
+                )),
+            )}
             <div ref={textHost} />
+            {selection && onHighlight ? (
+                <Button
+                    className="wm-pdf-highlight-action"
+                    theme="muted"
+                    size="tiny"
+                    type="button"
+                    style={{ left: percent(selection.left), top: percent(selection.top) }}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={highlightSelection}
+                >
+                    Highlight
+                </Button>
+            ) : null}
             {error || !width || renderedWidth !== width ? (
                 <output className="wm-pdf-loading" role={error ? "alert" : undefined}>
                     {error ?? "Loading PDF page…"}
