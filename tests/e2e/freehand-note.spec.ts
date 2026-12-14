@@ -936,8 +936,10 @@ test.describe("tablet handwriting", () => {
             type: "touchMove",
             touchPoints: [{ ...first, x: first.x + 40 }],
         });
-        await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(1);
+        const live = page.locator("[data-live-ink] [data-ink-stroke]");
+        await expect(live).toHaveCount(1);
         await session.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+        await expect(live).toHaveCount(0);
         await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(0);
         await page.touchscreen.tap(first.x, first.y);
         await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(1);
@@ -1043,6 +1045,35 @@ test.describe("tablet handwriting", () => {
         await swipeUp();
         await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(1);
         await session.detach();
+    });
+
+    test("writes a stroke without touching the committed paper until it is lifted", async ({ cleanPage: page }) => {
+        await createHandwrittenNote(page);
+        await draw(page, 220);
+        const canvas = page.getByLabel("Handwriting canvas", { exact: true });
+        const bounds = (await canvas.boundingBox())!;
+        await page.mouse.move(bounds.x + 80, bounds.y + 320);
+        await page.mouse.down();
+        await canvas.evaluate((element) => {
+            const paper = window as unknown as { paperMutations: number };
+            paper.paperMutations = 0;
+            new MutationObserver((records) => {
+                paper.paperMutations += records.length;
+            }).observe(element, { attributes: true, childList: true, subtree: true });
+        });
+        await page.mouse.move(bounds.x + 260, bounds.y + 360, { steps: 20 });
+        await expect(page.locator("[data-live-ink] [data-ink-stroke]")).toHaveCount(1);
+        expect(await page.evaluate(() => (window as unknown as { paperMutations: number }).paperMutations)).toBe(0);
+        await page.mouse.up();
+        await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(2);
+        await expect(page.locator("[data-live-ink] [data-ink-stroke]")).toHaveCount(0);
+    });
+
+    test("saves a waiting stroke as soon as the app is paused", async ({ cleanPage: page }) => {
+        await createHandwrittenNote(page);
+        await draw(page);
+        await page.evaluate(() => window.dispatchEvent(new Event("writeme:mobile-pause")));
+        await expect.poll(async () => (await readNotebook(page)).pages[0]?.strokes.length, { timeout: 500 }).toBe(1);
     });
 
     for (const theme of ["dark", "light"]) {

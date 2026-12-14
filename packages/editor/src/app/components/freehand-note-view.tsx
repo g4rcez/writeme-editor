@@ -1,15 +1,19 @@
 import { Button, Modal } from "@g4rcez/components";
-import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type JSX, type ReactNode } from "react";
 import { useBlocker } from "react-router-dom";
 import type { Note } from "@/store/note";
 import { exportFile } from "@/lib/export-file";
 import { parseFreehandNote, replaceFreehandNoteContent, type FreehandNotebook } from "@/lib/freehand-note";
+import { MOBILE_PAUSE_EVENT } from "@/lib/mobile-runtime";
 import { isPathWithinImportRoot } from "@/lib/obsidian-import";
 import { getWorkspaceKey, globalDispatch, globalState, repositories, useGlobalStore } from "@/store/global.store";
 import { uiDispatch } from "@/store/ui.store";
 import { FreehandCanvas } from "./freehand-canvas";
 
 class NotebookConflict extends Error {}
+
+// Writing is a burst of short strokes, and each write re-renders the app, so wait for a pause.
+const SAVE_DELAY_MS = 800;
 
 export function FreehandNoteView({
     note,
@@ -57,15 +61,42 @@ export function FreehandNoteView({
     const latest = useRef(parsed.data);
     const persisted = useRef(note);
     const mounted = useRef(true);
+    const scheduledSave = useRef<number | null>(null);
     const blocker = useBlocker(status !== "Saved");
 
+    const flushSave = useEffectEvent((): void => {
+        if (scheduledSave.current === null) {return;}
+        window.clearTimeout(scheduledSave.current);
+        scheduledSave.current = null;
+        if (latest.current) {write(latest.current);}
+    });
+
     useEffect(() => {
-        if (status === "Saved" && blocker.state === "blocked") {blocker.proceed();}
+        const flush = (): void => flushSave();
+        const flushWhenHidden = (): void => {
+            if (window.document.visibilityState === "hidden") {flushSave();}
+        };
+        window.addEventListener(MOBILE_PAUSE_EVENT, flush);
+        window.addEventListener("pagehide", flush);
+        window.document.addEventListener("visibilitychange", flushWhenHidden);
+        return () => {
+            window.removeEventListener(MOBILE_PAUSE_EVENT, flush);
+            window.removeEventListener("pagehide", flush);
+            window.document.removeEventListener("visibilitychange", flushWhenHidden);
+            flushSave();
+        };
+    }, []);
+
+    useEffect(() => {
+        if (blocker.state !== "blocked") {return;}
+        if (status === "Saved") {blocker.proceed();}
+        else {flushSave();}
     }, [status, blocker]);
 
     useEffect(() => {
         if (status === "Saved") {return;}
         const beforeUnload = (event: BeforeUnloadEvent): void => {
+            flushSave();
             event.preventDefault();
         };
         window.addEventListener("beforeunload", beforeUnload);
@@ -74,8 +105,17 @@ export function FreehandNoteView({
 
     function save(data: FreehandNotebook): void {
         latest.current = data;
-        const currentRevision = ++revision.current;
+        revision.current++;
         setStatus("Saving…");
+        if (scheduledSave.current !== null) {window.clearTimeout(scheduledSave.current);}
+        scheduledSave.current = window.setTimeout(() => {
+            scheduledSave.current = null;
+            write(data);
+        }, SAVE_DELAY_MS);
+    }
+
+    function write(data: FreehandNotebook): void {
+        const currentRevision = revision.current;
         pending.current = pending.current.then(async () => {
             try {
                 const existing = await repositories.notes.getOne(note.id);
@@ -115,7 +155,9 @@ export function FreehandNoteView({
         );
     }
     function retrySave(): void {
-        if (latest.current) {save(latest.current);}
+        if (!latest.current) {return;}
+        setStatus("Saving…");
+        write(latest.current);
     }
 
     function resetBlockedNavigation(): void {

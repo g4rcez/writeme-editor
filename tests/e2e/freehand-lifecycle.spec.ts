@@ -182,7 +182,8 @@ test.describe("production handwriting lifecycle", { tag: ["@production", "@produ
                 buttons: 1,
                 force: 0.8,
             });
-            await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(2);
+            const live = page.locator("[data-live-ink] [data-ink-stroke]");
+            await expect(live).toHaveCount(1);
             await canvas.evaluate((element) =>
                 element.releasePointerCapture(Number(element.getAttribute("data-test-pointer"))),
             );
@@ -193,6 +194,7 @@ test.describe("production handwriting lifecycle", { tag: ["@production", "@produ
                 buttons: 1,
                 force: 0.8,
             });
+            await expect(live).toHaveCount(0);
             await expect(canvas.locator("[data-ink-stroke]")).toHaveCount(1);
             await session.send("Input.dispatchMouseEvent", {
                 ...position,
