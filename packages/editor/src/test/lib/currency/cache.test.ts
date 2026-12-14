@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import type { ExchangeRateData } from "../../../lib/currency/types";
-import { getCachedRates, setCachedRates } from "../../../lib/currency/cache";
-import { SettingsService } from "../../../store/settings";
+import type { ExchangeRateData } from "@/lib/currency/types";
+import { getCachedRates, setCachedRates } from "@/lib/currency/cache";
+import { SettingsService } from "@/store/settings";
 
-vi.mock("../../../store/settings", () => ({
+vi.mock("@/store/settings", () => ({
     SettingsService: {
         load: vi.fn(),
     },

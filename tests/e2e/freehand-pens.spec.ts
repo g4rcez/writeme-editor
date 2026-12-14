@@ -1,3 +1,5 @@
+// Runs against the built preview and waits for the app itself.
+// oxlint-disable-next-line eslint/no-restricted-imports
 import { expect, test, type Page } from "@playwright/test";
 import { addInk, expectSavedNotebook, writeNotebook } from "../helpers/handwriting";
 

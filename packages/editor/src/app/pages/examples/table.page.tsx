@@ -1,4 +1,4 @@
-import { Editor } from "../../editor";
+import { Editor } from "@/app/editor";
 
 const content = `# >>table
 You can insert a table using the \`>>table\` command with dimensions.

@@ -1,4 +1,4 @@
-import { Editor } from "../../editor";
+import { Editor } from "@/app/editor";
 
 const content = `# >>expr
 You can show Latex inline expressions using the \`>>expr\` command.

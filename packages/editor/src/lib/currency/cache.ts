@@ -1,5 +1,5 @@
 import type { ExchangeRateData, CachedRates } from "./types";
-import { SettingsService } from "../../store/settings";
+import { SettingsService } from "@/store/settings";
 
 const CACHE_KEY_PREFIX = "WRITEME_CURRENCY_RATES_";
 

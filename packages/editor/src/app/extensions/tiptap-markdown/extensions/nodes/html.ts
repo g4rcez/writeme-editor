@@ -2,8 +2,8 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { MarkdownSerializerState } from "prosemirror-markdown";
 import { getHTMLFromFragment, Node } from "@tiptap/core";
 import { Fragment } from "@tiptap/pm/model";
-import type { SerializeContext } from "../../serialize/types";
-import { elementFromString } from "../../util/dom";
+import type { SerializeContext } from "@/app/extensions/tiptap-markdown/serialize/types";
+import { elementFromString } from "@/app/extensions/tiptap-markdown/util/dom";
 
 export default Node.create({
     name: "markdownHTMLNode",

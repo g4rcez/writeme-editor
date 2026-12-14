@@ -1,8 +1,8 @@
 import Dexie, { type EntityTable, type Table, type Transaction } from "dexie";
 import { v7 as uuid } from "uuid";
-import type { Note } from "../../note";
-import type { NoteSnapshot } from "../../note-history";
-import { noteCommentThreads, type NoteCommentThread } from "../../note-comment";
+import type { Note } from "@/store/note";
+import type { NoteSnapshot } from "@/store/note-history";
+import { noteCommentThreads, type NoteCommentThread } from "@/store/note-comment";
 import { getCommentReferenceHref } from "@/lib/note-comments";
 import type { AIChat, AIConfig, AIMessage } from "../electron/ai.repository";
 import type { AICredentials } from "../entities/ai";

@@ -4,8 +4,8 @@ import { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { findHashtags, hashtagKey } from "@/lib/hashtags";
-import { isElectron } from "../../lib/is-electron";
-import { repositories, globalState } from "../../store/global.store";
+import { isElectron } from "@/lib/is-electron";
+import { repositories, globalState } from "@/store/global.store";
 
 function makeDecoration(start: number, end: number, tag: string): Decoration {
     const route = `/tags/${encodeURIComponent(tag)}`;

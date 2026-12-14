@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { StorageAdapter } from "../../../store/repositories/adapters/types";
-import type { EntityBase } from "../../../store/repository";
-import { BaseRepository } from "../../../store/repositories/base.repository";
+import type { StorageAdapter } from "@/store/repositories/adapters/types";
+import type { EntityBase } from "@/store/repository";
+import { BaseRepository } from "@/store/repositories/base.repository";
 
 interface MockEntity extends EntityBase {
     name: string;

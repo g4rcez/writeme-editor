@@ -1,15 +1,15 @@
 import { findDailyQuickNote } from "@/lib/journal-date";
 import { mapConcurrent } from "@/lib/map-concurrent";
-import type { NoteSnapshot } from "../../note-history";
-import type { EntityBase } from "../../repository";
+import type { NoteSnapshot } from "@/store/note-history";
+import type { EntityBase } from "@/store/repository";
 import type { ITabRepository } from "../entities/tab";
-import { generateNotePath, getUniqueFilePath } from "../../../lib/file-utils";
-import { canonicalImportPath, isPathWithinImportRoot } from "../../../lib/obsidian-import";
-import { getStorageMode } from "../../../lib/storage-mode";
-import { isTaskNoteMarkdown } from "../../../lib/task-note-markdown";
-import { getWorkspaceDocumentTitle, isWorkspaceDocumentFile } from "../../../types/workspace-files";
-import { type INoteRepository, isNoteStub, Note, NoteType, type NoteDeletionOutcome, toNoteStub } from "../../note";
-import { SettingsService } from "../../settings";
+import { generateNotePath, getUniqueFilePath } from "@/lib/file-utils";
+import { canonicalImportPath, isPathWithinImportRoot } from "@/lib/obsidian-import";
+import { getStorageMode } from "@/lib/storage-mode";
+import { isTaskNoteMarkdown } from "@/lib/task-note-markdown";
+import { getWorkspaceDocumentTitle, isWorkspaceDocumentFile } from "@/types/workspace-files";
+import { type INoteRepository, isNoteStub, Note, NoteType, type NoteDeletionOutcome, toNoteStub } from "@/store/note";
+import { SettingsService } from "@/store/settings";
 import { ElectronStorageAdapter } from "../adapters/electron.adapter";
 import { BaseRepository } from "../base.repository";
 

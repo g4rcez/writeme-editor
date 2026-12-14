@@ -1,17 +1,17 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { useGlobalStore } from "../../store/global.store";
-import { SettingsService } from "../../store/settings";
+import { useGlobalStore } from "@/store/global.store";
+import { SettingsService } from "@/store/settings";
 import { RecentNotesDialog } from "./recent-notes-dialog";
 
 // Mock global store
-vi.mock("../../store/global.store", () => ({
+vi.mock("@/store/global.store", () => ({
     useGlobalStore: vi.fn(),
 }));
 
 // Mock settings repository
-vi.mock("../../store/settings", () => ({
+vi.mock("@/store/settings", () => ({
     SettingsService: {
         load: vi.fn(),
     },

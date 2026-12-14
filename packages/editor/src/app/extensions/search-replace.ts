@@ -1,10 +1,10 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
-import type { EditorView } from "@tiptap/pm/view";
 import { Extension } from "@tiptap/core";
 import { Fragment } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { scrollToPos } from "@/lib/editor-scroll";
 import { escapeRegExp } from "@/lib/regex";
 
 export interface SearchReplaceOptions {
@@ -22,19 +22,6 @@ export interface SearchReplaceStorage {
 }
 
 const pluginKey = new PluginKey<DecorationSet>("searchReplace");
-
-function scrollToPos(view: EditorView, pos: number): void {
-    const container = document.getElementById("main-scroll-container");
-    if (!container) {return;}
-    try {
-        const coords = view.coordsAtPos(pos);
-        const containerRect = container.getBoundingClientRect();
-        const targetScrollTop = container.scrollTop + coords.top - containerRect.top - containerRect.height / 3;
-        container.scrollTop = Math.max(0, targetScrollTop);
-    } catch {
-        return;
-    }
-}
 
 function findMatches(
     doc: ProseMirrorNode,

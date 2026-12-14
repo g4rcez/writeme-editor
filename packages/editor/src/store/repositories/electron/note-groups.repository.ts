@@ -1,4 +1,4 @@
-import type { EntityBase } from "../../repository";
+import type { EntityBase } from "@/store/repository";
 import { ElectronStorageAdapter } from "../adapters/electron.adapter";
 import { BaseRepository } from "../base.repository";
 import type { INoteGroupRepository, NoteGroup } from "../entities/note-group";

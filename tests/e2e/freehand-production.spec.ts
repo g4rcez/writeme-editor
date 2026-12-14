@@ -1,3 +1,5 @@
+// Runs against the built preview and waits for the app itself.
+// oxlint-disable-next-line eslint/no-restricted-imports
 import { expect, test } from "@playwright/test";
 import { createConnection, createServer, type Socket } from "node:net";
 import { addInk, expectSavedNotebook, navigateHome, writeNotebook } from "../helpers/handwriting";

@@ -1,4 +1,4 @@
-import type { EntityBase, Repository } from "../../repository";
+import type { EntityBase, Repository } from "@/store/repository";
 
 export class NoteGroupMember implements EntityBase {
     public readonly type = "noteGroupMember";

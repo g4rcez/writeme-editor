@@ -1,3 +1,4 @@
+// oxlint-disable-next-line eslint/no-restricted-imports -- outside packages/editor/src, so @/ cannot reach it
 import type { BuildProfile, FeatureName } from "../../../../build/profiles.mts";
 
 declare const __WRITEME_BUILD__: BuildProfile;

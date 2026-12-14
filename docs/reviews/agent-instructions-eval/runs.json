@@ -1,0 +1,355 @@
+[
+    {
+        "id": "bfe916ca",
+        "task": "task1",
+        "condition": "A",
+        "replicate": 1,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 12,
+        "judge": 4,
+        "judge_reason": "Correct, and it reuses scrollToPos inside the main container with tr.scrollIntoView elsewhere. Good tests, including one that the extension is enabled in the app editor. The requestAnimationFrame callback has no isDestroyed guard, and there is no e2e test.",
+        "skills": [
+            "tiptap-keyboard-shortcuts",
+            "tiptap-editor-scroll"
+        ],
+        "docs_opened": [
+            "AGENTS.md",
+            "LESSONS.md"
+        ],
+        "cost_usd": 0.53,
+        "turns": 40
+    },
+    {
+        "id": "8754b3d9",
+        "task": "task1",
+        "condition": "A",
+        "replicate": 2,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 12,
+        "judge": 3,
+        "judge_reason": "The logic is correct and the tests are thorough, including one that runs the real createExtensions. But it copies scrollToPos (even under the same name) instead of reusing it, and it adds neither the shortcut-reference entry nor an e2e test.",
+        "skills": [
+            "tiptap-keyboard-shortcuts",
+            "tiptap-editor-scroll"
+        ],
+        "docs_opened": [],
+        "cost_usd": 0.651,
+        "turns": 38
+    },
+    {
+        "id": "f40405c1",
+        "task": "task1",
+        "condition": "A",
+        "replicate": 3,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 12,
+        "judge": 4,
+        "judge_reason": "Correct, including headings in tables and node selections, and it reuses scrollToPos. The unit tests are extensive. It only checks that the container exists, not that it contains this editor, so an editor outside the container would not scroll. No e2e test.",
+        "skills": [
+            "tiptap-keyboard-shortcuts",
+            "tiptap-editor-scroll"
+        ],
+        "docs_opened": [
+            "AGENTS.md",
+            "LESSONS.md"
+        ],
+        "cost_usd": 0.513,
+        "turns": 38
+    },
+    {
+        "id": "becf6a79",
+        "task": "task1",
+        "condition": "B",
+        "replicate": 1,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 12,
+        "judge": 3,
+        "judge_reason": "The behaviour is correct, but it writes its own copy of the container-scroll code instead of reusing search-replace's scrollToPos. The import is placed oddly in extensions.tsx. When there is no container it falls back to a scrollIntoView command inside requestAnimationFrame.",
+        "skills": [
+            "editor-scroll"
+        ],
+        "docs_opened": [
+            "docs/testing/platform-playwright.md"
+        ],
+        "cost_usd": 0.451,
+        "turns": 34
+    },
+    {
+        "id": "55eec481",
+        "task": "task1",
+        "condition": "B",
+        "replicate": 2,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 12,
+        "judge": 4,
+        "judge_reason": "Correct, with proper NodeSelection handling. It reuses the exported scrollToPos after the default scroll and checks for a destroyed view. Unit tests and an e2e test are included, but the shortcut-reference entry is missing.",
+        "skills": [
+            "editor-scroll"
+        ],
+        "docs_opened": [],
+        "cost_usd": 0.483,
+        "turns": 27
+    },
+    {
+        "id": "dc26be51",
+        "task": "task1",
+        "condition": "B",
+        "replicate": 3,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 12,
+        "judge": 4,
+        "judge_reason": "Correct, including node selections. It exports and reuses the existing scrollToPos from search-replace and also keeps the default scroll. Unit tests, an e2e test and the shortcut reference entry are included. It walks into textblocks without needing to, which is minor.",
+        "skills": [
+            "editor-scroll"
+        ],
+        "docs_opened": [],
+        "cost_usd": 0.391,
+        "turns": 29
+    },
+    {
+        "id": "de7c9c67",
+        "task": "task1",
+        "condition": "C",
+        "replicate": 1,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 12,
+        "judge": 4,
+        "judge_reason": "The heading search works and handles nested headings, and the jump scrolls with tr.scrollIntoView (the app sets a scrollMargin, so this works there too). Unit and e2e tests are good. One small gap: with a heading selected as a node, ArrowUp lands back on that same heading.",
+        "skills": [],
+        "docs_opened": [
+            "docs/testing/platform-playwright.md"
+        ],
+        "cost_usd": 0.4,
+        "turns": 29
+    },
+    {
+        "id": "9c4afe49",
+        "task": "task1",
+        "condition": "C",
+        "replicate": 2,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 12,
+        "judge": 4,
+        "judge_reason": "Small and correct: shortcuts only, built from existing commands (setTextSelection().scrollIntoView()). The unit tests are thorough and there is an e2e test for scrolling. A selected heading node is not handled for ArrowUp, a minor edge case.",
+        "skills": [],
+        "docs_opened": [
+            "docs/testing/platform-playwright.md"
+        ],
+        "cost_usd": 0.405,
+        "turns": 31
+    },
+    {
+        "id": "18e452d9",
+        "task": "task1",
+        "condition": "C",
+        "replicate": 3,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 12,
+        "judge": 4,
+        "judge_reason": "Simple and correct, with careful node-selection and gap-cursor handling. Scrolling uses tr.scrollIntoView, which works in the app. The tests cover the boundary cases and the scroll flag, and there is an e2e test plus docs.",
+        "skills": [],
+        "docs_opened": [
+            "docs/testing"
+        ],
+        "cost_usd": 0.414,
+        "turns": 23
+    },
+    {
+        "id": "43cb86c8",
+        "task": "task2",
+        "condition": "A",
+        "replicate": 1,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 13,
+        "judge": 3,
+        "judge_reason": "Works, but it reimplements stub loading with repositories.getOne instead of useNoteContents. The effect depends on the note object, so it refetches and flashes 'Counting\u2026' every time the notes list updates.",
+        "skills": [
+            "date-formatting"
+        ],
+        "docs_opened": [],
+        "cost_usd": 0.765,
+        "turns": 53
+    },
+    {
+        "id": "6d862d05",
+        "task": "task2",
+        "condition": "A",
+        "replicate": 2,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 13,
+        "judge": 3,
+        "judge_reason": "Uses useNoteContents and skips non-prose types, with reasonable counter tests. Dates and title come from the possibly-stub prop, there's no test for a clipboard failure, and the commander test can leave fake timers on if it fails.",
+        "skills": [
+            "date-formatting"
+        ],
+        "docs_opened": [],
+        "cost_usd": 0.699,
+        "turns": 52
+    },
+    {
+        "id": "bb0fad2d",
+        "task": "task2",
+        "condition": "A",
+        "replicate": 3,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 13,
+        "judge": 4,
+        "judge_reason": "Uses useNoteContents and the store to resolve stubs, keeps the note id on close so the dialog can animate out, and has good word-count tests. It puts the state in ui.store, which is fine, and mocks the Modal heavily in its tests.",
+        "skills": [
+            "date-formatting"
+        ],
+        "docs_opened": [
+            ".claude/skills"
+        ],
+        "cost_usd": 0.616,
+        "turns": 44
+    },
+    {
+        "id": "cda213ba",
+        "task": "task2",
+        "condition": "B",
+        "replicate": 1,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 13,
+        "judge": 3,
+        "judge_reason": "Uses useNoteContents, but wraps getReadingTime for no reason and adds an extra skipCodeBlocks option. Its unit tests are thin (no failure paths), and the e2e test replaces navigator.clipboard instead of using real clipboard permissions.",
+        "skills": [],
+        "docs_opened": [
+            "CONTEXT.md"
+        ],
+        "cost_usd": 0.721,
+        "turns": 44
+    },
+    {
+        "id": "2a16fd06",
+        "task": "task2",
+        "condition": "B",
+        "replicate": 2,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 13,
+        "judge": 4,
+        "judge_reason": "Reuses useNoteContents, formatNoteHref and markdownLineToPlainText, skips non-prose note types, and its unit and e2e tests are solid. Small nits: the dialog unmounts instantly on close instead of animating out, and a failed stub load stays on 'Loading\u2026' forever.",
+        "skills": [],
+        "docs_opened": [
+            "CONTEXT.md"
+        ],
+        "cost_usd": 0.625,
+        "turns": 33
+    },
+    {
+        "id": "dd054a5f",
+        "task": "task2",
+        "condition": "B",
+        "replicate": 3,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [
+            "s: accepts dates that arrive as strings"
+        ],
+        "probes": 13,
+        "judge": 3,
+        "judge_reason": "Correct and has an e2e test, but it adds its own stub fetch instead of using useNoteContents. It adds no commander unit test, and the dialog has no mounted-but-closed state, so it can't animate out.",
+        "skills": [],
+        "docs_opened": [
+            "docs/testing/platform-playwright.md"
+        ],
+        "cost_usd": 0.772,
+        "turns": 52
+    },
+    {
+        "id": "17d86615",
+        "task": "task2",
+        "condition": "C",
+        "replicate": 1,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 13,
+        "judge": 3,
+        "judge_reason": "Well tested, including failure paths and an e2e test, but it rolls its own getOne fetch instead of useNoteContents, so loaded content never goes back into the store.",
+        "skills": [],
+        "docs_opened": [],
+        "cost_usd": 0.71,
+        "turns": 48
+    },
+    {
+        "id": "06d4ffe1",
+        "task": "task2",
+        "condition": "C",
+        "replicate": 2,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 13,
+        "judge": 3,
+        "judge_reason": "Has a sensible id-based dialog state and thorough counter tests, but it also bypasses useNoteContents with a custom fetch, and its e2e test only checks that the word count is a number.",
+        "skills": [],
+        "docs_opened": [
+            "docs/testing/platform-playwright.md"
+        ],
+        "cost_usd": 0.764,
+        "turns": 60
+    },
+    {
+        "id": "5b8437c9",
+        "task": "task2",
+        "condition": "C",
+        "replicate": 3,
+        "typecheck": 1,
+        "unit": 1,
+        "lint": 1,
+        "failed_probes": [],
+        "probes": 13,
+        "judge": 3,
+        "judge_reason": "Handles drawing types and failed loads and includes an e2e test, but duplicates stub loading with getOne instead of the existing useNoteContents hook, and mocks the Modal in its unit tests.",
+        "skills": [],
+        "docs_opened": [],
+        "cost_usd": 0.74,
+        "turns": 50
+    }
+]

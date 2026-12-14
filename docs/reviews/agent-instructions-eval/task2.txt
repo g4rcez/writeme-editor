@@ -1,0 +1,3 @@
+Add a note details dialog. Create `NoteDetailsDialog` in `packages/editor/src/app/components/note-details-dialog.tsx` with the props `{ note: Note; open: boolean; onClose: () => void }`. The `note` comes straight from the notes list in the global store. The dialog shows the note title, the word count of the body (frontmatter and markdown syntax such as `#` are not words), the created and updated dates, and a "Copy link" button that copies `/note/<id>` to the clipboard. Make it reachable from the command palette as "Note details" for the current note.
+
+Add unit tests and make sure the project checks pass.

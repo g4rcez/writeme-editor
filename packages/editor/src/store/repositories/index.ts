@@ -9,7 +9,7 @@ import type { ISettingsRepository } from "./entities/settings";
 import type { ITabRepository } from "./entities/tab";
 import type { ITerminalSessionRepository } from "./entities/terminal-session";
 import type { IViewRepository } from "./entities/view";
-import { isElectron } from "../../lib/is-electron";
+import { isElectron } from "@/lib/is-electron";
 import { DexieStorageAdapter } from "./adapters/dexie.adapter";
 import { ElectronStorageAdapter } from "./adapters/electron.adapter";
 import { BrowserAIRepository } from "./browser/ai.repository";

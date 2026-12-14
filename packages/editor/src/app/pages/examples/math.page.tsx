@@ -1,4 +1,4 @@
-import { Editor } from "../../editor";
+import { Editor } from "@/app/editor";
 
 const content = `# >>math
 You can enable a math expression solver using \`>>math\` command.

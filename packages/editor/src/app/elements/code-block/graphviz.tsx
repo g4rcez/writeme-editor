@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useThemeChange } from "@/app/hooks/use-theme-change";
 import { parseHslaToHex } from "@/lib/color-utils";
-import { darkTheme } from "../../styles/dark";
+import { darkTheme } from "@/app/styles/dark";
 
 let vizInstance: Viz | null = null;
 let vizPromise: Promise<Viz> | null = null;

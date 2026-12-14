@@ -37,7 +37,7 @@ vi.mock("uuid", () => ({
     v7: mocks.uuid,
 }));
 
-vi.mock("../../store/global.store", () => ({
+vi.mock("@/store/global.store", () => ({
     repositories: {
         ai: mocks.aiRepository,
     },

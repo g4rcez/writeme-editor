@@ -78,6 +78,8 @@ const ratchet = {
     "typescript/no-redundant-type-constituents": "off", // 1
 } as const;
 
+const noLucide = { name: "lucide-react", message: "Icons come from @phosphor-icons/react only." };
+
 export default defineConfig({
     extends: [nkzw],
     plugins: ["import", "jsx-a11y", "node", "oxc", "react", "react-perf", "typescript"],
@@ -98,6 +100,7 @@ export default defineConfig({
         "unicorn/no-typeof-undefined": ["error", { checkGlobalVariables: false }],
         // Logging via console.warn/console.error stays. console.log/debug is leftover debugging.
         "eslint/no-console": ["error", { allow: ["warn", "error"] }],
+        "eslint/no-restricted-imports": ["error", { paths: [noLucide] }],
     },
     overrides: [
         {
@@ -109,6 +112,36 @@ export default defineConfig({
             // Test doubles often mock <button type={type}> and loosely typed vi.fn().
             files: ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/test/**", "**/tests/**"],
             rules: { "react/button-has-type": "off", "vitest/require-mock-type-parameters": "off" },
+        },
+        {
+            files: ["packages/editor/src/**"],
+            rules: {
+                "eslint/no-restricted-imports": [
+                    "error",
+                    {
+                        paths: [noLucide],
+                        patterns: [{ group: ["../../**"], message: "Use the @/ alias instead of ../../ paths." }],
+                    },
+                ],
+            },
+        },
+        {
+            files: ["tests/e2e/**/*.spec.ts"],
+            rules: {
+                "eslint/no-restricted-imports": [
+                    "error",
+                    {
+                        paths: [
+                            noLucide,
+                            {
+                                name: "@playwright/test",
+                                importNames: ["test"],
+                                message: "Import test from ./fixtures: it makes goto and reload wait for the app.",
+                            },
+                        ],
+                    },
+                ],
+            },
         },
         { files: ["**/*"], rules: { ...ratchet } },
     ],

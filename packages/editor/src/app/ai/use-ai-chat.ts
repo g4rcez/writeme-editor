@@ -1,8 +1,8 @@
 import type { ToolChoice, ToolSet } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { v7 as uuid } from "uuid";
-import type { AIChat, AIConfig, AIMessage, AIWorkspaceData, AttachedFile } from "../../store/repositories/electron/ai.repository";
-import { repositories } from "../../store/global.store";
+import type { AIChat, AIConfig, AIMessage, AIWorkspaceData, AttachedFile } from "@/store/repositories/electron/ai.repository";
+import { repositories } from "@/store/global.store";
 import { adapterRegistry } from "./adapters/registry";
 import { AI_ATTACHMENT_LIMITS, validateAIFileBatch, type AIConversationMessage, type AIFile } from "./adapters/types";
 import { authManager } from "./auth/auth-manager";

@@ -1,7 +1,7 @@
 import { DiffView, DiffFile, DiffModeEnum } from "@git-diff-view/react";
 import { createPatch } from "diff";
 import { useEffect, useMemo, useState } from "react";
-import { globalState } from "../../store/global.store";
+import { globalState } from "@/store/global.store";
 
 const NARROW_DIFF_QUERY = "(max-width: 1279px)";
 

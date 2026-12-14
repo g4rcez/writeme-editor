@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isNoteStub, Note, toNoteStub } from "../../note";
-import { SettingsService } from "../../settings";
+import { isNoteStub, Note, toNoteStub } from "@/store/note";
+import { SettingsService } from "@/store/settings";
 import { NotesRepository } from "./notes.repository";
 
 const get = vi.fn();

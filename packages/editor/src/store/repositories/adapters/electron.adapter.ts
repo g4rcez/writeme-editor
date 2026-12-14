@@ -1,4 +1,4 @@
-import type { DatabaseCollection } from "../../../main-process/database-schema";
+import type { DatabaseCollection } from "@/main-process/database-schema";
 import type { StorageAdapter } from "./types";
 
 export class ElectronStorageAdapter implements StorageAdapter {

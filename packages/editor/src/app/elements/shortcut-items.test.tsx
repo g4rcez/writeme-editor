@@ -5,14 +5,14 @@ import type { Tab } from "@/store/repositories/entities/tab";
 import { clearRecentlyClosedTabs, rememberClosedTab, takeRecentlyClosedTab } from "@/lib/recently-closed-tabs";
 import { shortcuts } from "@/lib/shortcuts";
 import { AI_CHAT_TAB_TYPE, TERMINAL_TAB_TYPE } from "@/lib/tab-target";
-import { useGlobalStore } from "../../store/global.store";
+import { useGlobalStore } from "@/store/global.store";
 import { mapShortcutOS, useShortcuts, useWritemeShortcuts, Type } from "./shortcut-items";
 const mocks = vi.hoisted(() => ({
     openFileOrDirectory: vi.fn(),
     migrateNotes: vi.fn(),
 }));
 
-vi.mock("../../store/global.store", () => ({
+vi.mock("@/store/global.store", () => ({
     CommanderType: {
         All: "all",
         Notes: "Notes",
@@ -24,7 +24,7 @@ vi.mock("../../store/global.store", () => ({
     },
 }));
 
-vi.mock("../../lib/is-electron", () => ({
+vi.mock("@/lib/is-electron", () => ({
     isElectron: vi.fn(() => true),
 }));
 vi.mock("@/app/lib/open-directory-as-workspace", () => ({

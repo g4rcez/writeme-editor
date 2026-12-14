@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ForceGraph2D from "react-force-graph-2d";
-import { useGlobalStore } from "../../store/global.store";
+import { useGlobalStore } from "@/store/global.store";
 
 interface GraphNode {
     id: string;

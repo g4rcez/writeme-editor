@@ -1,6 +1,6 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Node } from "@tiptap/core";
-import type { MarkdownSerializerState } from "../../serialize/state";
+import type { MarkdownSerializerState } from "@/app/extensions/tiptap-markdown/serialize/state";
 
 const Text = Node.create({
     name: "text",

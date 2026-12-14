@@ -1,3 +1,4 @@
+// oxlint-disable-next-line eslint/no-restricted-imports -- outside packages/editor/src, so @/ cannot reach it
 import pkg from "../../../../../package.json";
 
 type Dep = { name: string; description: string };
