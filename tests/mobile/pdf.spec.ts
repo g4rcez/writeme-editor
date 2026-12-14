@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
 function samplePdf(): Buffer {
@@ -22,7 +23,7 @@ function samplePdf(): Buffer {
     return Buffer.from(pdf);
 }
 
-test("imports a PDF and reloads its on-device attachment", async ({ page }) => {
+async function importPdf(page: Page): Promise<void> {
     await page.goto("/");
     await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "More" }).click();
     await page.getByRole("dialog", { name: "More", exact: true }).getByRole("button", { name: "Import PDF" }).click();
@@ -35,6 +36,19 @@ test("imports a PDF and reloads its on-device attachment", async ({ page }) => {
     await dialog.getByRole("button", { name: "Import PDF", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByLabel("PDF page 1", { exact: true })).toHaveAttribute("data-pdf-ready", "true");
+}
+
+test("renders a PDF where streams cannot be async iterated, as on iPad WebKit", async ({ page }) => {
+    await page.addInitScript(() => {
+        Reflect.deleteProperty(ReadableStream.prototype, Symbol.asyncIterator);
+        Reflect.deleteProperty(ReadableStream.prototype, "values");
+    });
+    await importPdf(page);
+    await expect(page.locator(".wm-pdf-text-layer")).toContainText("Mobile PDF");
+});
+
+test("imports a PDF and reloads its on-device attachment", async ({ page }) => {
+    await importPdf(page);
     await page.reload();
     await expect(page.getByLabel("PDF page 1", { exact: true })).toHaveAttribute("data-pdf-ready", "true");
     const pending = page.waitForEvent("download");

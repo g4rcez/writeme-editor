@@ -503,7 +503,7 @@ export function FreehandCanvas({
     }
 
     function pointerDown(event: PointerEvent<SVGSVGElement>): void {
-        if (event.button !== 0 || (event.pointerType === "touch" && (event.width > 40 || event.height > 40))) {return;}
+        if (event.button !== 0) {return;}
         if (placingLinkId) {
             event.preventDefault();
             const [x, y] = pointFromEvent(event.nativeEvent, event.currentTarget);

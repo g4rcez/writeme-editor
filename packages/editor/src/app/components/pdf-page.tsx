@@ -58,11 +58,11 @@ export function PdfPage({
                 text.style.setProperty("--scale-factor", String(viewport.scale));
                 text.style.setProperty("--total-scale-factor", String(viewport.scale));
                 textLayer = new TextLayer({
-                    textContentSource: await page.getTextContent(),
+                    // Not getTextContent(): it async-iterates a stream, which iPad WebKit cannot.
+                    textContentSource: page.streamTextContent(),
                     container: text,
                     viewport,
                 });
-                if (cancelled) {return;}
                 await textLayer.render();
                 if (!cancelled) {
                     setError(null);

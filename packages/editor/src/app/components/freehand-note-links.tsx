@@ -135,7 +135,7 @@ export function StickyNoteLink({
     const position = preview ?? link;
 
     function startDrag(event: PointerEvent<HTMLButtonElement>): void {
-        if (event.button !== 0 || !event.isPrimary || event.width > 40 || event.height > 40) {return;}
+        if (event.button !== 0 || !event.isPrimary) {return;}
         const surface = paper.current?.getBoundingClientRect();
         const card = event.currentTarget.closest(".wm-sticky-link")?.getBoundingClientRect();
         if (!surface || !card) {return;}
