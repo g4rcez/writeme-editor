@@ -57,6 +57,7 @@ it("requires and downloads both mobile builds before publishing a release", asyn
             name: `\${{ inputs.release && '${platform}' || 'build-${platform}' }}`,
             path: "release-artifacts/",
             "if-no-files-found": "error",
+            "retention-days": 7,
         });
     }
     expect(jobs.release?.steps?.find((step) => step.uses === "softprops/action-gh-release@v2")?.with?.files).toBe(
