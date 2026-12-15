@@ -15,6 +15,8 @@ import { MainLayout } from "@/app/layouts/main.layout";
 import { PhoneLayout } from "@/app/layouts/phone.layout";
 import { migrateWebOnlyNotesToDirectory } from "@/app/lib/open-directory-as-workspace";
 import { notificationRef } from "@/app/notification-ref";
+import { ReminderDialog } from "@/app/components/reminder-dialog";
+import { useReminders } from "@/app/hooks/use-reminders";
 import { registerHotkeys } from "@/lib/hotkeys";
 import { classifyFile } from "@/lib/file-kind";
 import { isElectron } from "@/lib/is-electron";
@@ -67,6 +69,7 @@ export const RootLayout = () => {
     }));
     const layoutDispatch = useLayoutStore.dispatchers;
     notificationRef.current = useNotification();
+    useReminders();
     usePwaUpdate();
     useMobileNavigation();
     const navigate = useNavigate();
@@ -564,6 +567,7 @@ export const RootLayout = () => {
                 <Suspense fallback={null}>
                     <div className="flex h-full min-h-0 flex-1 flex-col">
                         <Outlet />
+                        <ReminderDialog />
                     </div>
                 </Suspense>
             </div>
@@ -573,6 +577,7 @@ export const RootLayout = () => {
     return (
         <div className="isolate flex h-screen flex-1 flex-col items-center justify-center overflow-hidden print:block print:h-auto print:overflow-visible">
             <LayoutDialogs />
+            <ReminderDialog />
             {/* no Suspense boundary here: anything that suspended later would hide the open editor, which then crashes */}
             {phoneShell ? <PhoneLayout /> : <MainLayout />}
             {uiState.focusMode && (

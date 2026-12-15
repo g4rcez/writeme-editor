@@ -9,6 +9,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { getOrCreateDailyQuickNote } from "@/lib/daily-quick-note";
 import { Dates } from "@/lib/dates";
 import { findDailyQuickNote, parseJournalDay } from "@/lib/journal-date";
+import { formatReminder } from "@/lib/task-reminders";
 import { parseOpenWorkspaceTasks, type WorkspaceTask } from "@/lib/workspace-tasks";
 import { useGlobalStore } from "@/store/global.store";
 import { NoteType } from "@/store/note";
@@ -21,6 +22,10 @@ function formatJournalDate(date: Date): string {
     return Dates.isoDate(date);
 }
 
+/** Tasks with a reminder come first, the oldest first. The others keep their order. */
+const byReminder = (tasks: Array<WorkspaceTask>): Array<WorkspaceTask> =>
+    tasks.toSorted((left, right) => (left.remindAt?.getTime() ?? Infinity) - (right.remindAt?.getTime() ?? Infinity) || 0);
+
 function TaskRow({ task }: { task: WorkspaceTask }): JSX.Element {
     return (
         <li className="border-b border-border last:border-b-0">
@@ -30,6 +35,11 @@ function TaskRow({ task }: { task: WorkspaceTask }): JSX.Element {
                 aria-label={`Open ${task.title} in ${task.noteTitle}${task.heading ? `, ${task.heading}` : ""}`}
             >
                 <span className="text-sm text-foreground">{task.title}</span>
+                {task.remindAt ? (
+                    <span className={`text-xs ${task.remindAt.getTime() < Date.now() ? "text-danger" : "text-primary"}`}>
+                        {formatReminder(task.remindAt)}
+                    </span>
+                ) : null}
                 <span className="text-xs text-muted-foreground">
                     {task.noteTitle}
                     {task.heading ? ` · ${task.heading}` : ""}
@@ -67,7 +77,7 @@ export default function WorkspaceAgendaPage(): JSX.Element {
     useEffect(() => () => dailyRequest.current?.abort(), [location.pathname, location.search]);
     const date = useMemo(() => parseJournalDay(searchParams.get("date")) ?? new Date(), [searchParams]);
     const loadedNotes = state.notes.filter((note) => !note.deletedAt && note.noteType !== NoteType.template);
-    const tasks = useMemo(() => parseOpenWorkspaceTasks(state.notes), [state.notes]);
+    const tasks = useMemo(() => byReminder(parseOpenWorkspaceTasks(state.notes)), [state.notes]);
     useNoteContents("all");
     const dailyNote = findDailyQuickNote(loadedNotes, date);
     const recentNotes = useMemo(

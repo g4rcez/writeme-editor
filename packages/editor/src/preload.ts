@@ -12,6 +12,7 @@ const electronAPI = {
     },
     app: {
         openQuickNote: () => ipcRenderer.invoke("app:openQuickNote"),
+        showWindow: () => ipcRenderer.invoke("app:show-window"),
         openFloatingEditor: () => ipcRenderer.invoke("app:openFloatingEditor"),
         hideToTray: () => ipcRenderer.invoke("app:hideToTray"),
         getSystemAccentColor: () => ipcRenderer.invoke("app:get-system-accent-color"),
@@ -315,6 +316,7 @@ declare global {
             };
             app: {
                 openQuickNote(): Promise<void>;
+                showWindow(): Promise<void>;
                 openFloatingEditor(): Promise<void>;
                 hideToTray(): Promise<boolean>;
                 getSystemAccentColor(): Promise<string | null>;

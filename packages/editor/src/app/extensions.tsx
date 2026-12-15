@@ -1,4 +1,5 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { TaskReminder } from "./elements/reminder";
 import type { BundledTheme } from "shiki";
 import {
     type AnyExtension,
@@ -347,6 +348,7 @@ export const createExtensions = (getCurrentTheme: () => BundledTheme, manualComp
         ReplacerCommands,
         GlobalDragHandle.configure({ dragHandleWidth: 24, scrollTreshold: 100 }),
         BlockActions,
+        TaskReminder,
         Mention.extend({
             addAttributes() {
                 return {

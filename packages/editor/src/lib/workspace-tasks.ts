@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { Note, NoteType } from "@/store/note";
+import { parseReminder, stripReminder } from "./task-reminders";
 
 export type WorkspaceTask = {
     id: string;
@@ -13,6 +14,7 @@ export type WorkspaceTask = {
     heading: string | null;
     taskIndex: number;
     line: number;
+    remindAt?: Date;
 };
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkFrontmatter);
@@ -41,11 +43,12 @@ export function parseOpenWorkspaceTasks(notes: ReadonlyArray<Note>): Array<Works
                 }
                 if (node.type === "listItem" && typeof node.checked === "boolean") {
                     const index = taskIndex++;
-                    const title = node.children
+                    const text = node.children
                         .filter((child) => child.type === "paragraph")
                         .map(visibleText)
                         .join(" ")
                         .trim();
+                    const title = stripReminder(text);
                     if (!node.checked && title) {
                         tasks.push({
                             id: `${note.id}:${node.position?.start.offset ?? index}`,
@@ -55,6 +58,7 @@ export function parseOpenWorkspaceTasks(notes: ReadonlyArray<Note>): Array<Works
                             heading,
                             taskIndex: index,
                             line: node.position?.start.line ?? 1,
+                            remindAt: parseReminder(text)?.at,
                         });
                     }
                 }
