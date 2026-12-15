@@ -3,11 +3,11 @@ import { eventMatchesHotkey } from "@/lib/hotkeys";
 import { sequenceEntries, sequenceKeyOf, type SequenceEntry } from "./key-bindings";
 import { availableAppCommands, findCommand } from "./registry";
 import { stepSequence } from "./sequence-resolver";
-import { sequenceDispatch } from "./sequence-store";
+import { sequenceDispatch, useSequenceStore } from "./sequence-store";
 import { useCommandContext } from "./use-command-context";
 import { useKeyOverrides, useSequenceChord } from "./use-key-settings";
 
-/** Gives up on a sequence that nobody finishes. */
+/** Gives up on a sequence that nobody finishes, unless the key hints are showing. */
 export const SEQUENCE_TIMEOUT_MS = 5000;
 
 const CODE_OF_PUNCTUATION: Record<string, string> = {
@@ -49,19 +49,20 @@ export function useSequenceKeys(): void {
     entriesRef.current = entries;
 
     useEffect(() => {
-        let active = false;
-        let typed: ReadonlyArray<string> = [];
         let timer: ReturnType<typeof setTimeout> | undefined;
+        // The store holds the sequence, so the key hints can end it or add a key too.
+        const state = () => useSequenceStore.getState();
 
         const end = (): void => {
-            active = false;
-            typed = [];
             clearTimeout(timer);
             sequenceDispatch.reset();
         };
         const arm = (): void => {
             clearTimeout(timer);
-            timer = setTimeout(end, SEQUENCE_TIMEOUT_MS);
+            timer = setTimeout(() => {
+                if (state().hinting) {arm();}
+                else {end();}
+            }, SEQUENCE_TIMEOUT_MS);
         };
         const swallow = (event: KeyboardEvent): void => {
             event.preventDefault();
@@ -70,11 +71,9 @@ export function useSequenceKeys(): void {
 
         const onKeyDown = (event: KeyboardEvent): void => {
             if (event.isComposing || event.key === "Process") {return;}
-            if (!active) {
+            if (!state().active) {
                 if (event.repeat || !matchesChord(event, chord)) {return;}
                 swallow(event);
-                active = true;
-                typed = [];
                 sequenceDispatch.start();
                 arm();
                 return;
@@ -92,6 +91,7 @@ export function useSequenceKeys(): void {
             }
             swallow(event);
             if (event.repeat) {return;}
+            const typed = state().keys;
             if (key === "Escape") {
                 end();
                 return;
@@ -101,15 +101,13 @@ export function useSequenceKeys(): void {
                     end();
                     return;
                 }
-                typed = typed.slice(0, -1);
-                sequenceDispatch.setKeys(typed);
+                sequenceDispatch.setKeys(typed.slice(0, -1));
                 arm();
                 return;
             }
             const step = stepSequence(entriesRef.current, typed, key);
             if (step.kind === "pending") {
-                typed = step.keys;
-                sequenceDispatch.setKeys(typed);
+                sequenceDispatch.setKeys(step.keys);
                 arm();
                 return;
             }
@@ -119,12 +117,17 @@ export function useSequenceKeys(): void {
             if (!command || (command.when && !command.when(contextRef.current))) {return;}
             void command.run(contextRef.current);
         };
+        // A click on the key hints belongs to them. Any other click ends the sequence.
+        const onPointerDown = (event: PointerEvent): void => {
+            if (event.target instanceof Element && event.target.closest("[data-key-hints]")) {return;}
+            end();
+        };
 
         window.addEventListener("keydown", onKeyDown, true);
-        window.addEventListener("pointerdown", end, true);
+        window.addEventListener("pointerdown", onPointerDown, true);
         return () => {
             window.removeEventListener("keydown", onKeyDown, true);
-            window.removeEventListener("pointerdown", end, true);
+            window.removeEventListener("pointerdown", onPointerDown, true);
             end();
         };
     }, [chord]);

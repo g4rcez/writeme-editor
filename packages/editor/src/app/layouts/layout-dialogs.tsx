@@ -2,6 +2,7 @@ import { lazy } from "react";
 import { CommandBindings } from "@/app/components/command-bindings";
 import { KeyboardClickHints } from "@/app/components/keyboard-click-hints";
 import { LazyWhenOpen } from "@/app/components/lazy-when-open";
+import { useSequenceStore } from "@/app/keyboard/sequence-store";
 import { supportsAI } from "@/lib/platform";
 import { useGlobalStore } from "@/store/global.store";
 import { useUIStore } from "@/store/ui.store";
@@ -39,6 +40,7 @@ const RecentNotesDialog = lazy(() =>
     import("@/app/components/recent-notes-dialog").then((m) => ({ default: m.RecentNotesDialog })),
 );
 const TasksDialog = lazy(() => import("@/app/components/tasks-dialog").then((m) => ({ default: m.TasksDialog })));
+const KeyHints = lazy(() => import("@/app/keyboard/key-hints").then((m) => ({ default: m.KeyHints })));
 const ShortcutsCommands = lazy(() =>
     import("@/app/tutorial/shortcuts-commands").then((m) => ({ default: m.ShortcutsCommands })),
 );
@@ -62,6 +64,7 @@ export function LayoutDialogs() {
         tabs: state.tabs,
         terminalSessions: state.terminalSessions,
     }));
+    const [sequence] = useSequenceStore((state) => ({ active: state.active }));
     const [ui] = useUIStore((state) => ({
         findReplaceOpen: state.findReplace.isOpen,
         gitOpen: state.gitDialog.open,
@@ -127,6 +130,9 @@ export function LayoutDialogs() {
                     <AIDrawer />
                 </LazyWhenOpen>
             )}
+            <LazyWhenOpen open={sequence.active}>
+                <KeyHints />
+            </LazyWhenOpen>
             <KeyboardClickHints />
         </>
     );

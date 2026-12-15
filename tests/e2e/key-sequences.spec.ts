@@ -124,4 +124,93 @@ test.describe("key sequences", () => {
         await page.getByRole("button", { name: "Reset the keys of Calendar" }).click();
         await expect(page.getByRole("button", { name: "Shortcut for Calendar" })).toHaveText("None");
     });
+
+    test("show what each key does after a pause, and narrow as keys are typed", async ({ cleanPage: page }) => {
+        await goHome(page);
+        const hints = page.locator("[data-key-hints]");
+
+        await page.keyboard.press(chord);
+        await expect(hints).toBeVisible();
+        await expect(hints).toContainText("Find");
+        await expect(hints).toContainText("Go to");
+        await expect(hints).toContainText("Commander");
+
+        await page.keyboard.press("f");
+        await expect(hints).toContainText("Open note");
+        await expect(hints).not.toContainText("Commander");
+        await expect(hints.getByRole("button", { name: /Open Tabs/ })).toBeVisible();
+
+        await page.keyboard.press("Backspace");
+        await expect(hints).toContainText("Commander");
+
+        await page.keyboard.press("Escape");
+        await expect(hints).toBeHidden();
+    });
+
+    test("never show for a sequence typed at speed", async ({ cleanPage: page }) => {
+        await goHome(page);
+
+        await page.keyboard.press(chord);
+        await page.keyboard.press("g");
+        await page.keyboard.press("s");
+
+        await expect(page).toHaveURL(/\/settings/);
+        await expect(page.locator("[data-key-hints]")).toHaveCount(0);
+    });
+
+    test("can be used with the mouse, and take no focus from the field", async ({ cleanPage: page }) => {
+        await goHome(page);
+        const search = page.getByPlaceholder("Search notes…");
+        await search.click();
+
+        await page.keyboard.press(chord);
+        const hints = page.locator("[data-key-hints]");
+        await expect(hints).toBeVisible();
+        await expect(search).toBeFocused();
+
+        await hints.getByRole("button", { name: /Go to/ }).click();
+        await expect(hints).toContainText("Settings");
+        await hints.getByRole("button", { name: /Settings/ }).click();
+
+        await expect(page).toHaveURL(/\/settings/);
+        await expect(hints).toBeHidden();
+    });
+
+    test("open a searchable list of every key with a question mark", async ({ cleanPage: page }) => {
+        await goHome(page);
+
+        await page.keyboard.press(chord);
+        await page.keyboard.press("?");
+
+        const dialog = page.getByRole("dialog", { name: "All shortcuts and commands" });
+        await expect(dialog).toBeVisible();
+        const rows = dialog.getByRole("list", { name: "Shortcuts and commands" }).getByRole("listitem");
+        await expect(rows.first()).toBeVisible();
+        const all = await rows.count();
+
+        await dialog.getByTitle("Search shortcuts and commands").fill("open tabs");
+        await expect(rows).not.toHaveCount(all);
+        await expect(rows.filter({ hasText: "; f b" })).toHaveCount(1);
+        await expect(rows.filter({ hasText: "Key sequence" })).toHaveCount(1);
+    });
+
+    for (const width of [768, 640]) {
+        test(`stay inside a ${width} px wide window`, async ({ cleanPage: page }) => {
+            await page.setViewportSize({ width, height: 600 });
+            await goHome(page);
+
+            await page.keyboard.press(chord);
+            const hints = page.locator("[data-key-hints] > div");
+            await expect(hints).toBeVisible();
+
+            const box = await hints.boundingBox();
+            if (!box) {throw new Error("The key hints have no bounds.");}
+            expect(box.x).toBeGreaterThanOrEqual(0);
+            expect(box.x + box.width).toBeLessThanOrEqual(width);
+            expect(box.y).toBeGreaterThanOrEqual(0);
+            expect(box.y + box.height).toBeLessThanOrEqual(600);
+            await expect(hints.getByRole("button", { name: /Find/ })).toBeVisible();
+        });
+    }
 });
+
