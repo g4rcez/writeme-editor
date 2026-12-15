@@ -1,12 +1,11 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Note, NoteType } from "@/store/note";
 import { useSidebarNotes } from "./use-sidebar-notes";
-import { notifyHashtagsChanged } from "@/lib/hashtag-events";
 
 const mocks = vi.hoisted(() => ({
     state: { notes: [] as Array<Note>, directory: null },
-    layout: { activeActivity: "explorer", activeView: { type: "all" }, searchQuery: "" },
+    layout: { searchQuery: "" },
     getHashtags: vi.fn(),
 }));
 vi.mock("@/store/global.store", () => ({ useGlobalStore: () => [mocks.state] }));
@@ -15,7 +14,7 @@ vi.mock("@/store/repositories", () => ({ repositories: { hashtags: { getAll: moc
 
 beforeEach(() => {
     mocks.state.notes = [];
-    mocks.layout = { activeActivity: "explorer", activeView: { type: "all" }, searchQuery: "" };
+    mocks.layout = { searchQuery: "" };
     mocks.getHashtags.mockReset().mockResolvedValue([]);
 });
 
@@ -35,25 +34,25 @@ describe("sidebar note projections", () => {
         expect(mocks.getHashtags).toHaveBeenCalledTimes(1);
     });
 
-    it("updates tag-filtered results after committed tag changes", async () => {
-        const note = Note.new("Tagged", "");
-        mocks.state.notes = [note];
-        mocks.layout = { activeActivity: "tags", activeView: { type: "tag", id: "new-tag" } as never, searchQuery: "" };
+    it("lists the notes that are written text, newest first, and leaves out templates and saved articles", async () => {
+        const older = Note.parse({ ...Note.new("Older", ""), createdAt: new Date(2026, 0, 1) });
+        const newer = Note.parse({ ...Note.new("Newer", ""), createdAt: new Date(2026, 5, 1) });
+        mocks.state.notes = [
+            older,
+            newer,
+            Note.new("A template", "", NoteType.template),
+            Note.new("Saved", "", NoteType["read-it-later"]),
+        ];
         const { result } = renderHook(() => useSidebarNotes());
         await waitFor(() => expect(result.current.loading).toBe(false));
-        expect(result.current.notes).toEqual([]);
-        mocks.getHashtags.mockResolvedValueOnce([{ filename: note.title, hashtag: "new-tag" }]);
-        act(() => notifyHashtagsChanged());
-        await waitFor(() => expect(result.current.notes[0]?.id).toBe(note.id));
+        expect(result.current.notes.map((note) => note.title)).toEqual(["Newer", "Older"]);
     });
 
-    it("preserves the Read It Later activity filter", async () => {
-        const normal = Note.new("Normal", "");
-        const saved = Note.new("Saved", "", NoteType["read-it-later"]);
-        mocks.state.notes = [normal, saved];
-        mocks.layout.activeActivity = "read-it-later";
+    it("narrows the list to what the filter field holds", async () => {
+        mocks.state.notes = [Note.new("Harbour log", ""), Note.new("Garden plans", "")];
+        mocks.layout = { searchQuery: "harb" };
         const { result } = renderHook(() => useSidebarNotes());
         await waitFor(() => expect(result.current.loading).toBe(false));
-        expect(result.current.notes.map((note) => note.id)).toEqual([saved.id]);
+        expect(result.current.notes.map((note) => note.title)).toEqual(["Harbour log"]);
     });
 });

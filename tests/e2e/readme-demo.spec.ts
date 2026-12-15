@@ -1,4 +1,4 @@
-import { expect, goHome, test } from "./fixtures";
+import { expect, goHome, runCommand, test } from "./fixtures";
 
 test.use({ video: { mode: "on", size: { width: 1280, height: 800 } } });
 
@@ -33,7 +33,7 @@ test("README demo: create, write, and find a note", async ({ cleanPage: page }) 
     await expect(editor).toContainText("Choose one next step.");
     await page.waitForTimeout(1300);
 
-    await page.getByRole("button", { name: "All notes", exact: true }).click();
+    await runCommand(page, "All notes");
     await expect(page).toHaveURL(/\/notes$/);
     await expect(page.getByRole("heading", { name: "All notes" })).toBeVisible();
     const noteLink = page.getByTestId("virtuoso-item-list").getByRole("link", { name: title });

@@ -35,8 +35,7 @@ describe("uiStore — parsingContent", () => {
         expect(raw).not.toBeNull();
         expect(JSON.parse(raw ?? "{}")).toEqual({
             contentWidth: width,
-            focusMode: useUIStore.getState().focusMode,
-            sidebarOpen: useUIStore.getState().sidebarOpen,
+            explorerOpen: useUIStore.getState().explorerOpen,
         });
 
         uiDispatch.setParsingContent(false);

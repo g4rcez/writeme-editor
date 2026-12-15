@@ -47,7 +47,7 @@ export function MobileFileActions(): JSX.Element {
                         await repositories.notes.save(note);
                         await dispatch.note(note);
                         navigate(`/note/${note.id}`);
-                        uiDispatch.setSidebarOpen(false);
+                        uiDispatch.setExplorerOpen(false);
                     } catch (error) {
                         reportError(error);
                     } finally {

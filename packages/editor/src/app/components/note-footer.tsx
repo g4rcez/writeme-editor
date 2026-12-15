@@ -5,7 +5,7 @@ import { HARD_LIMIT, WARN_THRESHOLD } from "@/lib/markdown-worker";
 import { NeovimStatus } from "../extensions/neovim/status";
 import { NoteSaveStatus } from "./note-save-status";
 
-type Counts = { chars: number; words: number; lines: number };
+export type Counts = { chars: number; words: number; lines: number };
 
 const INITIAL: Counts = { chars: 0, words: 0, lines: 1 };
 
@@ -33,7 +33,8 @@ function usageColor(chars: number): string {
 const WARNING_LABEL = formatCount(WARN_THRESHOLD);
 const HARD_LIMIT_LABEL = formatCount(HARD_LIMIT);
 
-export function NoteFooter({ noteId, content }: { noteId: string; content?: string }) {
+/** The size of the text in the open editor, kept up to date as it changes. `content` is the text when it is known. */
+export function useEditorCounts(noteId: string, content?: string): { counts: Counts; activeEditor: Editor | null } {
     const [editorCounts, setEditorCounts] = useState<Counts>(INITIAL);
     const [activeEditor, setActiveEditor] = useState<Editor | null>(() => editorGlobalRef.current);
     const suppliedCounts = useMemo(() => content === undefined ? null : getMarkdownCounts(content), [content]);
@@ -91,7 +92,11 @@ export function NoteFooter({ noteId, content }: { noteId: string; content?: stri
             cleanup?.();
         };
     }, [content, noteId]);
+    return { counts, activeEditor };
+}
 
+export function NoteFooter({ noteId, content }: { noteId: string; content?: string }) {
+    const { counts, activeEditor } = useEditorCounts(noteId, content);
     const pct = Math.min((counts.chars / HARD_LIMIT) * 100, 100);
     const color = usageColor(counts.chars);
     const isNearHardLimit = counts.chars >= HARD_LIMIT * 0.8;

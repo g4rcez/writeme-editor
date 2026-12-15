@@ -2,12 +2,6 @@ import { expect, type Page } from "@playwright/test";
 
 export async function writeNotebook(page: Page): Promise<void> {
     await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
-    const collapse = page.getByRole("button", { name: "Collapse sidebar", exact: true });
-    if (await collapse.isVisible()) {await collapse.click();}
-    else {
-        const closeMenu = page.getByRole("button", { name: "Close workspace menu", exact: true });
-        if (await closeMenu.isVisible()) {await closeMenu.click();}
-    }
     await page.getByRole("button", { name: "Handwritten note", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Create handwritten note" });
     await dialog.getByTitle("Note title").fill("Release notebook");
@@ -57,8 +51,9 @@ export async function navigateHome(page: Page): Promise<void> {
     const home = page.getByRole("button", { name: "Go to home", exact: true });
     if (await home.isVisible()) {await home.click();}
     else {
-        await page.getByRole("button", { name: "Open workspace menu", exact: true }).click();
-        await page.getByRole("button", { name: "Local workspace Your notes", exact: true }).click();
+        await page.keyboard.press("ControlOrMeta+;");
+        await page.keyboard.press("g");
+        await page.keyboard.press("h");
     }
 }
 

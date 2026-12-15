@@ -11,14 +11,12 @@ import { TagIcon } from "@phosphor-icons/react/dist/csr/Tag";
 import { type ComponentType, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { Note } from "@/store/note";
-import { useLayoutStore } from "@/app/contexts/layout-context";
 import { mapShortcutOS } from "@/app/elements/shortcut-items";
 import { Dates } from "@/lib/dates";
 import { supportsAI } from "@/lib/platform";
 import { tildaDir } from "@/lib/file-utils";
 import { pickerDispatch } from "@/app/picker/picker-store";
 import { useGlobalStore } from "@/store/global.store";
-import { uiDispatch } from "@/store/ui.store";
 import { NoteTypeGuide } from "@/app/components/note-type-guide";
 import { useNoteContents } from "@/lib/note-contents";
 import { isNoteStub } from "@/store/note";
@@ -112,7 +110,6 @@ function RecentNoteRow({ note }: { note: Note }) {
 
 export default function DashboardPage() {
     const [state, dispatch] = useGlobalStore();
-    const [, layoutDispatch] = useLayoutStore();
     const navigate = useNavigate();
     const [cwd, setCwd] = useState<string | null>(null);
     const [greeting, setGreeting] = useState("");
@@ -137,9 +134,7 @@ export default function DashboardPage() {
     const createNewNote = () => dispatch.setCreateNoteDialog({ isOpen: true, type: "note" });
     const openAiAssistant = () => navigate("/chat");
     const viewAllFavorites = () => {
-        layoutDispatch.setActivity("favorites");
-        uiDispatch.setSidebarOpen(true);
-        navigate("/notes");
+        pickerDispatch.open("favorites");
     };
 
     const favoriteNotes = state.notes.filter((note: Note) => note.favorite);

@@ -17,6 +17,7 @@ import { isElectron } from "@/lib/is-electron";
 import { findFirstMarkdownH1 } from "@/lib/markdown-title";
 import { resolveNoteLinks } from "@/lib/note-links";
 import { isNoteRouteTabOpenSuppressed } from "@/lib/note-route-tab-open-suppression";
+import { onNotePageAction } from "@/lib/note-page-actions";
 import { isMobile } from "@/lib/platform";
 import { printDocument } from "@/lib/print-document";
 import { isNoteTabForNoteId } from "@/lib/tab-target";
@@ -372,6 +373,20 @@ export default function NotePage() {
             });
     }, []);
 
+    // The buttons of the toolbar are commands now. They ask this page, which owns the state, with an event.
+    useEffect(
+        () =>
+            onNotePageAction((action) => {
+                if (action === "toggle-editor-mode") {changeEditorMode(editorMode === "markdown" ? "formatted" : "markdown");}
+                else if (action === "editor-mode-markdown") {changeEditorMode("markdown");}
+                else if (action === "editor-mode-formatted") {changeEditorMode("formatted");}
+                else if (action === "open-history") {
+                    if (note?.noteType === NoteType.note && !isLatexFilePath(note.filePath)) {setHistoryOpen(true);}
+                } else if (action === "toggle-pane-mode") {togglePaneMode();}
+            }),
+        [changeEditorMode, editorMode, note, togglePaneMode],
+    );
+
     useEffect(() => {
         if (!id || isNoteRouteTabOpenSuppressed(id)) {return;}
 
@@ -579,7 +594,7 @@ export default function NotePage() {
     if (isJson || isExcalidraw) {
         return (
             <div className="@container -my-8 flex h-[calc(100%+4rem)] min-h-0 w-full flex-col bg-background">
-                {noteToolbar}
+                {phone ? noteToolbar : null}
                 <header className="writeme-editor-column writeme-note-header border-b border-border/50 print:hidden">
                     <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground">
                         {note.title || "Untitled"}
@@ -613,7 +628,8 @@ export default function NotePage() {
     return (
         <Wrapper paneMode={paneMode}>
             <PrintableNoteHeader note={note} />
-            {noteToolbar}
+            {/* On desktop the toolbar is gone: its buttons are commands, and the path and save status are in the status line. */}
+            {phone ? noteToolbar : null}
             {note.noteType === "read-it-later" ? (
                 <header className="writeme-editor-column writeme-note-header border-b border-border/50 print:hidden">
                     <EditableNoteTitle
@@ -690,8 +706,8 @@ export default function NotePage() {
                     />
                 </EditorDropTarget>
             )}
-            <NoteReferences note={note} notes={state.notes ?? []} />
-            <NoteFooter noteId={note.id} />
+            {phone ? <NoteReferences note={note} notes={state.notes ?? []} /> : null}
+            {phone ? <NoteFooter noteId={note.id} /> : null}
         </Wrapper>
     );
 }

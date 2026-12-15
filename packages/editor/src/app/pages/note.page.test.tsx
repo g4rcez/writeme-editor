@@ -1,8 +1,9 @@
 import type { ChangeEventHandler, ReactNode, SelectHTMLAttributes } from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { requestNotePageAction } from "@/lib/note-page-actions";
 import { clearSuppressedNoteRouteTabOpens, suppressNoteRouteTabOpen } from "@/lib/note-route-tab-open-suppression";
 import { repositories, useGlobalStore } from "@/store/global.store";
 import { Note, NoteType } from "@/store/note";
@@ -20,6 +21,12 @@ vi.mock("@/store/global.store", () => ({
         },
     },
     useGlobalStore: vi.fn(),
+}));
+
+const phone = vi.hoisted(() => ({ value: false }));
+vi.mock("../hooks/use-is-compact", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../hooks/use-is-compact")>()),
+    usePhoneShell: () => phone.value,
 }));
 
 vi.mock("@/store/ui.store", () => ({
@@ -174,6 +181,7 @@ describe("NotePage route loading", () => {
     });
 
     afterEach(() => {
+        phone.value = false;
         vi.unstubAllGlobals();
         clearEditorPaneState();
         clearSuppressedNoteRouteTabOpens();
@@ -270,118 +278,91 @@ describe("NotePage route loading", () => {
         expect(screen.getByRole("heading", { name: /^comments_advisor$/ })).toBeVisible();
     });
 
-    it("shows the Add frontmatter and History actions for ordinary notes", () => {
-        const dispatch = createDispatch();
-        vi.mocked(useGlobalStore).mockReturnValue([{ note: createNote(), tabs: [createNoteTab()] }, dispatch] as never);
-        vi.mocked(useUIStore).mockReturnValue([{ error: null }, {}] as never);
+    describe("on a phone", () => {
+        beforeEach(() => {
+            phone.value = true;
+        });
 
-        renderNoteRoute();
+        it("keeps the note toolbar with Add frontmatter and History for ordinary notes", () => {
+            const dispatch = createDispatch();
+            vi.mocked(useGlobalStore).mockReturnValue([{ note: createNote(), tabs: [createNoteTab()] }, dispatch] as never);
+            vi.mocked(useUIStore).mockReturnValue([{ error: null }, {}] as never);
 
-        const actions = screen.getByRole("group", { name: "Note actions" });
-        const toolbar = screen.getByRole("toolbar", { name: "Note tools" });
-        expect(toolbar).toContainElement(actions);
-        expect(actions).toContainElement(screen.getByRole("button", { name: "Add frontmatter" }));
-        expect(actions).toContainElement(screen.getByRole("button", { name: "History" }));
-        const modes = screen.getByRole("group", { name: "Editor mode" });
-        expect(modes).toContainElement(screen.getByRole("button", { name: "Markdown" }));
-        expect(modes).not.toContainElement(actions);
-        const formattedMode = within(modes).getByRole("button", { name: "Formatted" });
-        expect(formattedMode).toHaveAttribute("aria-pressed", "true");
-        expect(formattedMode).toHaveClass("__button--theme-ghost-primary");
-        expect(within(modes).getByRole("button", { name: "Markdown" })).toHaveClass("__button--theme-ghost-muted");
-        for (const button of within(actions).getAllByRole("button")) {
-            expect(button).toHaveAttribute("data-component", "button");
-            expect(button).toHaveClass("__button--theme-ghost-muted");
-        }
+            renderNoteRoute();
+
+            const actions = screen.getByRole("group", { name: "Note actions" });
+            expect(screen.getByRole("toolbar", { name: "Note tools" })).toContainElement(actions);
+            expect(actions).toContainElement(screen.getByRole("button", { name: "Add frontmatter" }));
+            expect(actions).toContainElement(screen.getByRole("button", { name: "History" }));
+            const modes = screen.getByRole("group", { name: "Editor mode" });
+            expect(within(modes).getByRole("button", { name: "Formatted" })).toHaveAttribute("aria-pressed", "true");
+            expect(modes).not.toContainElement(actions);
+        });
+
+        it("uses the same toolbar for reading-list notes without showing history", () => {
+            const dispatch = createDispatch();
+            const note = createNote("note-1", NoteType["read-it-later"]);
+            vi.mocked(useGlobalStore).mockReturnValue([
+                { note, notes: [note], tabs: [createNoteTab()] },
+                dispatch,
+            ] as never);
+            vi.mocked(useUIStore).mockReturnValue([{ error: null }, {}] as never);
+
+            renderNoteRoute();
+
+            expect(screen.getByRole("toolbar", { name: "Note tools" })).toContainElement(
+                screen.getByRole("group", { name: "Editor mode" }),
+            );
+            expect(screen.getByRole("group", { name: "Note actions" })).toContainElement(
+                screen.getByRole("button", { name: "Add frontmatter" }),
+            );
+            expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
+            expect(screen.getByText("Reading list")).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Send selection to note" })).toBeInTheDocument();
+        });
     });
 
-    it("shows a workspace filename in the top toolbar", () => {
-        const dispatch = createDispatch();
-        const note = Note.parse({ ...createNote(), filePath: "/workspace/frontend.md" });
-        vi.mocked(useGlobalStore).mockReturnValue([{ note, tabs: [createNoteTab()] }, dispatch] as never);
-        vi.mocked(useUIStore).mockReturnValue([{ error: null }, {}] as never);
+    describe("on desktop", () => {
+        it("has no toolbar above the note: the path and the save status are in the status line", () => {
+            const dispatch = createDispatch();
+            const note = Note.parse({ ...createNote(), filePath: "/workspace/frontend.md" });
+            vi.mocked(useGlobalStore).mockReturnValue([{ note, tabs: [createNoteTab()] }, dispatch] as never);
+            vi.mocked(useUIStore).mockReturnValue([{ error: null }, {}] as never);
 
-        renderNoteRoute();
+            renderNoteRoute();
 
-        const toolbar = screen.getByRole("toolbar", { name: "Note tools" });
-        expect(within(toolbar).getByText("frontend.md")).toBeInTheDocument();
-        expect(screen.queryByText("frontend.md", { selector: ".writeme-note-metadata span" })).not.toBeInTheDocument();
-        expect(screen.queryByText(/Updated/, { selector: ".writeme-note-metadata" })).not.toBeInTheDocument();
-    });
+            expect(screen.queryByRole("toolbar", { name: "Note tools" })).not.toBeInTheDocument();
+            expect(screen.queryByRole("group", { name: "Editor mode" })).not.toBeInTheDocument();
+            expect(screen.queryByText("frontend.md")).not.toBeInTheDocument();
+            expect(screen.getByTestId("editor")).toBeInTheDocument();
+        });
 
-    it("places note modes and utility actions before the local document editor in keyboard order", async () => {
-        const user = userEvent.setup();
-        const dispatch = createDispatch();
-        vi.mocked(useGlobalStore).mockReturnValue([{ note: createNote(), tabs: [createNoteTab()] }, dispatch] as never);
-        vi.mocked(useUIStore).mockReturnValue([{ error: null }, {}] as never);
+        it("switches to Markdown mode from a command, and persists the editor mode preference", async () => {
+            const dispatch = createDispatch();
+            vi.mocked(useGlobalStore).mockReturnValue([{ note: createNote(), tabs: [createNoteTab()] }, dispatch] as never);
+            vi.mocked(useUIStore).mockReturnValue([{ error: null }, {}] as never);
 
-        renderNoteRoute();
+            renderNoteRoute();
 
-        await user.tab();
-        for (const name of [
-            "Formatted",
-            "Markdown",
-            "Vim mode",
-            "Add frontmatter",
-            "History",
-            "Add to favorites",
-            "Open pane mode",
-            "Export Loaded note",
-        ]) {
-            expect(screen.getByRole(name === "Vim mode" ? "checkbox" : "button", { name })).toHaveFocus();
-            await user.tab();
-        }
-        expect(screen.queryByRole("textbox", { name: "Note title" })).not.toBeInTheDocument();
-        expect(
-            screen.getByRole("toolbar", { name: "Note tools" }).compareDocumentPosition(screen.getByTestId("editor")) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy();
-    });
+            expect(screen.getByTestId("editor")).toHaveAttribute("data-editor-mode", "formatted");
+            act(() => requestNotePageAction("toggle-editor-mode"));
 
-    it("uses the same toolbar for reading-list notes without showing history", () => {
-        const dispatch = createDispatch();
-        const note = createNote("note-1", NoteType["read-it-later"]);
-        vi.mocked(useGlobalStore).mockReturnValue([
-            { note, notes: [note], tabs: [createNoteTab()] },
-            dispatch,
-        ] as never);
-        vi.mocked(useUIStore).mockReturnValue([{ error: null }, {}] as never);
+            expect(screen.getByTestId("editor")).toHaveAttribute("data-editor-mode", "markdown");
+            expect(SettingsService.save).toHaveBeenCalledWith({ editorMode: "markdown" });
 
-        renderNoteRoute();
+            act(() => requestNotePageAction("toggle-editor-mode"));
+            expect(screen.getByTestId("editor")).toHaveAttribute("data-editor-mode", "formatted");
+        });
 
-        expect(screen.getByRole("toolbar", { name: "Note tools" })).toContainElement(
-            screen.getByRole("group", { name: "Editor mode" }),
-        );
-        expect(screen.getByRole("group", { name: "Note actions" })).toContainElement(
-            screen.getByRole("button", { name: "Add frontmatter" }),
-        );
-        expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
-        expect(screen.getByText("Reading list")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Send selection to note" })).toBeInTheDocument();
-    });
+        it("opens the history of a note from a command, but not for a reading-list note", async () => {
+            const dispatch = createDispatch();
+            vi.mocked(useGlobalStore).mockReturnValue([{ note: createNote(), tabs: [createNoteTab()] }, dispatch] as never);
+            vi.mocked(useUIStore).mockReturnValue([{ error: null }, {}] as never);
 
-    it("switches to Markdown mode and persists the editor mode preference", async () => {
-        const user = userEvent.setup();
-        const dispatch = createDispatch();
-        vi.mocked(useGlobalStore).mockReturnValue([{ note: createNote(), tabs: [createNoteTab()] }, dispatch] as never);
-        vi.mocked(useUIStore).mockReturnValue([{ error: null }, {}] as never);
+            renderNoteRoute();
+            act(() => requestNotePageAction("open-history"));
 
-        renderNoteRoute();
-
-        expect(screen.getByTestId("editor")).toHaveAttribute("data-editor-mode", "formatted");
-        await user.click(screen.getByRole("button", { name: "Markdown" }));
-
-        expect(screen.getByTestId("editor")).toHaveAttribute("data-editor-mode", "markdown");
-        expect(screen.getByTestId("editor")).toHaveAttribute("data-editor-vim-mode", "false");
-
-        const vimMode = screen.getByRole("checkbox", { name: "Vim mode" });
-        expect(vimMode.closest("button")).toBeNull();
-        await user.click(vimMode);
-
-        expect(screen.getByTestId("editor")).toHaveAttribute("data-editor-vim-mode", "true");
-        expect(SettingsService.save).toHaveBeenCalledWith({ editorMode: "markdown" });
-        expect(SettingsService.save).toHaveBeenCalledWith({
-            vimMode: true,
+            await waitFor(() => expect(screen.getByRole("dialog", { name: /history/i })).toBeInTheDocument());
         });
     });
 
@@ -398,9 +379,7 @@ describe("NotePage route loading", () => {
 
         renderNoteRoute();
 
-        await user.click(screen.getByRole("button", { name: "Open pane mode" }));
-        expect(screen.getByRole("button", { name: "Exit pane mode" })).toHaveAttribute("aria-pressed", "true");
-        expect(screen.getByRole("button", { name: "Exit pane mode" })).toHaveClass("__button--theme-primary");
+        act(() => requestNotePageAction("toggle-pane-mode"));
         expect(screen.getAllByTestId("editor")).toHaveLength(2);
         expect(screen.getByRole("region", { name: "Editor group 1" })).toBeVisible();
         expect(screen.getByRole("region", { name: "Editor group 2" })).toBeVisible();
@@ -409,7 +388,7 @@ describe("NotePage route loading", () => {
         await user.click(screen.getByRole("button", { name: "Close pane 2" }));
         expect(screen.getAllByTestId("editor")).toHaveLength(1);
         expect(screen.getByRole("button", { name: "Close pane 1" })).toBeDisabled();
-        await user.click(screen.getByRole("button", { name: "Exit pane mode" }));
+        act(() => requestNotePageAction("toggle-pane-mode"));
         expect(screen.queryByRole("region", { name: "Editor groups" })).not.toBeInTheDocument();
         expect(screen.getAllByTestId("editor")).toHaveLength(1);
         expect(dispatch.addTab).not.toHaveBeenCalled();

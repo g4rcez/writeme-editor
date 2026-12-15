@@ -1,17 +1,9 @@
-import { useLayoutStore } from "@/app/contexts/layout-context";
 import { isElectron } from "@/lib/is-electron";
-import { isFloatingEditorWindow } from "@/lib/window-mode";
 import { globalDispatch, globalState } from "@/store/global.store";
-import { uiDispatch } from "@/store/ui.store";
 import type { AppCommand } from "../command-types";
 
 function showTemplates(navigate: (path: string) => void): void {
-    if (isFloatingEditorWindow) {
-        navigate("/settings/templates");
-        return;
-    }
-    useLayoutStore.dispatchers.setActivity("templates");
-    uiDispatch.setSidebarOpen(true);
+    navigate("/settings/templates");
 }
 
 export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [

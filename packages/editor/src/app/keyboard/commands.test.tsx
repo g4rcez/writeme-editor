@@ -10,7 +10,7 @@ import { sequenceEntries, validateSequence } from "./key-bindings";
 const mocks = vi.hoisted(() => ({
     openFileOrDirectory: vi.fn(),
     migrateNotes: vi.fn(),
-    toggleSidebar: vi.fn(),
+    toggleExplorer: vi.fn(),
     supportsAI: vi.fn(() => true),
     dispatch: {
         directoryBrowserDialog: vi.fn(),
@@ -29,7 +29,7 @@ vi.mock("@/store/global.store", () => ({
     useGlobalStore: () => [{ tabs: [], activeTabId: null, terminalSessions: [] }, mocks.dispatch],
 }));
 vi.mock("@/store/ui.store", () => ({
-    uiDispatch: { toggleSidebar: mocks.toggleSidebar, toggleFocusMode: vi.fn() },
+    uiDispatch: { toggleExplorer: mocks.toggleExplorer, toggleFocusMode: vi.fn() },
 }));
 vi.mock("@/lib/is-electron", () => ({ isElectron: vi.fn(() => true) }));
 vi.mock("@/lib/platform", async (importOriginal) => ({
@@ -122,7 +122,7 @@ describe("command registry", () => {
             "note.print": "Mod+P",
             "notes.search-text": "Mod+Shift+F",
             "view.find-in-note": "Mod+F",
-            "view.toggle-sidebar": "Mod+B",
+            "view.toggle-explorer": "Mod+B",
             "theme.toggle": "Mod+Shift+M",
             "app.reload": "Mod+R",
             "ai.assistant": "Mod+Shift+A",
@@ -130,7 +130,7 @@ describe("command registry", () => {
         for (const [id, shortcut] of Object.entries(expected)) {
             expect(findCommand(id)?.shortcuts, id).toEqual([shortcut]);
         }
-        expect(findCommand("view.focus-mode")?.shortcuts).toBeUndefined();
+        expect(findCommand("view.focus-mode")).toBeUndefined();
     });
 
     it("leaves out AI commands where AI is not supported", () => {
@@ -263,17 +263,17 @@ describe("useCommandKeys", () => {
         expect(usePickerStore.getState().open).toBe(false);
     });
 
-    it("toggles the sidebar with Ctrl+B only when nothing else handled the key", () => {
+    it("toggles the explorer with Ctrl+B only when nothing else handled the key", () => {
         render();
         const handled = (event: Event): void => event.preventDefault();
 
         window.addEventListener("keydown", handled, true);
         press({ key: "b", ctrlKey: true });
         window.removeEventListener("keydown", handled, true);
-        expect(mocks.toggleSidebar).not.toHaveBeenCalled();
+        expect(mocks.toggleExplorer).not.toHaveBeenCalled();
 
         press({ key: "b", ctrlKey: true });
-        expect(mocks.toggleSidebar).toHaveBeenCalledOnce();
+        expect(mocks.toggleExplorer).toHaveBeenCalledOnce();
     });
 
     it("still runs Browse files when the editor already handled the key", () => {

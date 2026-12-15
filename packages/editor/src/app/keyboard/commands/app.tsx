@@ -357,13 +357,6 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         run: ({ navigate }) => openFileOrDirectory(navigate),
     },
     {
-        id: "view.focus-mode",
-        title: "Toggle focus mode",
-        description: "Hide distractions while writing.",
-        group: "Actions",
-        run: () => uiDispatch.toggleFocusMode(),
-    },
-    {
         id: "view.find-in-note",
         title: "Find in current note",
         description: "Open find and replace for the active note.",
@@ -377,16 +370,15 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         },
     },
     {
-        id: "view.toggle-sidebar",
-        title: "Toggle sidebar",
-        description: "Show or hide the sidebar panel.",
+        id: "view.toggle-explorer",
+        title: "Toggle explorer",
+        description: "Show or hide the file explorer on the right.",
         group: "Actions",
         sequence: "e",
-        hidden: true,
         shortcuts: ["Mod+B"],
         // The editor uses this key for bold text.
         hotkey: { yieldWhenHandled: true },
-        run: () => uiDispatch.toggleSidebar(),
+        run: () => uiDispatch.toggleExplorer(),
     },
     {
         id: "install.cli",

@@ -1,11 +1,9 @@
 import { useNotification } from "@g4rcez/components";
-import { CornersOutIcon } from "@phosphor-icons/react/dist/csr/CornersOut";
 import { Fragment, Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Alert } from "@/app/components/alert";
 import { Confirm } from "@/app/components/confirm";
 import { Prompt } from "@/app/components/prompt";
-import { useLayoutStore } from "@/app/contexts/layout-context";
 import { usePhoneShell } from "@/app/hooks/use-is-compact";
 import { useMobileNavigation } from "@/app/hooks/use-mobile-navigation";
 import { usePwaUpdate } from "@/app/hooks/use-pwa-update";
@@ -47,9 +45,7 @@ export const RootLayout = () => {
         alert: state.alert,
         confirm: state.confirm,
         prompt: state.prompt,
-        focusMode: state.focusMode,
     }));
-    const layoutDispatch = useLayoutStore.dispatchers;
     notificationRef.current = useNotification();
     useReminders();
     usePwaUpdate();
@@ -244,15 +240,6 @@ export const RootLayout = () => {
     }, [location.pathname, navigate, state.activeTabId, state.tabs]);
 
     useEffect(() => {
-        if (!location.pathname.startsWith("/settings")) {return;}
-
-        layoutDispatch.setActivity("settings");
-        if (window.matchMedia("(min-width: 768px)").matches) {
-            uiDispatch.setSidebarOpen(true);
-        }
-    }, [location.pathname]);
-
-    useEffect(() => {
         if (!state.note || !location.pathname.startsWith("/note/")) {return;}
         const handleKeyDown = (event: KeyboardEvent): void => {
             if (event.key !== "Enter" && event.key !== " ") {return;}
@@ -339,17 +326,6 @@ export const RootLayout = () => {
             <ReminderDialog />
             {/* no Suspense boundary here: anything that suspended later would hide the open editor, which then crashes */}
             {phoneShell ? <PhoneLayout /> : <MainLayout />}
-            {uiState.focusMode && (
-                <button
-                    type="button"
-                    title="Exit focus mode"
-                    onClick={() => uiDispatch.toggleFocusMode()}
-                    className="animate-fade-in fixed right-6 bottom-6 z-50 flex items-center gap-2 rounded-none border border-border bg-background px-4 py-2 text-sm text-foreground/70 shadow-medium transition-[transform,color,background-color,border-color] hover:scale-105 hover:text-foreground"
-                >
-                    <CornersOutIcon className="size-4" />
-                    <span>Exit Focus</span>
-                </button>
-            )}
             {uiState.alert && (
                 <Alert
                     open={uiState.alert.open}

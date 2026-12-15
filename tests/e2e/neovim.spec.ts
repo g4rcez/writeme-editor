@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, goHome, test } from "./fixtures";
+import { expect, goHome, runCommand, setEditorMode, test } from "./fixtures";
 
 const endOfDocument = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
 
@@ -21,7 +21,7 @@ async function setup(page: Page, text = "one two three"): Promise<void> {
     const saveStatus = page.getByRole("status", { name: "Note save status" });
     await expect(saveStatus).toHaveText("Unsaved changes");
     await expect(saveStatus).toHaveText("Saved", { timeout: 15_000 });
-    await page.getByRole("checkbox", { name: "Vim mode", exact: true }).check();
+    await runCommand(page, "Toggle Vim mode");
     await editor.click();
     await expect(editor).toHaveAttribute("data-neovim-mode", "normal");
     await page.keyboard.type("gg0");
@@ -110,7 +110,7 @@ test("prioritizes Vim Ctrl-W and leaves Cmd shortcuts available to the app", asy
     await expect(editor).toHaveText("two three");
     await expect(page).toHaveURL(route);
 
-    await page.getByRole("toolbar", { name: "Note tools" }).getByRole("button", { name: "Markdown" }).click();
+    await setEditorMode(page, "markdown");
     const raw = page.getByRole("textbox", { name: "Markdown note editor", exact: true });
     await raw.click();
     await page.keyboard.press("Control+w");
@@ -137,21 +137,19 @@ test("keeps Cmd+S available to the app while Vim is in Normal mode", async ({ cl
 
 test("restores normal editing when disabled and keeps Markdown Vim available", async ({ cleanPage: page }) => {
     await setup(page);
-    const toolbar = page.getByRole("toolbar", { name: "Note tools" });
-    const toggle = toolbar.getByRole("checkbox", { name: "Vim mode", exact: true });
-    await toggle.uncheck();
+    await runCommand(page, "Toggle Vim mode");
     const editor = page.getByRole("textbox", { name: "Note editor", exact: true });
     await editor.click();
     await page.keyboard.press(endOfDocument);
     await page.keyboard.type("!");
     await expect(editor).toHaveText("one two three!");
-    await toggle.check();
-    await toolbar.getByRole("button", { name: "Markdown", exact: true }).click();
+    await runCommand(page, "Toggle Vim mode");
+    await setEditorMode(page, "markdown");
     const raw = page.getByRole("textbox", { name: "Markdown note editor", exact: true });
     await raw.click();
     await page.keyboard.type("gg0dw");
     await expect(raw).toContainText("two three!");
-    await toolbar.getByRole("button", { name: "Formatted", exact: true }).click();
+    await setEditorMode(page, "formatted");
     await expect(editor).toHaveText("two three!");
 });
 

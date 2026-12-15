@@ -1,5 +1,9 @@
 import type { Note } from "@/store/note";
 
+export type NoteSort = "edited" | "created" | "name";
+
+const SORTS: ReadonlyArray<NoteSort> = ["edited", "created", "name"];
+
 type Filterable = Pick<Note, "tags" | "noteType" | "filePath" | "updatedAt">;
 
 export type FilterWords = {
@@ -10,11 +14,13 @@ export type FilterWords = {
     folder: string | null;
     after: Date | null;
     before: Date | null;
+    /** How to order the notes, from `sort:`. It orders the list and is not a filter, so a View does not keep it. */
+    sort: NoteSort | null;
     /** The filter words that are not shown as a filter yet, such as `tag:` with nothing after it. */
     active: Array<string>;
 };
 
-const WORD = /^(tag|type|in|after|before):(.+)$/iu;
+const WORD = /^(tag|type|in|after|before|sort):(.+)$/iu;
 
 function dayStart(value: string): Date | null {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
@@ -27,11 +33,12 @@ function dayStart(value: string): Date | null {
 }
 
 /**
- * The filter words of a search: `tag:x`, `type:x`, `in:folder`, `after:2026-01-31` and `before:2026-01-31`. A word with
+ * The filter words of a search: `tag:x`, `type:x`, `in:folder`, `after:2026-01-31` and `before:2026-01-31`, and `sort:` with
+ * `edited`, `created` or `name`. A word with
  * a value that does not make sense, like a date that does not exist, stays in the text.
  */
 export function parseFilterWords(query: string): FilterWords {
-    const result: FilterWords = { text: "", tags: [], type: null, folder: null, after: null, before: null, active: [] };
+    const result: FilterWords = { text: "", tags: [], type: null, folder: null, after: null, before: null, sort: null, active: [] };
     const rest: Array<string> = [];
     for (const word of query.split(/\s+/u).filter(Boolean)) {
         const match = WORD.exec(word);
@@ -40,6 +47,15 @@ export function parseFilterWords(query: string): FilterWords {
         if (name === "tag") {result.tags.push(value.replace(/^#/u, "").toLowerCase());}
         else if (name === "type") {result.type = value.toLowerCase();}
         else if (name === "in") {result.folder = value.toLowerCase();}
+        else if (name === "sort") {
+            const sort = SORTS.find((candidate) => candidate === value.toLowerCase());
+            if (!sort) {
+                rest.push(word);
+                continue;
+            }
+            result.sort = sort;
+            continue;
+        }
         else if (name === "after" || name === "before") {
             const date = dayStart(value);
             if (!date) {

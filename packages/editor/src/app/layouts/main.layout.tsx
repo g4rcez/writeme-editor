@@ -1,21 +1,17 @@
-import { FilePlusIcon } from "@phosphor-icons/react/dist/csr/FilePlus";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { SidebarSimpleIcon } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { motion, useReducedMotion } from "motion/react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { Group, Panel } from "react-resizable-panels";
 import { useLocation, useOutlet } from "react-router-dom";
-import { ContextPane } from "@/app/components/context-pane";
-import { TabsBar } from "@/app/components/tabs-bar";
+import { FilePlusIcon } from "@phosphor-icons/react/dist/csr/FilePlus";
+import { StatusLine } from "@/app/components/status-line";
 import { mapShortcutOS } from "@/app/elements/shortcut-items";
+import { TabsBar } from "@/app/components/tabs-bar";
 import { FEATURES } from "@/lib/build-features";
 import { isMobile } from "@/lib/platform";
 import { getCurrentRouteTabTarget, isTerminalTab } from "@/lib/tab-target";
-import { pickerDispatch } from "@/app/picker/picker-store";
 import { useGlobalStore } from "@/store/global.store";
-import { uiDispatch, useUIStore } from "@/store/ui.store";
 import { useJsonDrop } from "../hooks/use-json-drop";
-import { Sidebar } from "./sidebar";
+import { ExplorerPanel } from "./explorer-panel";
 
 const MobileFileActions = lazy(() =>
     import("@/app/components/mobile-file-actions").then((m) => ({ default: m.MobileFileActions })),
@@ -66,7 +62,6 @@ const getRouteLabel = (pathname: string): string => {
 export const MainLayout = () => {
     useJsonDrop();
     const location = useLocation();
-    const [contextOpen, setContextOpen] = useState(false);
     const [state, dispatch] = useGlobalStore((s) => ({
         tabs: s.tabs,
         notes: s.notes,
@@ -76,18 +71,9 @@ export const MainLayout = () => {
         terminalSessions: s.terminalSessions,
         restoredTerminalSessionIds: s.restoredTerminalSessionIds,
     }));
-    const [uiState] = useUIStore((state) => ({ sidebarOpen: state.sidebarOpen }));
-    const isNoteRoute = location.pathname.startsWith("/note/");
     const routeLabel = getRouteLabel(location.pathname);
 
-    useEffect(() => {
-        if (!isNoteRoute) {setContextOpen(false);}
-    }, [isNoteRoute]);
-
-    useEffect(() => {
-        if (!contextOpen || !uiState.sidebarOpen) {return;}
-        if (window.matchMedia("(max-width: 959px)").matches) {setContextOpen(false);}
-    }, [contextOpen, uiState.sidebarOpen]);
+    const openCreateNote = () => dispatch.setCreateNoteDialog({ isOpen: true, type: "note" });
 
     const currentTarget = useMemo(
         () => getCurrentRouteTabTarget(location.pathname, location.search),
@@ -98,23 +84,11 @@ export const MainLayout = () => {
     return (
         <div className="writeme-layout">
             <div className="writeme-layout-body">
-                <Sidebar />
                 <main
                     className="writeme-layout-main"
                     aria-label={routeLabel === "Note" ? "Editor workspace" : routeLabel}
                 >
                     <header className="writeme-app-header">
-                        <div className="writeme-app-header-start flex min-w-0 items-center gap-2">
-                            <button
-                                type="button"
-                                className="writeme-header-action writeme-mobile-header-action"
-                                aria-label={uiState.sidebarOpen ? "Close workspace menu" : "Open workspace menu"}
-                                title={uiState.sidebarOpen ? "Close workspace menu" : "Open workspace menu"}
-                                onClick={() => uiDispatch.toggleSidebar()}
-                            >
-                                <SidebarSimpleIcon size={17} aria-hidden="true" />
-                            </button>
-                        </div>
                         <div className="writeme-app-header-tabs">
                             <TabsBar
                                 tabs={state.tabs}
@@ -134,38 +108,12 @@ export const MainLayout = () => {
                             <button
                                 type="button"
                                 className="writeme-header-action"
-                                aria-label="Open note"
-                                title={`Open note (${mapShortcutOS("mod+k")})`}
-                                onClick={() => pickerDispatch.open("notes")}
-                            >
-                                <MagnifyingGlassIcon size={17} aria-hidden="true" />
-                            </button>
-                            <button
-                                type="button"
-                                className="writeme-header-action"
                                 aria-label="New note"
-                                title="New note (⌘N)"
-                                onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "note" })}
+                                title={`New note (${mapShortcutOS("Mod+N")})`}
+                                onClick={openCreateNote}
                             >
                                 <FilePlusIcon size={17} aria-hidden="true" />
                             </button>
-                            {isNoteRoute && state.note ? (
-                                <button
-                                    type="button"
-                                    className={`writeme-header-action ${contextOpen ? "bg-primary/10 text-primary" : ""}`}
-                                    aria-label={contextOpen ? "Close note context" : "Open note context"}
-                                    aria-pressed={contextOpen}
-                                    title={contextOpen ? "Close note context" : "Open note context"}
-                                    onClick={() => {
-                                        setContextOpen((open) => !open);
-                                        if (window.matchMedia("(max-width: 959px)").matches) {
-                                            uiDispatch.setSidebarOpen(false);
-                                        }
-                                    }}
-                                >
-                                    <SidebarSimpleIcon size={17} aria-hidden="true" />
-                                </button>
-                            ) : null}
                         </div>
                     </header>
                     <Group orientation="vertical" className="flex-1 min-h-0">
@@ -195,17 +143,9 @@ export const MainLayout = () => {
                             </div>
                         </Panel>
                     </Group>
+                    <StatusLine />
                 </main>
-                {isNoteRoute && state.note ? (
-                    <ContextPane
-                        key={state.note.id}
-                        note={state.note}
-                        notes={state.notes}
-                        workspaceDirectory={state.directory}
-                        open={contextOpen}
-                        onClose={() => setContextOpen(false)}
-                    />
-                ) : null}
+                <ExplorerPanel />
             </div>
         </div>
     );

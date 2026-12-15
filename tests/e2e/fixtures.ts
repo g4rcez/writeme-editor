@@ -49,4 +49,44 @@ export const createNote = async (page: Page, title: string, content = ""): Promi
     return page.url();
 };
 
+/** Runs a command from the command palette, as the status line "Commands" button or Ctrl/Cmd+Shift+P does. */
+export const runCommand = async (page: Page, title: string): Promise<void> => {
+    await page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: "Commands", exact: true }).click();
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.getByRole("combobox").fill(title);
+    await palette.getByRole("option", { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).first().click();
+    await expect(palette).toBeHidden();
+};
+
+/** Goes to the home page with the key sequence, without reloading the app. A page that is not loaded yet is loaded. */
+export const openHome = async (page: Page): Promise<void> => {
+    if (page.url() === "about:blank") {
+        await goHome(page);
+        return;
+    }
+    await page.keyboard.press("ControlOrMeta+;");
+    await page.keyboard.press("g");
+    await page.keyboard.press("h");
+    await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
+};
+
+/** Opens the explorer on the right, with the status line button, if it is not open yet. */
+export const openExplorer = async (page: Page): Promise<void> => {
+    const panel = page.locator(".writeme-explorer-panel--open");
+    if ((await panel.count()) === 0) {
+        await page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: "Explorer", exact: true }).click();
+    }
+    await expect(panel).toBeVisible();
+};
+
+/** Shows the open note as Markdown or as formatted text. */
+export const setEditorMode = async (page: Page, mode: "markdown" | "formatted"): Promise<void> => {
+    await runCommand(page, mode === "markdown" ? "Edit as Markdown" : "Edit as formatted text");
+};
+
+/** Opens the editor panes (or goes back to one), the way the "Split the editor" command does. */
+export const togglePaneMode = async (page: Page): Promise<void> => {
+    await runCommand(page, "Split the editor");
+};
+
 export { expect };

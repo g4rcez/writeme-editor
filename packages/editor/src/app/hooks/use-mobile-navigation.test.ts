@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
     clearConfirm: vi.fn(),
     clearPrompt: vi.fn(),
     clearAlert: vi.fn(),
-    sidebar: vi.fn(),
+    explorer: vi.fn(),
     createNote: vi.fn(),
     picker: vi.fn(),
     closePicker: vi.fn(),
@@ -30,7 +30,7 @@ vi.mock("@/store/ui.store", () => ({
             clearConfirm: mocks.clearConfirm,
             clearPrompt: mocks.clearPrompt,
             clearAlert: mocks.clearAlert,
-            setSidebarOpen: mocks.sidebar,
+            setExplorerOpen: mocks.explorer,
         },
     },
 }));
@@ -47,7 +47,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     mocks.native.mockReturnValue(true);
     mocks.platform.mockReturnValue("android");
-    mocks.ui.mockReturnValue({ sidebarOpen: false });
+    mocks.ui.mockReturnValue({ explorerOpen: false });
     mocks.state.mockReturnValue({ createNoteDialog: { isOpen: false, type: "note" } });
     mocks.picker.mockReturnValue({ open: false });
     window.history.replaceState({ idx: 0 }, "");
@@ -72,37 +72,37 @@ describe("Android system Back", () => {
 
     it("dismisses a confirmation before navigating", async () => {
         const cancel = vi.fn();
-        mocks.ui.mockReturnValue({ confirm: { onCancel: cancel }, sidebarOpen: true });
+        mocks.ui.mockReturnValue({ confirm: { onCancel: cancel }, explorerOpen: true });
         window.history.replaceState({ idx: 2 }, "");
         const hook = renderHook(useMobileNavigation);
         await pressBack();
         expect(cancel).toHaveBeenCalledOnce();
         expect(mocks.clearConfirm).toHaveBeenCalledOnce();
         expect(mocks.navigate).not.toHaveBeenCalled();
-        expect(mocks.sidebar).not.toHaveBeenCalled();
+        expect(mocks.explorer).not.toHaveBeenCalled();
         hook.unmount();
         expect(mocks.remove).toHaveBeenCalledOnce();
     });
 
-    it("dismisses note creation and the sidebar before navigating", async () => {
+    it("dismisses note creation and the explorer before navigating", async () => {
         mocks.state.mockReturnValue({ createNoteDialog: { isOpen: true, type: "pdf" } });
-        mocks.ui.mockReturnValue({ sidebarOpen: true });
+        mocks.ui.mockReturnValue({ explorerOpen: true });
         renderHook(useMobileNavigation);
         await pressBack();
         expect(mocks.createNote).toHaveBeenCalledWith({ isOpen: false, type: "pdf" });
-        expect(mocks.sidebar).not.toHaveBeenCalled();
+        expect(mocks.explorer).not.toHaveBeenCalled();
         mocks.state.mockReturnValue({ createNoteDialog: { isOpen: false } });
         await pressBack();
-        expect(mocks.sidebar).toHaveBeenCalledWith(false);
+        expect(mocks.explorer).toHaveBeenCalledWith(false);
     });
 
-    it("closes the picker before the sidebar", async () => {
+    it("closes the picker before the explorer", async () => {
         mocks.picker.mockReturnValue({ open: true });
-        mocks.ui.mockReturnValue({ sidebarOpen: true });
+        mocks.ui.mockReturnValue({ explorerOpen: true });
         renderHook(useMobileNavigation);
         await pressBack();
         expect(mocks.closePicker).toHaveBeenCalledOnce();
-        expect(mocks.sidebar).not.toHaveBeenCalled();
+        expect(mocks.explorer).not.toHaveBeenCalled();
         expect(mocks.navigate).not.toHaveBeenCalled();
     });
 

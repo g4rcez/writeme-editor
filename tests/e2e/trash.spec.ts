@@ -1,26 +1,28 @@
 import type { Page } from "@playwright/test";
-import { createNote as createEditorNote, expect, test } from "./fixtures";
+import { createNote as createEditorNote, expect, runCommand, test } from "./fixtures";
 
 const openAllNotes = async (page: Page): Promise<void> => {
-    const allNotes = page
-        .getByRole("navigation", { name: "Workspace views", exact: true })
-        .getByRole("button", { name: "All notes", exact: true });
-    await allNotes.click();
+    await runCommand(page, "All notes");
     await expect(page).toHaveURL(/\/notes$/);
 };
 
+const sequence = async (page: Page, ...keys: Array<string>): Promise<void> => {
+    await page.keyboard.press("ControlOrMeta+;");
+    for (const key of keys) {await page.keyboard.press(key);}
+};
+
 const createNote = async (page: Page, title: string): Promise<void> => {
-    await page
-        .getByRole("navigation", { name: "Workspace navigation", exact: true })
-        .getByRole("button", { name: "Go to home", exact: true })
-        .click();
+    await sequence(page, "g", "h");
     await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
     await createEditorNote(page, title);
     await openAllNotes(page);
 };
 
-const openTrashPane = async (page: Page) => {
-    await page.getByRole("button", { name: "Trash", exact: true }).click();
+const openTrash = async (page: Page) => {
+    await sequence(page, "f", "x");
+    const trash = page.getByRole("dialog", { name: "Trash" });
+    await expect(trash).toBeVisible();
+    return trash;
 };
 
 test.describe("Trash / soft-delete", () => {
@@ -53,46 +55,42 @@ test.describe("Trash / soft-delete", () => {
         await expect(page.getByTestId("virtuoso-item-list").getByRole("link", { name: "Note to undo" })).toBeVisible();
     });
 
-    test("deleted note appears in the Trash pane", async ({ cleanPage: page }) => {
+    test("deleted note appears in the Trash list", async ({ cleanPage: page }) => {
         await createNote(page, "Trashed note");
 
         await page.getByRole("button", { name: "Move to Trash" }).click();
         await expect(page.getByTestId("virtuoso-item-list").getByRole("link", { name: "Trashed note" })).toBeHidden();
 
-        await openTrashPane(page);
-        await expect(page.getByText("Trashed note", { exact: true })).toBeVisible();
+        const trash = await openTrash(page);
+        await expect(trash.getByRole("option", { name: /Trashed note/ })).toBeVisible();
     });
 
-    test("restore from Trash pane returns note to all-notes list", async ({ cleanPage: page }) => {
+    test("restore from the Trash list returns the note to the all-notes list", async ({ cleanPage: page }) => {
         await createNote(page, "Restorable note");
 
         await page.getByRole("button", { name: "Move to Trash" }).click();
 
-        await openTrashPane(page);
-        await expect(page.getByText("Restorable note", { exact: true })).toBeVisible();
+        const trash = await openTrash(page);
+        const row = trash.getByRole("option", { name: /Restorable note/ });
+        await expect(row).toBeVisible();
+        await row.click();
+        await expect(row).toHaveCount(0);
+        await page.keyboard.press("Escape");
 
-        const row = page.locator(".group", { hasText: "Restorable note" });
-        await row.hover();
-        await row.getByTitle("Restore").click();
-
-        await expect(row).toBeHidden();
-
-        await page.getByRole("button", { name: "Explorer" }).click();
         await openAllNotes(page);
         await expect(
             page.getByTestId("virtuoso-item-list").getByRole("link", { name: "Restorable note" }),
         ).toBeVisible();
     });
 
-    test("Delete permanently button is absent from Trash pane", async ({ cleanPage: page }) => {
+    test("there is no way to delete permanently from the Trash list", async ({ cleanPage: page }) => {
         await createNote(page, "No permanent delete");
 
         await page.getByRole("button", { name: "Move to Trash" }).click();
 
-        await openTrashPane(page);
-
-        const row = page.locator(".group", { hasText: "No permanent delete" });
-        await row.hover();
+        const trash = await openTrash(page);
+        await expect(trash.getByRole("option", { name: /No permanent delete/ })).toBeVisible();
+        await expect(trash.getByText(/Delete permanently/)).toHaveCount(0);
         await expect(page.getByTitle("Delete permanently")).toHaveCount(0);
     });
 
@@ -105,15 +103,15 @@ test.describe("Trash / soft-delete", () => {
         await page.getByRole("button", { name: "Move to Trash", exact: true }).click();
         await expect(page.getByTestId("virtuoso-item-list").getByRole("link", { name: "Trash item two", exact: true })).toBeHidden();
 
-        await openTrashPane(page);
-        await expect(page.locator(".group", { hasText: "Trash item one" }).getByRole("button", { name: "Restore", exact: true })).toBeVisible();
-        await expect(page.locator(".group", { hasText: "Trash item two" }).getByRole("button", { name: "Restore", exact: true })).toBeVisible();
+        const trash = await openTrash(page);
+        await expect(trash.getByRole("option", { name: /Trash item one/ })).toBeVisible();
+        await expect(trash.getByRole("option", { name: /Trash item two/ })).toBeVisible();
 
-        await page.getByRole("button", { name: "Empty Trash" }).click();
+        await trash.getByRole("option", { name: /Empty the Trash/ }).click();
         const confirmDialog = page.getByRole("dialog", { name: "Empty Trash", exact: true });
         await expect(confirmDialog).toBeVisible();
         await confirmDialog.getByRole("button", { name: "Empty Trash" }).click();
 
-        await expect(page.getByText("Trash is empty")).toBeVisible();
+        await expect(trash.getByText("The Trash is empty.")).toBeVisible();
     });
 });

@@ -1,4 +1,4 @@
-import { createNote, expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, openExplorer, test } from "./fixtures";
 
 const chord = "ControlOrMeta+;";
 
@@ -27,6 +27,7 @@ test.describe("key sequences", () => {
 
     test("run a command from a text field and from an open dialog", async ({ cleanPage: page }) => {
         await goHome(page);
+        await openExplorer(page);
         const search = page.getByPlaceholder("Search notes…");
         await search.click();
 
@@ -52,6 +53,7 @@ test.describe("key sequences", () => {
 
     test("end with Escape or an unknown key, and leave later keys to the page", async ({ cleanPage: page }) => {
         await goHome(page);
+        await openExplorer(page);
         const search = page.getByPlaceholder("Search notes…");
         await search.click();
 
@@ -160,6 +162,7 @@ test.describe("key sequences", () => {
 
     test("can be used with the mouse, and take no focus from the field", async ({ cleanPage: page }) => {
         await goHome(page);
+        await openExplorer(page);
         const search = page.getByPlaceholder("Search notes…");
         await search.click();
 

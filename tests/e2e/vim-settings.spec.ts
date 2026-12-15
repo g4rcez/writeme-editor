@@ -1,5 +1,5 @@
 import type { Frame, Page } from "@playwright/test";
-import { expect, goHome, test } from "./fixtures";
+import { expect, goHome, runCommand, setEditorMode, test } from "./fixtures";
 
 test.use({ serviceWorkers: "block" });
 
@@ -138,10 +138,7 @@ vim.keymap.set("insert", "jk", "<Esc>");`;
 
     test("saves one init.ts and applies its keybinds to both editors after reload", async ({ cleanPage: page }) => {
         const url = await note(page);
-        await page
-            .getByRole("navigation", { name: "Workspace navigation" })
-            .getByRole("button", { name: "Settings", exact: true })
-            .click();
+        await runCommand(page, "Settings");
         await page
             .getByRole("navigation", { name: "Settings sections" })
             .getByRole("link", { name: "Vim", exact: true })
@@ -160,8 +157,7 @@ vim.keymap.set("insert", "jk", "<Esc>");`;
         await formatted.click();
         await page.keyboard.type("gg0Q");
         await expect(formatted).toHaveText("two three");
-        const toolbar = page.getByRole("toolbar", { name: "Note tools" });
-        await toolbar.getByRole("button", { name: "Markdown", exact: true }).click();
+        await setEditorMode(page, "markdown");
         const raw = page.getByRole("textbox", { name: "Markdown note editor", exact: true });
         await raw.click();
         await page.keyboard.type("gg0Q");
@@ -174,8 +170,7 @@ vim.keymap.set("insert", "jk", "<Esc>");`;
         });
         await page.reload({ waitUntil: "domcontentloaded" });
         await expect(raw).toBeVisible();
-        await expect(toolbar.getByRole("checkbox", { name: "Vim mode" })).toBeChecked();
-        await toolbar.getByRole("button", { name: "Formatted", exact: true }).click();
+        await setEditorMode(page, "formatted");
         await expect(formatted).toHaveAttribute("aria-busy", "false");
         await formatted.click();
         await page.keyboard.type("iXjk");

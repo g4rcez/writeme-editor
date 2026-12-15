@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { resolve } from "node:path";
-import { expect, goHome, test } from "./fixtures";
+import { expect, goHome, setEditorMode, test } from "./fixtures";
 
 test.use({
     viewport: { width: 1440, height: 900 },
@@ -337,10 +337,7 @@ test("human-paced autocomplete walkthrough", async ({ cleanPage: setupPage, cont
         });
 
         await caption(page, "6 / 6 · Markdown mode", "The same Ctrl+Space shortcuts work in Markdown.");
-        await page
-            .getByRole("toolbar", { name: "Note tools" })
-            .getByRole("button", { name: "Markdown", exact: true })
-            .click();
+        await setEditorMode(page, "markdown");
         const raw = page.getByRole("textbox", { name: "Markdown note editor", exact: true });
         await expect(raw).toBeVisible();
         await page.waitForTimeout(2200);

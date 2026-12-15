@@ -8,10 +8,6 @@ import { findCompatibleNotes, getNoteAliases } from "./note-lookup";
 
 const creations = new Map<string, Promise<Note>>();
 
-export async function refreshConnectionNotes(): Promise<void> {
-    globalDispatch.notes(await repositories.notes.list());
-}
-
 export function createConnectionTarget(title: string): Promise<Note> {
     const relativeTitle = decodeMarkdownFilePath(title.trim())
         .replaceAll('\\', "/")

@@ -107,21 +107,24 @@ test("a folder workspace starts from titles and reads content when it is needed"
         });
 
         await test.step("finds backlinks in notes that were not opened", async () => {
-            await page.getByRole("button", { name: "Open note context", exact: true }).click();
-            const incoming = page.locator("details").filter({ hasText: "Incoming links" });
-            await incoming.locator("summary").click();
-            await expect(incoming.getByRole("link", { name: /^beta$/i })).toBeVisible({ timeout: 30_000 });
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("f");
+            await page.keyboard.press("l");
+            const links = page.getByRole("dialog", { name: "Links and backlinks" });
+            await expect(links.getByText("Links to this note")).toBeVisible({ timeout: 30_000 });
+            await expect(links.getByRole("option", { name: /beta/i })).toBeVisible({ timeout: 30_000 });
+            await page.keyboard.press("Escape");
         });
 
         await test.step("searches the text of notes", async () => {
             // a reload starts from titles again
             await page.reload();
             await expect(editor(page)).toContainText("The marmalade paragraph of alpha.", { timeout: 60_000 });
-            await page.getByRole("button", { name: "Search", exact: true }).click();
-            await page.getByPlaceholder("Search titles, content, tags, or paths…").fill("pelican");
-            await expect(page.getByRole("list", { name: "Search results" }).getByText(/^beta$/i).first()).toBeVisible({
-                timeout: 30_000,
-            });
+            await page.keyboard.press("ControlOrMeta+Shift+f");
+            const search = page.getByRole("dialog", { name: "Search text in notes" });
+            await search.getByRole("combobox").fill("pelican");
+            await expect(search.getByRole("option", { name: /beta/i }).first()).toBeVisible({ timeout: 30_000 });
+            await page.keyboard.press("Escape");
         });
 
         await test.step("opens a quick note window", async () => {

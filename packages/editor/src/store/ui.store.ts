@@ -1,4 +1,3 @@
-import { isMobile } from "@/lib/platform";
 import type { Toggle } from "./types";
 import { createZustandCompatStore } from "./zustand-compat";
 
@@ -55,8 +54,7 @@ export type UIStateConfirm = {
 
 export type UISettings = {
     contentWidth: ContentWidth;
-    focusMode: boolean;
-    sidebarOpen: boolean;
+    explorerOpen: boolean;
     error: string | null;
     alert: UIStateAlert | null;
     prompt: UIStatePrompt | null;
@@ -88,8 +86,7 @@ const initialState: UISettings = {
     alert: persistedState.alert || null,
     prompt: persistedState.prompt || null,
     confirm: null,
-    focusMode: persistedState.focusMode || false,
-    sidebarOpen: persistedState.sidebarOpen ?? !isMobile(),
+    explorerOpen: persistedState.explorerOpen ?? false,
     mediaPreview: { open: false, sources: [], index: 0 },
     tasksDialog: { isOpen: false },
     gitDialog: { open: false },
@@ -100,13 +97,12 @@ const initialState: UISettings = {
     noteSaveStatuses: {},
 };
 
-type PersistedUISettings = Pick<UISettings, "contentWidth" | "focusMode" | "sidebarOpen">;
+type PersistedUISettings = Pick<UISettings, "contentWidth" | "explorerOpen">;
 
 function getPersistedSettings(state: UISettings): PersistedUISettings {
     return {
         contentWidth: state.contentWidth,
-        focusMode: state.focusMode,
-        sidebarOpen: state.sidebarOpen,
+        explorerOpen: state.explorerOpen,
     };
 }
 
@@ -116,11 +112,9 @@ export const useUIStore = createZustandCompatStore(
     initialState,
     (get: { state: () => UISettings }) => ({
         setContentWidth: (width: ContentWidth) => ({ contentWidth: width }),
-        toggleFocusMode: () => ({ focusMode: !get.state().focusMode }),
-        setFocusMode: (focusMode: boolean) => ({ focusMode }),
-        toggleSidebar: () => ({ sidebarOpen: !get.state().sidebarOpen }),
-        setSidebarOpen: (open: Toggle<boolean>) => ({
-            sidebarOpen: typeof open === "function" ? open(get.state().sidebarOpen) : open,
+        toggleExplorer: () => ({ explorerOpen: !get.state().explorerOpen }),
+        setExplorerOpen: (open: Toggle<boolean>) => ({
+            explorerOpen: typeof open === "function" ? open(get.state().explorerOpen) : open,
         }),
         setError: (error: string | null) => ({ error }),
         clearError: () => ({ error: null }),
@@ -169,8 +163,7 @@ export const useUIStore = createZustandCompatStore(
                 const toPersist = getPersistedSettings(state);
                 if (
                     toPersist.contentWidth === lastPersistedSettings.contentWidth &&
-                    toPersist.focusMode === lastPersistedSettings.focusMode &&
-                    toPersist.sidebarOpen === lastPersistedSettings.sidebarOpen
+                    toPersist.explorerOpen === lastPersistedSettings.explorerOpen
                 ) {return;}
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersist));
                 lastPersistedSettings = toPersist;

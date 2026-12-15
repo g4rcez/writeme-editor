@@ -27,7 +27,7 @@ export function useMobileNavigation(): void {
                     else if (state.createNoteDialog.isOpen)
                         {globalDispatch.setCreateNoteDialog({ isOpen: false, type: state.createNoteDialog.type });}
                     else if (usePickerStore.getState().open) {pickerDispatch.close();}
-                    else if (ui.sidebarOpen) {useUIStore.dispatchers.setSidebarOpen(false);}
+                    else if (ui.explorerOpen) {useUIStore.dispatchers.setExplorerOpen(false);}
                     else if (canGoBack()) {navigate(-1);}
                     else {void App.minimizeApp();}
                 });

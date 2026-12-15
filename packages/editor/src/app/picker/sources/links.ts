@@ -1,4 +1,10 @@
-import { collectNoteConnections, createMissingNote, linkMention, type NoteConnection } from "@/lib/note-connections";
+import {
+    collectNoteConnections,
+    createMissingNote,
+    linkMention,
+    repairReference,
+    type NoteConnection,
+} from "@/lib/note-connections";
 import type { Note } from "@/store/note";
 import { openNote } from "../open-note";
 import { pickerDispatch } from "../picker-store";
@@ -32,6 +38,23 @@ const refreshAfter = async (work: Promise<unknown>, done: string): Promise<void>
         reportFailure(error, "Could not update the connection. Try again.");
     }
 };
+
+/** The rows of one connection: usually one, and for a reference that several notes could answer, one more per note to choose. */
+function connectionItems(connection: NoteConnection, note: Note, env: PickerEnv): Array<PickerItem> {
+    const item = connectionItem(connection, note, env);
+    if (connection.kind !== "unresolved" || connection.candidates.length === 0) {return [item];}
+    const { reference, candidates } = connection;
+    const choices = candidates.map((candidate): PickerItem => ({
+        note: candidate,
+        id: `repair:${reference.from}:${candidate.id}`,
+        title: `Link to ${candidate.title || "Untitled"}`,
+        subtitle: reference.raw,
+        tag: "Choose",
+        keepOpen: true,
+        run: () => refreshAfter(repairReference(note, reference, candidate), "Link updated."),
+    }));
+    return [item, ...choices];
+}
 
 function connectionItem(connection: NoteConnection, note: Note, env: PickerEnv): PickerItem {
     const { navigate } = env.commandContext;
@@ -124,7 +147,9 @@ export const linksSource: PickerSource = {
             fileStatuses: env.data.fileStatuses,
             contentsReady: env.data.contentsReady,
         });
-        const rows = items.map((connection) => ({ kind: SECTION_TITLES[connection.kind], item: connectionItem(connection, note, env) }));
+        const rows = items.flatMap((connection) =>
+            connectionItems(connection, note, env).map((item) => ({ kind: SECTION_TITLES[connection.kind], item })),
+        );
         const filtered = new Set(fuzzyFilter(rows.map((row) => row.item), query, (item) => `${item.title} ${item.subtitle ?? ""}`));
         const result: Array<PickerItem> = [];
         let section = "";

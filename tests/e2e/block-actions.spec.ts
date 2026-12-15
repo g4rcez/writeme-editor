@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { createNote, expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, runCommand, setEditorMode, test } from "./fixtures";
 
 const menu = (page: Page): Locator => page.getByRole("menu", { name: "Block actions", exact: true });
 const editor = (page: Page): Locator => page.getByRole("textbox", { name: "Note editor", exact: true });
@@ -76,11 +76,11 @@ test("opens from the existing handle, duplicates, moves, undoes and persists thr
     await page.keyboard.press("Escape");
     await expect(editor(page)).toBeFocused();
     await save(page);
-    await page.getByRole("button", { name: "Markdown", exact: true }).click();
+    await setEditorMode(page, "markdown");
     await expect(page.getByRole("textbox", { name: "Markdown note editor", exact: true })).toContainText(
         "## **Section**",
     );
-    await page.getByRole("button", { name: "Formatted", exact: true }).click();
+    await setEditorMode(page, "formatted");
     await expect(editor(page).locator(":scope > :first-child")).toHaveText("First");
     await page.reload();
     await expect(editor(page).locator("h2 strong")).toHaveText("Section");
@@ -136,11 +136,11 @@ test("keeps literal Quote content with note references through undo, Markdown an
     await openFor(page, editor(page).getByText("Keep me", { exact: true }));
     await menu(page).getByRole("menuitem", { name: "Quote", exact: true }).click();
     await save(page);
-    await page.getByRole("button", { name: "Markdown", exact: true }).click();
+    await setEditorMode(page, "markdown");
     await expect(page.getByRole("textbox", { name: "Markdown note editor", exact: true })).toContainText(
         'data-literal-quote="true"',
     );
-    await page.getByRole("button", { name: "Formatted", exact: true }).click();
+    await setEditorMode(page, "formatted");
     await expect(editor(page).locator("blockquote")).toHaveCount(1);
     expect((await readDocument(page)).content[0].content[0]).toEqual(before.content[0]);
     await save(page);
@@ -248,7 +248,7 @@ test("duplicates code, media and tables with metadata and explains unavailable c
 });
 
 test("Escape closes the block menu before the floating window and Vim remains usable", async ({ page }) => {
-    await page.getByRole("checkbox", { name: "Vim mode", exact: true }).check();
+    await runCommand(page, "Toggle Vim mode");
     await page.goto("/floating-editor");
     await expect(editor(page)).toBeVisible();
     await seed(page, "<p>one two three</p>");

@@ -1,18 +1,12 @@
 import type { Page } from "@playwright/test";
-import { createNote, expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, openHome, setEditorMode, test } from "./fixtures";
 
 async function newNote(page: Page, title: string): Promise<void> {
-    const homeButton = page.getByRole("button", { name: "Go to home", exact: true });
-    if (await homeButton.isVisible()) {
-        await homeButton.click();
-        await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
-    } else {
-        await goHome(page);
-    }
+    await openHome(page);
     await createNote(page, title);
     await expect(page.getByRole("textbox", { name: "Note editor", exact: true })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Note editor", exact: true })).toHaveAttribute("contenteditable", "true");
-    await expect(page.getByRole("toolbar", { name: "Note tools" })).toContainText(title);
+    await expect(page.getByRole("contentinfo", { name: "Status" })).toContainText(title);
     await page.getByRole("textbox", { name: "Note editor", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Note editor", exact: true })).toBeFocused();
 }
@@ -146,10 +140,7 @@ for (const mode of ["Formatted", "Markdown"] as const) {
     }) => {
         await newNote(page, `${mode} unsaved tags`);
         if (mode === "Markdown")
-            {await page
-                .getByRole("toolbar", { name: "Note tools" })
-                .getByRole("button", { name: mode, exact: true })
-                .click();}
+            {await setEditorMode(page, "markdown");}
         const editor = page.getByRole("textbox", {
             name: mode === "Markdown" ? "Markdown note editor" : "Note editor",
             exact: true,
@@ -172,10 +163,7 @@ for (const mode of ["Formatted", "Markdown"] as const) {
         await newNote(page, "My File.md");
         await newNote(page, `${mode} spaced filename`);
         if (mode === "Markdown")
-            {await page
-                .getByRole("toolbar", { name: "Note tools" })
-                .getByRole("button", { name: mode, exact: true })
-                .click();}
+            {await setEditorMode(page, "markdown");}
         const editor = page.getByRole("textbox", {
             name: mode === "Markdown" ? "Markdown note editor" : "Note editor",
             exact: true,
@@ -198,10 +186,7 @@ for (const mode of ["Formatted", "Markdown"] as const) {
     }) => {
         await newNote(page, `${mode} safe replacement`);
         if (mode === "Markdown")
-            {await page
-                .getByRole("toolbar", { name: "Note tools" })
-                .getByRole("button", { name: mode, exact: true })
-                .click();}
+            {await setEditorMode(page, "markdown");}
         const editor = page.getByRole("textbox", {
             name: mode === "Markdown" ? "Markdown note editor" : "Note editor",
             exact: true,
@@ -225,10 +210,7 @@ for (const mode of ["Formatted", "Markdown"] as const) {
     test(`filters multiword headings within an explicitly opened session in ${mode}`, async ({ cleanPage: page }) => {
         await newNote(page, `${mode} multiword headings`);
         if (mode === "Markdown")
-            {await page
-                .getByRole("toolbar", { name: "Note tools" })
-                .getByRole("button", { name: mode, exact: true })
-                .click();}
+            {await setEditorMode(page, "markdown");}
         const editor = page.getByRole("textbox", {
             name: mode === "Markdown" ? "Markdown note editor" : "Note editor",
             exact: true,
@@ -259,10 +241,7 @@ for (const mode of ["Formatted", "Markdown"] as const) {
         });
         await newNote(page, `${mode} word completion`);
         if (mode === "Markdown") {
-            await page
-                .getByRole("toolbar", { name: "Note tools" })
-                .getByRole("button", { name: mode, exact: true })
-                .click();
+            await setEditorMode(page, "markdown");
         }
         const editor = page.getByRole("textbox", {
             name: mode === "Markdown" ? "Markdown note editor" : "Note editor",
@@ -320,8 +299,7 @@ test("uses visible Markdown headings and navigates completed section links after
     cleanPage: page,
 }) => {
     await newNote(page, "Visible heading labels");
-    const toolbar = page.getByRole("toolbar", { name: "Note tools" });
-    await toolbar.getByRole("button", { name: "Markdown", exact: true }).click();
+    await setEditorMode(page, "markdown");
     const raw = page.getByRole("textbox", { name: "Markdown note editor", exact: true });
     await raw.click();
     await page.keyboard.type("## **[Plan](https://example.com)** &amp; `review`\n\nSee #Pla");
@@ -331,7 +309,7 @@ test("uses visible Markdown headings and navigates completed section links after
     await page.keyboard.press("Enter");
     await expect(raw).toContainText("[Plan & review](#plan-review)");
     await expect(page.locator(".writeme-editor-status-bar output").first()).toHaveText("Saved", { timeout: 15_000 });
-    await toolbar.getByRole("button", { name: "Formatted", exact: true }).click();
+    await setEditorMode(page, "formatted");
     const formatted = page.getByRole("textbox", { name: "Note editor", exact: true });
     await expect(formatted.getByRole("heading", { name: "Plan & review", exact: true })).toBeVisible();
     const link = formatted.locator('a[href="#plan-review"]');
@@ -383,10 +361,7 @@ test("opens a Unicode tag after completion and lists its source note", async ({ 
 test("completes headings and local workspace files in Markdown mode", async ({ cleanPage: page }) => {
     await newNote(page, "Markdown target");
     await newNote(page, "Markdown completion");
-    await page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: "Markdown", exact: true })
-        .click();
+    await setEditorMode(page, "markdown");
     const editor = page.getByRole("textbox", { name: "Markdown note editor", exact: true });
     await editor.click();
     await page.keyboard.type("## Raw section\n\nSee #Raw");

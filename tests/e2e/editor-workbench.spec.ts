@@ -1,4 +1,4 @@
-import { createNote, expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, test, togglePaneMode } from "./fixtures";
 
 const endOfDocument = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
 
@@ -20,7 +20,7 @@ test.describe("editor workbench", () => {
         });
         await page.goto(`/note/${ids.first}`, { waitUntil: "domcontentloaded" });
         await expect(page.locator(".writeme-editor")).toHaveAttribute("aria-busy", "false");
-        await page.getByRole("button", { name: "Open pane mode", exact: true }).click();
+        await togglePaneMode(page);
         const first = page.getByRole("region", { name: "Editor group 1", exact: true });
         const second = page.getByRole("region", { name: "Editor group 2", exact: true });
         await expect(first.locator(".writeme-editor")).toHaveAttribute("aria-busy", "false");
@@ -55,8 +55,7 @@ test.describe("editor workbench", () => {
         const referenceUrl = await createNote(page, "Reference document", "Reference text stays in its own editor.");
         await goHome(page);
         const workingUrl = await createNote(page, "Working document", "Working text stays in its own editor.");
-        await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
-        await page.getByRole("button", { name: "Open pane mode", exact: true }).click();
+        await togglePaneMode(page);
 
         const first = page.getByRole("region", { name: "Editor group 1", exact: true });
         const second = page.getByRole("region", { name: "Editor group 2", exact: true });

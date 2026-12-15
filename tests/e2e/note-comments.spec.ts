@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { NoteCommentThread } from "../../packages/editor/src/store/note-comment";
-import { createNote, expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, setEditorMode, test } from "./fixtures";
 
 async function readCommentStorage(page: Page): Promise<{
     comments: Array<NoteCommentThread>;
@@ -141,27 +141,18 @@ test("saves highlighted sentence links, shares reply sections, and separates rep
     await expect(panel).toContainText("Separate thread");
     await expect(panel).not.toContainText("First comment");
     await panel.getByRole("button", { name: "Close comments" }).click();
-    await page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: "Markdown", exact: true })
-        .click();
+    await setEditorMode(page, "markdown");
     await expect(page.getByRole("textbox", { name: "Markdown note editor", exact: true })).toContainText(
         "[==Review this sentence.==](./comments_advisor.md#review-this-sentence)",
     );
-    await page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: "Formatted", exact: true })
-        .click();
+    await setEditorMode(page, "formatted");
     await first.first().click();
     await panel.getByRole("button", { name: "Open comments note" }).click();
     await expect(
         page.getByRole("textbox", { name: "Note editor", exact: true })
             .getByRole("heading", { name: "plans/comments_advisor", exact: true }),
     ).toBeVisible();
-    await page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: "Markdown", exact: true })
-        .click();
+    await setEditorMode(page, "markdown");
     const raw = page.getByRole("textbox", { name: "Markdown note editor", exact: true });
     await expect(raw).toContainText("## review-this-sentence");
     await expect(raw).toContainText("## review-this-sentence-2");
@@ -242,10 +233,7 @@ test("keeps the comments table synchronized when editing the reference note", as
         page.getByRole("textbox", { name: "Note editor", exact: true })
             .getByRole("heading", { name: "comments_Editable comments", exact: true }),
     ).toBeVisible();
-    await page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: "Markdown", exact: true })
-        .click();
+    await setEditorMode(page, "markdown");
     const raw = page.getByRole("textbox", { name: "Markdown note editor", exact: true });
     await expect(raw).toContainText("Original comment");
     const markdown = await raw.innerText();
@@ -258,10 +246,7 @@ test("keeps the comments table synchronized when editing the reference note", as
         .poll(async () => (await readCommentStorage(page)).comments[0]?.comments)
         .toEqual(["Edited in the reference note"]);
     await page.goto(sourceUrl);
-    await page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: "Formatted", exact: true })
-        .click();
+    await setEditorMode(page, "formatted");
     await page
         .getByRole("textbox", { name: "Note editor", exact: true })
         .getByRole("link", { name: "Review these words." })

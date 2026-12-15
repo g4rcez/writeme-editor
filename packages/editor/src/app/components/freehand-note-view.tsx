@@ -38,7 +38,7 @@ export function FreehandNoteView({
         return item.project === workspaceKey || (!state.directory && ["", "default"].includes(item.project));
     });
     useEffect(() => {
-        uiDispatch.setSidebarOpen(false);
+        uiDispatch.setExplorerOpen(false);
         mounted.current = true;
         return () => {
             mounted.current = false;

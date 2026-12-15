@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { createNote, expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, runCommand, test } from "./fixtures";
 
 const addProperty = async (page: Page, name: string, type: string) => {
     await page.getByLabel("New property name").fill(name);
@@ -15,7 +15,7 @@ test.describe("note properties", () => {
         await goHome(page);
         await createNote(page, "Reading log", "Some notes");
 
-        await page.getByRole("button", { name: "Add frontmatter", exact: true }).click();
+        await runCommand(page, "Add frontmatter");
         await expect(page.getByLabel("New property name")).toBeFocused();
 
         await addProperty(page, "rating", "Number");

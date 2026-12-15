@@ -70,8 +70,10 @@ test("keeps Vim editing in both editors and ignores stored init.ts in restricted
     await page.keyboard.type("gg0dw");
     await expect(formatted).toHaveText("two");
     await expect(page.locator(".writeme-editor-status-bar output").first()).toHaveText("Saved", { timeout: 15_000 });
-    const toolbar = page.getByRole("toolbar", { name: "Note tools" });
-    await toolbar.getByRole("button", { name: "Markdown", exact: true }).click();
+    await page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: "Commands", exact: true }).click();
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.getByRole("combobox").fill("Edit as Markdown");
+    await palette.getByRole("option", { name: /^Edit as Markdown/ }).first().click();
     const raw = page.getByRole("textbox", { name: "Markdown note editor", exact: true });
     await raw.click();
     await page.keyboard.type("gg0x");

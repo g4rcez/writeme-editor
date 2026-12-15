@@ -6,11 +6,11 @@ import { getEditorMarkdown } from "@/lib/editor-storage";
 import { utf8ToBase64 } from "@/lib/encoding";
 import { isElectron } from "@/lib/is-electron";
 import { isMobile } from "@/lib/platform";
-import { useLayoutStore } from "@/app/contexts/layout-context";
 import { openTodayNote } from "@/app/picker/open-note";
-import { isFloatingEditorWindow } from "@/lib/window-mode";
 import { printDocument } from "@/lib/print-document";
+import { requestNotePageAction } from "@/lib/note-page-actions";
 import { globalDispatch, globalState } from "@/store/global.store";
+import { SettingsService } from "@/store/settings";
 import type { NoteCreationType } from "@/store/global.store";
 import { Note } from "@/store/note";
 import { repositories } from "@/store/repositories";
@@ -71,6 +71,58 @@ function shareCurrentNote(): void {
 
 export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
     {
+        id: "note.mode",
+        title: "Switch editor mode",
+        description: "Switch the open note between the formatted editor and its Markdown source.",
+        group: "Notes",
+        sequence: "m m",
+        when: hasNote,
+        run: () => requestNotePageAction("toggle-editor-mode"),
+    },
+    {
+        id: "note.mode.markdown",
+        title: "Edit as Markdown",
+        description: "Show the Markdown source of the open note.",
+        group: "Notes",
+        when: hasNote,
+        run: () => requestNotePageAction("editor-mode-markdown"),
+    },
+    {
+        id: "note.mode.formatted",
+        title: "Edit as formatted text",
+        description: "Show the open note as formatted text.",
+        group: "Notes",
+        when: hasNote,
+        run: () => requestNotePageAction("editor-mode-formatted"),
+    },
+    {
+        id: "note.history",
+        title: "Note history",
+        description: "See earlier versions of the open note and restore one.",
+        group: "Notes",
+        sequence: "m h",
+        when: hasNote,
+        run: () => requestNotePageAction("open-history"),
+    },
+    {
+        id: "note.vim",
+        title: "Toggle Vim mode",
+        description: "Turn Vim keys in the editor on or off.",
+        group: "Notes",
+        run: async () => {
+            await SettingsService.save({ vimMode: !SettingsService.load().vimMode });
+        },
+    },
+    {
+        id: "splits.toggle",
+        title: "Split the editor",
+        description: "Show notes side by side, or go back to one editor.",
+        group: "Notes",
+        sequence: "w v",
+        when: hasNote,
+        run: () => requestNotePageAction("toggle-pane-mode"),
+    },
+    {
         id: "note.info",
         title: "Note info",
         description: "Show the properties and tags of the open note.",
@@ -86,17 +138,6 @@ export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
         group: "Notes",
         sequence: "g d",
         run: ({ navigate }) => openTodayNote(navigate),
-    },
-    {
-        id: "notes.search-content",
-        title: "Search note content",
-        description: "Search the text of your notes.",
-        group: "Notes",
-        available: () => !isFloatingEditorWindow,
-        run: () => {
-            useLayoutStore.dispatchers.setActivity("search");
-            uiDispatch.setSidebarOpen(true);
-        },
     },
     createCommand("note.new", "New note", "Create a blank note.", "note", {
         shortcuts: ["Mod+N"],

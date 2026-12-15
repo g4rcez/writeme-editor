@@ -27,6 +27,7 @@ const TagPage = lazy(() => import("./pages/tag.page"));
 const NotesListPage = lazy(() => import("./pages/notes-list.page"));
 const SharePage = lazy(() => import("./pages/share.page"));
 const ReadItLaterPage = lazy(() => import("./pages/read-it-later.page"));
+const SettingsLayout = lazy(() => import("./pages/settings/settings-layout"));
 const SettingsQuickPage = lazy(() => import("./pages/settings/settings-quick.page"));
 const SettingsAppearancePage = lazy(() => import("./pages/settings/settings-appearance.page"));
 const SettingsEditorPage = lazy(() => import("./pages/settings/settings-editor.page"));
@@ -136,6 +137,7 @@ export const createAppRouter = (layout: ReactElement) => createRouter([
             },
             {
                 path: "settings",
+                element: <SettingsLayout />,
                 children: [
                     {
                         index: true,

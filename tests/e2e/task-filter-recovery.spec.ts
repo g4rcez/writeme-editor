@@ -3,8 +3,6 @@ import { expect, goHome, test } from "./fixtures";
 
 async function createFilteredBoard(page: Page): Promise<void> {
     await goHome(page);
-    const close = page.getByRole("button", { name: "Close workspace menu", exact: true });
-    if (await close.isVisible()) {await close.click();}
     await page.getByRole("button", { name: "Task board", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Create task note" });
     await dialog.getByTitle("Note title").fill("Release checklist");

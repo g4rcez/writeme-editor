@@ -1,7 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
+/** Runs a command from the command palette, because the note has no toolbar with buttons for them. */
+async function runNativeCommand(page: Page, title: string): Promise<void> {
+    await page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: "Commands", exact: true }).click();
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.getByRole("combobox").fill(title);
+    await palette.getByRole("option", { name: new RegExp(`^${title}`) }).first().click();
+    await expect(palette).toBeHidden();
+}
 
 test("completes headings, tags, words and real workspace files in compiled Electron", async ({
     playwright,
@@ -66,10 +75,7 @@ test("completes headings, tags, words and real workspace files in compiled Elect
         await page.keyboard.press("Enter");
         for (const mode of ["Formatted", "Markdown"] as const) {
             if (mode === "Markdown") {
-                await page
-                    .getByRole("toolbar", { name: "Note tools" })
-                    .getByRole("button", { name: mode, exact: true })
-                    .click();
+                await runNativeCommand(page, "Edit as Markdown");
             }
             const editor = page.getByRole("textbox", {
                 name: mode === "Formatted" ? "Note editor" : "Markdown note editor",
@@ -138,10 +144,7 @@ test("completes headings, tags, words and real workspace files in compiled Elect
         await expect(page.locator(".writeme-editor-status-bar output").first()).toHaveText("Saved", {
             timeout: 15_000,
         });
-        await page
-            .getByRole("toolbar", { name: "Note tools" })
-            .getByRole("button", { name: "Formatted", exact: true })
-            .click();
+        await runNativeCommand(page, "Edit as formatted text");
         await page.reload();
         await expect(formatted.locator('[data-type="mention"]')).toHaveCount(2);
         await expect(formatted.locator('[data-type="mention"]').first()).toHaveAttribute("data-path", assetPath);

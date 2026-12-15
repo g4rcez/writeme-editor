@@ -7,8 +7,7 @@ const storageKey = "WRITEME_UI_SETTINGS";
 describe("UI store update isolation", () => {
     beforeEach(() => {
         uiDispatch.setContentWidth("medium");
-        uiDispatch.setFocusMode(false);
-        uiDispatch.setSidebarOpen(true);
+        uiDispatch.setExplorerOpen(true);
         uiDispatch.clearError();
         uiDispatch.setParsingContent(false);
         uiDispatch.setEditorSaveStatus("saved");
@@ -34,15 +33,12 @@ describe("UI store update isolation", () => {
         expect(write).toHaveBeenCalledTimes(1);
         expect(write).toHaveBeenCalledWith(storageKey, JSON.stringify({
             contentWidth: "wide",
-            focusMode: false,
-            sidebarOpen: true,
+            explorerOpen: true,
         }));
-        uiDispatch.setFocusMode(true);
-        uiDispatch.setSidebarOpen(false);
+        uiDispatch.setExplorerOpen(false);
         expect(JSON.parse(localStorage.getItem(storageKey) ?? "{}")).toEqual({
             contentWidth: "wide",
-            focusMode: true,
-            sidebarOpen: false,
+            explorerOpen: false,
         });
     });
 
@@ -63,27 +59,27 @@ describe("UI store update isolation", () => {
         expect(statuses["second-note"]).toBe("unsaved");
     });
 
-    it("does not rerender a sidebar selector for save-status or parsing updates", () => {
+    it("does not rerender an explorer selector for save-status or parsing updates", () => {
         const selectedRender = vi.fn();
         const broadRender = vi.fn();
-        function SelectedSidebar() {
-            const [state] = useUIStore((state) => ({ sidebarOpen: state.sidebarOpen }));
+        function SelectedExplorer() {
+            const [state] = useUIStore((state) => ({ explorerOpen: state.explorerOpen }));
             selectedRender();
-            return <span>{String(state.sidebarOpen)}</span>;
+            return <span>{String(state.explorerOpen)}</span>;
         }
         function BroadSubscriber() {
             useUIStore();
             broadRender();
             return null;
         }
-        render(<><SelectedSidebar /><BroadSubscriber /></>);
+        render(<><SelectedExplorer /><BroadSubscriber /></>);
         selectedRender.mockClear();
         broadRender.mockClear();
         act(() => uiDispatch.setEditorSaveStatus("unsaved", "render-note"));
         act(() => uiDispatch.setParsingContent(true));
         expect(broadRender).toHaveBeenCalledTimes(2);
         expect(selectedRender).not.toHaveBeenCalled();
-        act(() => uiDispatch.setSidebarOpen(false));
+        act(() => uiDispatch.setExplorerOpen(false));
         expect(selectedRender).toHaveBeenCalledTimes(1);
     });
 });

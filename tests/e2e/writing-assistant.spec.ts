@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, goHome, test } from "./fixtures";
+import { expect, goHome, openExplorer, setEditorMode, test, togglePaneMode } from "./fixtures";
 
 declare global {
     interface Window {
@@ -266,10 +266,7 @@ async function createNote(page: Page, title: string, mode: EditorMode, content: 
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(/\/note\/[^/]+$/);
 
-    const modeButton = page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: mode === "formatted" ? "Formatted" : "Markdown", exact: true });
-    if ((await modeButton.getAttribute("aria-pressed")) !== "true") {await modeButton.click();}
+    await setEditorMode(page, mode);
     const editor = page.locator(editorSelector(mode)).first();
     await expect(editor).toBeVisible();
     await editor.fill(content);
@@ -615,10 +612,7 @@ test("a pending response cannot reappear after an editor-mode change", async ({ 
     await runImproveBySlash(page, editor);
     await held.started.promise;
     await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible({ timeout: 10_000 });
-    await page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: "Markdown", exact: true })
-        .click();
+    await setEditorMode(page, "markdown");
     const rawEditor = page.locator(".cm-content").first();
     await expect(rawEditor).toBeVisible();
     held.release.resolve();
@@ -755,12 +749,13 @@ test("split panes keep review suggestions scoped to their own notes", async ({ c
         return note.id;
     });
     await goHome(page);
+    await openExplorer(page);
     await expect(
         page.getByRole("list", { name: "Notes" }).getByRole("listitem").filter({ hasText: "Writing pane two" }),
     ).toBeVisible();
 
     await page.goto(first.noteUrl);
-    await page.getByRole("button", { name: "Open pane mode" }).click();
+    await togglePaneMode(page);
     await page.getByRole("combobox", { name: "Select note for pane 2" }).selectOption(secondNoteId);
     const editors = page.locator(".ProseMirror:visible");
     await expect(editors).toHaveCount(2);

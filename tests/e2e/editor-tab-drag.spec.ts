@@ -13,7 +13,7 @@ async function createNote(page: Page, title: string): Promise<void> {
     await dialog.getByTitle("Note title").fill(title);
     await dialog.getByRole("button", { name: /^Create/ }).click();
     await expect(page.getByRole("dialog", { name: /Create new note/i })).not.toBeVisible();
-    await expect(page.getByRole("toolbar", { name: "Note tools" }).getByText(title, { exact: true })).toBeVisible({
+    await expect(page.getByRole("contentinfo", { name: "Status" }).getByText(title)).toBeVisible({
         timeout: 30_000,
     });
     await expect(page.locator(".writeme-tabs-bar-list [data-tab-id]").filter({ hasText: title })).toBeVisible();
@@ -26,7 +26,6 @@ test("reorders group tabs, nests splits, and collapses an emptied source group",
     await createNote(page, "Reference tab");
     await createNote(page, "Extra tab");
     await createNote(page, "Working tab");
-    await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
     await expect
         .poll(async () => (await page.locator(".writeme-editor-drop-target").first().boundingBox())?.width ?? 0)
         .toBeGreaterThan(1100);
@@ -95,7 +94,7 @@ test("previews an edge split and leaves the layout intact when dragging is cance
     await expect(page.locator(".writeme-editor-drop-preview")).toHaveCount(0);
     await expect(page.getByRole("tablist")).toHaveCount(0);
     await expect(
-        page.getByRole("toolbar", { name: "Note tools" }).getByText("Working tab", { exact: true }),
+        page.getByRole("contentinfo", { name: "Status" }).getByText("Working tab"),
     ).toBeVisible();
 });
 
@@ -166,7 +165,7 @@ test("reorders tabs and preserves the order after reload", async ({ cleanPage: p
     await expect(tabs).toHaveText(["Second tab", "First tab"]);
     await expect(tabs.first()).toHaveAttribute("aria-current", "page");
     await expect(
-        page.getByRole("toolbar", { name: "Note tools" }).getByText("Second tab", { exact: true }),
+        page.getByRole("contentinfo", { name: "Status" }).getByText("Second tab"),
     ).toBeVisible();
 });
 
@@ -183,11 +182,11 @@ test("supports reduced motion, keyboard activation, and closing a tab after drag
         .toBe("none");
     await tabs.filter({ hasText: "First tab" }).click();
     await expect(
-        page.getByRole("toolbar", { name: "Note tools" }).getByText("First tab", { exact: true }),
+        page.getByRole("contentinfo", { name: "Status" }).getByText("First tab"),
     ).toBeVisible();
     await tabs.filter({ hasText: "Second tab" }).press("Enter");
     await expect(
-        page.getByRole("toolbar", { name: "Note tools" }).getByText("Second tab", { exact: true }),
+        page.getByRole("contentinfo", { name: "Status" }).getByText("Second tab"),
     ).toBeVisible();
     await page.getByRole("button", { name: "Close Second tab", exact: true }).click();
     await expect(tabs).toHaveCount(1);

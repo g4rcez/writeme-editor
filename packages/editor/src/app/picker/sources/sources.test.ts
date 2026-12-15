@@ -89,6 +89,19 @@ describe("notes source", () => {
         expect(result).not.toContain("Unrelated");
     });
 
+    it("orders by sort: instead of by how well the text matches", () => {
+        const notes = [
+            note("Banana", { createdAt: new Date(now - 3 * DAY), updatedAt: new Date(now - DAY) }),
+            note("Apple", { createdAt: new Date(now - 2 * DAY), updatedAt: new Date(now - 3 * DAY) }),
+            note("Cherry", { createdAt: new Date(now - DAY), updatedAt: new Date(now - 2 * DAY) }),
+        ];
+
+        expect(titles(notesSource.items("sort:name", env({ notes })) as Array<{ title: string }>)).toEqual(["Apple", "Banana", "Cherry"]);
+        expect(titles(notesSource.items("sort:created", env({ notes })) as Array<{ title: string }>)).toEqual(["Cherry", "Apple", "Banana"]);
+        expect(titles(notesSource.items("sort:edited", env({ notes })) as Array<{ title: string }>)).toEqual(["Banana", "Cherry", "Apple"]);
+        expect(titles(notesSource.items("sort:name an", env({ notes })) as Array<{ title: string }>)).toEqual(["Banana"]);
+    });
+
     it("lets use break a tie between notes that match equally, but not outrank a better match", () => {
         const notes = [note("Plan b"), note("Plan a"), note("Elephant")];
 

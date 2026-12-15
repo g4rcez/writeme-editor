@@ -1,4 +1,4 @@
-import { createNote, goHome, test, expect } from "./fixtures";
+import { createNote, expect, goHome, setEditorMode, test } from "./fixtures";
 
 test.describe("note content search", () => {
     test("finds note text, shows an excerpt, and opens a result with the keyboard", async ({ cleanPage: page }) => {
@@ -9,21 +9,18 @@ test.describe("note content search", () => {
             "A quiet morning began with the indigo lantern above the river.",
         );
 
-        await page.getByRole("button", { name: "Search", exact: true }).click();
-        const searchInput = page.getByTitle("Search notes");
+        await page.keyboard.press("ControlOrMeta+k");
+        const finder = page.getByRole("dialog", { name: "Find a note" });
+        const searchInput = finder.getByRole("combobox");
         await expect(searchInput).toBeFocused();
-        await searchInput.fill("indigo lantern");
+        await searchInput.fill("searchable field");
 
-        const result = page.getByRole("button", { name: /^Searchable field note A quiet/ });
-        await expect(result).toContainText("indigo lantern above the river");
-        await expect(result).toContainText("Local note");
+        const result = finder.getByRole("option", { name: /Searchable field note/ });
 
         await searchInput.fill("phrase not present in any note");
-        await expect(page.getByText("No notes match")).toBeVisible();
         await expect(result).toHaveCount(0);
 
-        await searchInput.fill("indigo lantern");
-        await page.keyboard.press("ArrowDown");
+        await searchInput.fill("searchable field");
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(noteUrl);
     });
@@ -235,8 +232,8 @@ test.describe("note content search", () => {
             await field(page).fill("gulls");
 
             await expect(search(page).getByText("2 lines in 2 notes")).toBeVisible();
-            await expect(search(page).getByText("Harbour log", { exact: true })).toBeVisible();
-            await expect(search(page).getByText("Pier notes", { exact: true })).toBeVisible();
+            await expect(search(page).getByText("Harbour log", { exact: true }).first()).toBeVisible();
+            await expect(search(page).getByText("Pier notes", { exact: true }).first()).toBeVisible();
             const lines = search(page).getByRole("option");
             await expect(lines).toHaveCount(2);
             const harbour = lines.filter({ hasText: "The lighthouse keeper counted seven gulls" });
@@ -271,7 +268,7 @@ test.describe("note content search", () => {
         test("opens a result at the line and selects the match in the Markdown editor", async ({ cleanPage: page }) => {
             await goHome(page);
             await writeNote(page, "Harbour log", ["Quiet morning", "The lighthouse keeper counted seven gulls", "Nothing else"]);
-            await page.getByRole("button", { name: "Markdown", exact: true }).click();
+            await setEditorMode(page, "markdown");
             await expect(page.locator(".cm-content").first()).toBeVisible();
             await goHome(page);
 

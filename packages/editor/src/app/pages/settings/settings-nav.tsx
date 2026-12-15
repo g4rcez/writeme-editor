@@ -5,7 +5,7 @@ import { getSettingsSections, type SettingsSection } from "@/app/settings/settin
 
 const SETTINGS_GROUPS = ["Writing", "Templates", "Assistance", "Workspace"] as const;
 
-export function QuickSettingsPane(): JSX.Element {
+export function SettingsNav(): JSX.Element {
     const sections = getSettingsSections();
 
     return (
@@ -24,7 +24,7 @@ export function QuickSettingsPane(): JSX.Element {
                     if (items.length === 0) {return null;}
                     return (
                         <section key={group} className="mt-5" aria-label={group}>
-                            <h3 className="mb-1 px-3 text-xs font-medium text-muted-foreground">{group}</h3>
+                            <p className="mb-1 px-3 text-xs font-medium text-muted-foreground">{group}</p>
                             <ul className="space-y-0.5">
                                 {items.map((section) => (
                                     <li key={section.id}>
