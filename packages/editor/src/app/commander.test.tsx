@@ -1,8 +1,6 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Tab } from "@/store/repositories/entities/tab";
-import type { TerminalSession } from "@/store/repositories/entities/terminal-session";
-import { TERMINAL_TAB_TYPE } from "@/lib/tab-target";
 import { uiDispatch } from "@/store/ui.store";
 import { Commander } from "./commander";
 import { Note } from "@/store/note";
@@ -51,6 +49,7 @@ const mocks = vi.hoisted(() => {
             setActivity: vi.fn(),
         },
         navigate: vi.fn(),
+        closeAll: vi.fn(),
         settingsLoad: vi.fn(() => ({ directory: null })),
         state,
     };
@@ -63,12 +62,6 @@ type CommandItem = {
     action?: (args: { setOpen: (value: boolean) => void }) => void | Promise<void>;
 };
 
-type ConfirmState = {
-    title: string;
-    message: string;
-    onConfirm: () => void;
-};
-
 const createTab = (overrides: Partial<Tab> & Pick<Tab, "id" | "noteId">): Tab => ({
     type: "tab",
     order: 0,
@@ -76,16 +69,6 @@ const createTab = (overrides: Partial<Tab> & Pick<Tab, "id" | "noteId">): Tab =>
     createdAt: new Date("2024-01-01T00:00:00.000Z"),
     updatedAt: new Date("2024-01-01T00:00:00.000Z"),
     scrollY: 0,
-    ...overrides,
-});
-
-const createTerminalSession = (
-    overrides: Partial<TerminalSession> & Pick<TerminalSession, "id" | "title">,
-): TerminalSession => ({
-    type: "terminal-session",
-    project: "workspace-a",
-    createdAt: new Date("2024-01-01T00:00:00.000Z"),
-    updatedAt: new Date("2024-01-01T00:00:00.000Z"),
     ...overrides,
 });
 
@@ -102,6 +85,14 @@ vi.mock("react-router-dom", async () => {
         useNavigate: () => mocks.navigate,
     };
 });
+
+vi.mock("@/app/keyboard/use-command-context", () => ({
+    useCommandContext: () => ({
+        navigate: mocks.navigate,
+        location: { pathname: "/", search: "" },
+        tabs: { cycle: vi.fn(), select: vi.fn(), closeCurrent: vi.fn(), closeAll: mocks.closeAll },
+    }),
+}));
 
 vi.mock("@/app/hooks/use-templates", () => ({
     useTemplates: () => ({ templates: [] }),
@@ -149,6 +140,7 @@ vi.mock("@/store/global.store", () => ({
         OpenTabs: "OpenTabs",
     },
     getWorkspaceKey: (directory: string | null) => directory ?? "__local__",
+    globalDispatch: mocks.dispatch,
     globalState: () => mocks.state,
     useGlobalStore: () => [mocks.state, mocks.dispatch],
 }));
@@ -293,14 +285,15 @@ describe("Commander", () => {
     });
 
     it("prefills the current note title and updates its first Markdown H1 when renaming", async () => {
+        mocks.state.note = {
+            id: "note-1",
+            title: "Current note",
+            content: "\n# Current note\n\nBody",
+            filePath: "/workspace/current-note.md",
+        } as never;
         render(
             <Commander
-                note={{
-                    id: "note-1",
-                    title: "Current note",
-                    content: "\n# Current note\n\nBody",
-                    filePath: "/workspace/current-note.md",
-                } as never}
+                note={mocks.state.note}
                 tabs={mocks.state.tabs}
                 notes={mocks.state.notes}
                 noteGroups={mocks.state.noteGroups}
@@ -339,14 +332,15 @@ describe("Commander", () => {
     });
 
     it("renames notes without a Markdown H1", async () => {
+        mocks.state.note = {
+            id: "note-1",
+            title: "Current note",
+            content: "Body",
+            filePath: "/workspace/current-note.md",
+        } as never;
         render(
             <Commander
-                note={{
-                    id: "note-1",
-                    title: "Current note",
-                    content: "Body",
-                    filePath: "/workspace/current-note.md",
-                } as never}
+                note={mocks.state.note}
                 tabs={mocks.state.tabs}
                 notes={mocks.state.notes}
                 noteGroups={mocks.state.noteGroups}
@@ -368,14 +362,15 @@ describe("Commander", () => {
     });
 
     it("does not change LaTeX source when renaming a note", async () => {
+        mocks.state.note = {
+            id: "note-1",
+            title: "Paper",
+            content: String.raw`\documentclass{article}`,
+            filePath: "/workspace/paper.tex",
+        } as never;
         render(
             <Commander
-                note={{
-                    id: "note-1",
-                    title: "Paper",
-                    content: String.raw`\documentclass{article}`,
-                    filePath: "/workspace/paper.tex",
-                } as never}
+                note={mocks.state.note}
                 tabs={mocks.state.tabs}
                 notes={mocks.state.notes}
                 noteGroups={mocks.state.noteGroups}
@@ -398,9 +393,10 @@ describe("Commander", () => {
     });
 
     it("adds the frontmatter command for the current note", () => {
+        mocks.state.note = { id: "note-1", title: "Note", favorite: false } as never;
         render(
             <Commander
-                note={{ id: "note-1", title: "Note", favorite: false } as never}
+                note={mocks.state.note}
                 tabs={mocks.state.tabs}
                 notes={mocks.state.notes}
                 noteGroups={mocks.state.noteGroups}
@@ -474,69 +470,14 @@ describe("Commander", () => {
         expect(mocks.navigate).toHaveBeenCalledWith("/terminal/terminal-session-id");
     });
 
-    it("confirms each terminal by name when closing all tabs", async () => {
-        const noteTab = createTab({ id: "note-tab", noteId: "note-1", order: 0 });
-        const firstTerminalTab = createTab({
-            id: "terminal-tab-1",
-            noteId: "terminal-1",
-            order: 1,
-            type: TERMINAL_TAB_TYPE,
-        });
-        const secondTerminalTab = createTab({
-            id: "terminal-tab-2",
-            noteId: "terminal-2",
-            order: 2,
-            type: TERMINAL_TAB_TYPE,
-        });
-        render(
-            <Commander
-                note={mocks.state.note}
-                tabs={[noteTab, firstTerminalTab, secondTerminalTab]}
-                notes={mocks.state.notes}
-                noteGroups={mocks.state.noteGroups}
-                terminalSessions={[
-                    createTerminalSession({ id: "terminal-1", title: "Build logs" }),
-                    createTerminalSession({ id: "terminal-2", title: "Deploy shell" }),
-                ]}
-                commander={mocks.state.commander as never}
-                dispatch={mocks.dispatch as never}
-            />,
-        );
-
-        const command = getFlattenedCommands().find((item) => item.title === "Close all tabs");
-        expect(command).toBeDefined();
+    it("closes all tabs through the tab actions", () => {
+        render(commanderView());
 
         const setOpen = vi.fn();
-        command?.action?.({ setOpen });
-        await Promise.resolve();
+        findCommand("Close all tabs")({ setOpen });
 
         expect(setOpen).toHaveBeenCalledWith(false);
-        expect(mocks.dispatch.removeTab).toHaveBeenCalledWith("note-tab");
-        expect(uiDispatch.setConfirm).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                title: "Close Build logs?",
-                message: 'Closing terminal "Build logs" will kill its running shell session.',
-            }),
-        );
-
-        const firstConfirm = vi.mocked(uiDispatch.setConfirm).mock.calls.at(-1)?.[0] as ConfirmState;
-        firstConfirm.onConfirm();
-        await Promise.resolve();
-
-        expect(mocks.dispatch.removeTab).toHaveBeenCalledWith("terminal-tab-1");
-        expect(uiDispatch.setConfirm).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                title: "Close Deploy shell?",
-                message: 'Closing terminal "Deploy shell" will kill its running shell session.',
-            }),
-        );
-
-        const secondConfirm = vi.mocked(uiDispatch.setConfirm).mock.calls.at(-1)?.[0] as ConfirmState;
-        secondConfirm.onConfirm();
-        await Promise.resolve();
-
-        expect(mocks.dispatch.removeTab).toHaveBeenCalledWith("terminal-tab-2");
-        expect(mocks.navigate).toHaveBeenCalledWith("/", { replace: true });
+        expect(mocks.closeAll).toHaveBeenCalledOnce();
     });
 
     it("opens the shortcut modal from the help command without showing the old shortcut binding", () => {

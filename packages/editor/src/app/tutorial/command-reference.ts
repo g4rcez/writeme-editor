@@ -1,6 +1,7 @@
 import type { AppSettings } from "@/store/settings";
 import { TEXT_COMMAND_REFERENCE } from "@/app/commands/commands";
 import { SLASH_COMMAND_REFERENCE } from "@/app/extensions/slash-command";
+import { ALL_COMMANDS } from "@/app/keyboard/registry";
 
 type CommandReferenceCategory = "Keyboard" | "Text command" | "Slash command";
 
@@ -23,24 +24,24 @@ const keyboard = (trigger: string, description: string, context = "App"): Comman
     context,
 });
 
+/** Commands whose keys are listed by hand below, because they depend on the window or the platform. */
+const HAND_LISTED_COMMANDS = new Set(["files.browse", "files.open", "palette.open-floating"]);
+
+const COMMAND_CONTEXTS: Record<string, string> = {
+    "view.find-in-note": "Note editor",
+    "note.print": "Note editor",
+};
+
+const commandShortcuts = (): Array<CommandReferenceItem> =>
+    ALL_COMMANDS.filter(
+        (command) => command.shortcuts && !command.id.startsWith("tabs.go-") && !HAND_LISTED_COMMANDS.has(command.id),
+    ).flatMap((command) =>
+        (command.shortcuts ?? []).map((trigger) => keyboard(trigger, command.description, COMMAND_CONTEXTS[command.id])),
+    );
+
 const APP_KEYBOARD_SHORTCUTS: Array<CommandReferenceItem> = [
-    keyboard("Mod+Shift+P", "Open the command palette."),
     keyboard("Mod+K", "Open the command palette.", "Floating editor"),
     keyboard("Mod+K", "Open or close note search.", "Note search"),
-    keyboard("Mod+T", "Search and switch between open tabs."),
-    keyboard("Ctrl+Tab", "Move to the next open tab."),
-    keyboard("Ctrl+Shift+Tab", "Move to the previous open tab."),
-    keyboard("Mod+N", "Create a blank note."),
-    keyboard("Mod+Shift+N", "Create and open a new AI chat."),
-    keyboard("Mod+W", "Close the current tab or hide the app."),
-    keyboard("Mod+F", "Open find and replace for the current note.", "Note editor"),
-    keyboard("Mod+P", "Print or export the current note.", "Note editor"),
-    keyboard("Mod+B", "Show or hide the sidebar."),
-    keyboard("Mod+Shift+F", "Turn focus mode on or off."),
-    keyboard("Mod+Shift+A", "Open the AI assistant."),
-    keyboard("Mod+Shift+M", "Switch between light and dark themes."),
-    keyboard("Mod+,", "Open settings."),
-    keyboard("Mod+R", "Reload the current app window."),
     keyboard("Mod+-", "Zoom out.", "PDF, Excalidraw and handwritten canvas"),
     keyboard("Mod+=", "Zoom in.", "PDF, Excalidraw and handwritten canvas"),
     keyboard("Mod+0", "Reset zoom to 100%.", "PDF, Excalidraw and handwritten canvas"),
@@ -286,6 +287,7 @@ export function getCommandReference({ isDesktopApp, settings }: CommandReference
     return [
         ...desktopGlobalShortcuts,
         ...APP_KEYBOARD_SHORTCUTS,
+        ...commandShortcuts(),
         ...tabShortcuts,
         ...EDITOR_KEYBOARD_SHORTCUTS,
         ...CONTEXTUAL_KEYBOARD_SHORTCUTS,

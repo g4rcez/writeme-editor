@@ -101,4 +101,30 @@ describe("hotkeys", () => {
         expect(callback).toHaveBeenCalledOnce();
         expect(event.defaultPrevented).toBe(true);
     });
+
+    it("skips a binding that yields when the key was already handled", () => {
+        const callback = vi.fn();
+        unregisterHandlers.push(registerHotkey("Mod+B", callback, { yieldWhenHandled: true }));
+        const handled = (event: KeyboardEvent): void => event.preventDefault();
+        window.addEventListener("keydown", handled, true);
+
+        keydown("b", { ctrlKey: true });
+        window.removeEventListener("keydown", handled, true);
+
+        expect(callback).not.toHaveBeenCalled();
+        keydown("b", { ctrlKey: true });
+        expect(callback).toHaveBeenCalledOnce();
+    });
+
+    it("runs bindings that do not yield even if the key was already handled", () => {
+        const callback = vi.fn();
+        unregisterHandlers.push(registerHotkey("Mod+Shift+E", callback));
+        const handled = (event: KeyboardEvent): void => event.preventDefault();
+        window.addEventListener("keydown", handled, true);
+
+        keydown("E", { ctrlKey: true, shiftKey: true });
+        window.removeEventListener("keydown", handled, true);
+
+        expect(callback).toHaveBeenCalledOnce();
+    });
 });

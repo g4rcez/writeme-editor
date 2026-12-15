@@ -1,4 +1,4 @@
-import { type CommandItemTypes, CommandPalette, uuid } from "@g4rcez/components";
+import { type CommandItemTypes, CommandPalette } from "@g4rcez/components";
 import { ChatCircleDotsIcon, NoteIcon, TerminalIcon } from "@phosphor-icons/react";
 import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -8,26 +8,20 @@ import type { Tab } from "@/store/repositories/entities/tab";
 import type { TerminalSession } from "@/store/repositories/entities/terminal-session";
 import { version } from "@/../../../package.json";
 import { useLayoutStore } from "@/app/contexts/layout-context";
-import { addFrontmatterToCurrentEditor } from "@/app/frontmatter";
-import { saveNoteTitle } from "@/app/note-title";
 import { useTemplates } from "@/app/hooks/use-templates";
-import { notificationRef } from "@/app/notification-ref";
 import { getExistingDailyQuickNote } from "@/lib/daily-quick-note";
-import { getEditorMarkdown } from "@/lib/editor-storage";
-import { utf8ToBase64 } from "@/lib/encoding";
-import { isElectron } from "@/lib/is-electron";
 import { availableCommands } from "@/lib/mobile-commands";
-import { suppressNoteRouteTabOpen } from "@/lib/note-route-tab-open-suppression";
-import { printDocument } from "@/lib/print-document";
 import { getRouteForTab, isAiChatTab, isTerminalTab } from "@/lib/tab-target";
 import { isFloatingEditorWindow } from "@/lib/window-mode";
 import { CommanderType, globalState, type CommanderState, type GlobalDispatchers } from "@/store/global.store";
-import { isNoteStub, Note } from "@/store/note";
+import { isNoteStub } from "@/store/note";
 import { repositories } from "@/store/repositories";
-import { SettingsService } from "@/store/settings";
 import { uiDispatch } from "@/store/ui.store";
-import { editorGlobalRef } from "./editor-global-ref";
-import { mapShortcutOS, Type, useWritemeShortcuts } from "./elements/shortcut-items";
+import type { Note } from "@/store/note";
+import type { AppCommand, CommandGroup } from "./keyboard/command-types";
+import { commandTitle, findCommand, paletteCommands } from "./keyboard/registry";
+import { useCommandContext } from "./keyboard/use-command-context";
+import { mapShortcutOS } from "./elements/shortcut-items";
 import { useAiChatTabs } from "./hooks/use-ai-chat-tabs";
 import { useNoteTabs } from "./hooks/use-note-tabs";
 
@@ -57,17 +51,8 @@ export const Commander = (props: Props) => {
     const dispatch = props.dispatch;
     const [, layoutDispatch] = useLayoutStore();
     const { templates } = useTemplates();
-    const commands = useWritemeShortcuts();
     const navigate = useNavigate();
-
-    const showActivity = (activity: Parameters<typeof layoutDispatch.setActivity>[0]) => {
-        if (isFloatingEditorWindow && activity === "templates") {
-            navigate("/settings/templates");
-            return;
-        }
-        layoutDispatch.setActivity(activity);
-        uiDispatch.setSidebarOpen(true);
-    };
+    const commandContext = useCommandContext();
 
     const openNoteVersion = useRef(0);
     useEffect(() => () => { openNoteVersion.current += 1; }, []);
@@ -218,62 +203,28 @@ export const Commander = (props: Props) => {
         [props.tabs, notesById, chatsById, terminalSessionsById, dispatch, navigate, openNote],
     );
 
-    const createNewTerminal = useCallback(async (): Promise<void> => {
-        const sessionId = uuid();
-        await dispatch.addTerminalTab(sessionId);
-        navigate(`/terminal/${encodeURIComponent(sessionId)}`);
-    }, [dispatch, navigate]);
-
-    const getTerminalTabTitle = useCallback(
-        (tab: Tab): string => terminalSessionsById.get(tab.noteId)?.title?.trim() || "Terminal",
-        [terminalSessionsById],
-    );
-
-    const closeTabsSequentially = useCallback(
-        (tabsToClose: Array<Tab>): void => {
-            for (const tab of tabsToClose) {
-                if (!isAiChatTab(tab) && !isTerminalTab(tab)) {
-                    suppressNoteRouteTabOpen(tab.noteId);
-                }
-            }
-
-            const closeAt = (index: number): void => {
-                const tab = tabsToClose[index];
-                if (!tab) {
-                    dispatch.setNote(null);
-                    navigate("/", { replace: true });
+    const toItem = (command: AppCommand): CommandItemTypes => {
+        const shortcut = command.shortcuts?.[0] ?? command.displayShortcut;
+        return {
+            type: "shortcut",
+            title: commandTitle(command),
+            shortcut: shortcut ? mapShortcutOS(shortcut) : undefined,
+            action: (args) => {
+                args.setOpen(false);
+                if (command.afterPaletteCloses) {
+                    setTimeout(() => void command.run(commandContext), 50);
                     return;
                 }
-
-                const closeAndContinue = async (): Promise<void> => {
-                    await dispatch.removeTab(tab.id);
-                    closeAt(index + 1);
-                };
-
-                if (!isTerminalTab(tab)) {
-                    void closeAndContinue();
-                    return;
-                }
-
-                const title = getTerminalTabTitle(tab);
-                uiDispatch.setConfirm({
-                    open: true,
-                    type: "danger",
-                    title: `Close ${title}?`,
-                    message: `Closing terminal "${title}" will kill its running shell session.`,
-                    confirmText: "Close Terminal",
-                    onConfirm: () => {
-                        uiDispatch.clearConfirm();
-                        void closeAndContinue();
-                    },
-                    onCancel: () => uiDispatch.clearConfirm(),
-                });
-            };
-
-            closeAt(0);
-        },
-        [dispatch, getTerminalTabTitle, navigate],
-    );
+                void command.run(commandContext);
+            },
+        };
+    };
+    const itemsOf = (group: CommandGroup): Array<CommandItemTypes> =>
+        paletteCommands(group, commandContext).map(toItem);
+    const runCommandItem = (id: string): CommandItemTypes | null => {
+        const command = findCommand(id);
+        return command ? toItem(command) : null;
+    };
 
     const options = useMemo(() => {
         if (props.commander.type === CommanderType.Notes) {
@@ -284,515 +235,49 @@ export const Commander = (props: Props) => {
             return openedTabsGroup;
         }
 
-        const currentNote = props.note;
-        const notesItem: CommandItemTypes = {
-            title: "Notes",
-            type: "group",
-            items: [
-                {
-                    title: "New note",
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        setTimeout(() => {
-                            dispatch.setCreateNoteDialog({ isOpen: true, type: "note" });
-                        }, 50);
-                    },
-                },
-                {
-                    title: "New meeting note",
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        setTimeout(() => {
-                            dispatch.setCreateNoteDialog({ isOpen: true, type: "meeting-note" });
-                        }, 50);
-                    },
-                },
-                {
-                    title: "New task board",
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        dispatch.setCreateNoteDialog({ isOpen: true, type: "task" });
-                    },
-                },
-                {
-                    title: "New handwritten note",
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        setTimeout(() => {
-                            dispatch.setCreateNoteDialog({ isOpen: true, type: "freehand" });
-                        }, 50);
-                    },
-                },
-                {
-                    title: "Import PDF",
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        dispatch.setCreateNoteDialog({ isOpen: true, type: "pdf" });
-                    },
-                },
-                {
-                    title: "New excalidraw",
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        setTimeout(() => {
-                            dispatch.setCreateNoteDialog({
-                                isOpen: true,
-                                type: "excalidraw",
-                            });
-                        }, 50);
-                    },
-                },
-                {
-                    title: "Quick note",
-                    shortcut: mapShortcutOS("mod+alt+n"),
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        if (isElectron()) {
-                            window.electronAPI.app.openQuickNote();
-                        } else {
-                            setTimeout(() => {
-                                dispatch.setCreateNoteDialog({ isOpen: true, type: "quick" });
-                            }, 50);
-                        }
-                    },
-                },
-                ...(isElectron()
-                    ? [
-                          {
-                              title: "Floating editor",
-                              shortcut: mapShortcutOS("mod+alt+p"),
-                              type: "shortcut" as const,
-                              action: (args: { setOpen: (value: boolean) => void }) => {
-                                  args.setOpen(false);
-                                  void window.electronAPI.app.openFloatingEditor();
-                              },
-                          },
-                      ]
-                    : []),
-                {
-                    title: 'New "read it later" note',
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        setTimeout(() => {
-                            dispatch.readItLaterDialog(true);
-                        }, 50);
-                    },
-                },
-                ...(props.note
-                    ? [
-                          {
-                              title: "Add frontmatter",
-                              type: "shortcut" as const,
-                              action: (args: { setOpen: (v: boolean) => void }) => {
-                                  args.setOpen(false);
-                                  addFrontmatterToCurrentEditor();
-                              },
-                          },
-                      ]
-                    : []),
-                ...(currentNote
-                    ? [
-                          {
-                              title: "Rename current note",
-                              type: "shortcut" as const,
-                              action: (args: { setOpen: (value: boolean) => void }) => {
-                                  args.setOpen(false);
-                                  uiDispatch.setPrompt({
-                                      open: true,
-                                      title: "Rename note",
-                                      initialValue: currentNote.title,
-                                      placeholder: "Note title",
-                                      onConfirm: (title) => {
-                                          void saveNoteTitle(currentNote, title, dispatch);
-                                      },
-                                  });
-                              },
-                          },
-                      ]
-                    : []),
-                {
-                    title: "Import GitHub Gist",
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        navigate("/gist");
-                    },
-                },
-                ...(props.note && !props.note.favorite
-                    ? [
-                          {
-                              title: "Add current note as favorite",
-                              type: "shortcut" as const,
-                              action: async (args: { setOpen: (v: boolean) => void }) => {
-                                  args.setOpen(false);
-                                  const updatedNote = Note.parse({
-                                      ...props.note,
-                                      favorite: true,
-                                  });
-                                  try {
-                                      await repositories.notes.update(updatedNote.id, updatedNote);
-                                      const notes = props.notes.some((n) => n.id === updatedNote.id)
-                                          ? props.notes.map((n) => (n.id === updatedNote.id ? updatedNote : n))
-                                          : props.notes.concat(updatedNote);
-                                      dispatch.setNote(updatedNote);
-                                      dispatch.notes(notes);
-                                      notificationRef.current?.(<span>Added {updatedNote.title} to favorites</span>, {
-                                          theme: "success",
-                                          closable: true,
-                                          timeout: 3000,
-                                      });
-                                  } catch (error) {
-                                      uiDispatch.setError(
-                                          error instanceof Error ? error.message : "Failed to add note to favorites",
-                                      );
-                                  }
-                              },
-                          },
-                      ]
-                    : []),
-                {
-                    title: "Share content",
-                    type: "shortcut",
-                    action: (args) => {
-                        const editor = editorGlobalRef.current;
-                        const content = editor ? getEditorMarkdown(editor) : (props.note?.content ?? "");
-                        const encoded = utf8ToBase64(content);
-                        const url = isElectron()
-                            ? `${window.location.origin}/#/share?q=${encoded}`
-                            : `${window.location.origin}/share?q=${encoded}`;
-                        navigator.clipboard.writeText(url);
-                        args.setOpen(false);
-                    },
-                },
-                ...(props.note
-                    ? [
-                          {
-                              title: "Print/Export current note",
-                              type: "shortcut" as const,
-                              action: (args: { setOpen: (v: boolean) => void }) => {
-                                  args.setOpen(false);
-                                  window.requestAnimationFrame(() => {
-                                      printDocument({ title: props.note?.title });
-                                  });
-                              },
-                          },
-                      ]
-                    : []),
-                {
-                    title: "Inspect Json",
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        setTimeout(() => {
-                            dispatch.setInspectJsonDialog(true);
-                        }, 50);
-                    },
-                },
-                ...(editorGlobalRef.current
-                    ? [
-                          {
-                              title: "View Tasks",
-                              type: "shortcut" as const,
-                              action: (args: { setOpen: (v: boolean) => void }) => {
-                                  uiDispatch.openTasksDialog();
-                                  args.setOpen(false);
-                              },
-                          },
-                      ]
-                    : []),
-                ...noteGroup,
-            ],
-        };
-        const actions = commands
-            .filter((x) => !x.hidden)
-            .filter((x) => x.type === Type.Shortcut)
-            .map((x): CommandItemTypes => ({
-                title: x.description,
-                shortcut: mapShortcutOS(x.bind),
+        const manageTemplates = runCommandItem("templates.manage");
+        const group = (title: string, items: Array<CommandItemTypes>): Array<CommandItemTypes> =>
+            items.length > 0 ? [{ title, type: "group", items }] : [];
+
+        const templateItem = group("Templates", [
+            ...(manageTemplates ? [{ ...manageTemplates, title: "Manage templates" }] : []),
+            ...templates.map((t): CommandItemTypes => ({
+                title: `Template: ${t.title}`,
                 type: "shortcut",
                 action: (args) => {
                     args.setOpen(false);
-                    x.action();
+                    setTimeout(() => {
+                        dispatch.setCreateNoteDialog({
+                            isOpen: true,
+                            type: "note",
+                            templateId: t.id,
+                        });
+                    }, 50);
                 },
-            }));
-        const otherStuff: Array<CommandItemTypes> = [
-            {
-                title: "Actions",
-                type: "group",
-                items: [
-                    {
-                        type: "shortcut",
-                        title: "All notes",
-                        action: () => navigate("/notes"),
-                    },
-                    {
-                        type: "shortcut",
-                        title: "Close all tabs",
-                        action: (args) => {
-                            args.setOpen(false);
-                            closeTabsSequentially([...props.tabs].sort((a, b) => a.order - b.order));
-                        },
-                    },
-                    {
-                        type: "shortcut",
-                        title: "Open note",
-                        action: (args) => {
-                            dispatch.commander(true, CommanderType.Notes);
-                            args.setOpen(false);
-                        },
-                    },
-                    {
-                        type: "shortcut",
-                        title: "New Terminal",
-                        action: (args) => {
-                            args.setOpen(false);
-                            void createNewTerminal();
-                        },
-                    },
-                    {
-                        type: "shortcut",
-                        title: "AI Assistant",
-                        action: (args) => {
-                            dispatch.setAiDrawer({ isOpen: true, chatId: null });
-                            args.setOpen(false);
-                        },
-                    },
-                    ...(props.note
-                        ? [
-                              {
-                                  type: "shortcut" as const,
-                                  title: "Open chat",
-                                  action: (args: { setOpen: (v: boolean) => void }) => {
-                                      dispatch.setAiDrawer({ isOpen: true, chatId: null });
-                                      args.setOpen(false);
-                                  },
-                              },
-                          ]
-                        : []),
-                    ...actions,
-                ],
-            },
-            {
-                title: "Navigate",
-                type: "group",
-                items: [
-                    {
-                        type: "shortcut",
-                        title: "Templates",
-                        action: (args) => {
-                            args.setOpen(false);
-                            showActivity("templates");
-                        },
-                    },
-                    {
-                        type: "shortcut",
-                        title: "Calendar",
-                        action: (args) => {
-                            args.setOpen(false);
-                            navigate("/calendar");
-                        },
-                    },
-                    {
-                        type: "shortcut",
-                        title: "Views",
-                        action: (args) => {
-                            args.setOpen(false);
-                            navigate("/views");
-                        },
-                    },
-                    ...(isElectron()
-                        ? [
-                              {
-                                  type: "shortcut" as const,
-                                  title: "Folder workspace",
-                                  action: (args: { setOpen: (v: boolean) => void }) => {
-                                      args.setOpen(false);
-                                      navigate("/folder");
-                                  },
-                              },
-                          ]
-                        : []),
-                    {
-                        type: "shortcut",
-                        title: "Migrate data",
-                        action: (args) => {
-                            args.setOpen(false);
-                            navigate("/migrate");
-                        },
-                    },
-                ],
-            },
-            {
-                title: "About",
-                type: "group",
-                items: [
-                    {
-                        title: "About the project",
-                        type: "shortcut",
-                        action: (args) => {
-                            args.setOpen(false);
-                            navigate("/about");
-                        },
-                    },
-                    {
-                        title: "Examples",
-                        type: "shortcut",
-                        action: (args) => {
-                            args.setOpen(false);
-                            navigate("/examples");
-                        },
-                    },
-                    {
-                        title: "Shortcut/Help menu",
-                        type: "shortcut",
-                        action: (args) => {
-                            args.setOpen(false);
-                            dispatch.help(true);
-                        },
-                    },
-                    {
-                        title: "Settings",
-                        type: "shortcut",
-                        action: (args) => {
-                            args.setOpen(false);
-                            navigate("/settings");
-                        },
-                    },
-                ],
-            },
-        ];
-        const templateItem: CommandItemTypes = {
-            title: "Templates",
-            type: "group",
-            items: [
-                {
-                    title: "Manage templates",
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        showActivity("templates");
-                    },
+            })),
+        ]);
+
+        const noteGroupsItem = group("Note Groups", [
+            ...itemsOf("Note Groups"),
+            ...props.noteGroups.map((g): CommandItemTypes => ({
+                title: `Group: ${g.title}`,
+                type: "shortcut",
+                action: (args) => {
+                    args.setOpen(false);
+                    navigate(`/groups/${g.id}`);
                 },
-                ...templates.map((t): CommandItemTypes => ({
-                    title: `Template: ${t.title}`,
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        setTimeout(() => {
-                            dispatch.setCreateNoteDialog({
-                                isOpen: true,
-                                type: "note",
-                                templateId: t.id,
-                            });
-                        }, 50);
-                    },
-                })),
-            ],
-        };
-
-        const noteGroupsItem: CommandItemTypes = {
-            title: "Note Groups",
-            type: "group",
-            items: [
-                ...(props.note
-                    ? [
-                          {
-                              title: "Add current note to group",
-                              type: "shortcut" as const,
-                              action: (args: { setOpen: (v: boolean) => void }) => {
-                                  args.setOpen(false);
-                                  setTimeout(() => dispatch.setAddToGroupDialog(true), 50);
-                              },
-                          },
-                      ]
-                    : []),
-                {
-                    title: "Manage groups",
-                    type: "shortcut" as const,
-                    action: (args: { setOpen: (v: boolean) => void }) => {
-                        args.setOpen(false);
-                        navigate("/groups");
-                    },
-                },
-                ...props.noteGroups.map((g): CommandItemTypes => ({
-                    title: `Group: ${g.title}`,
-                    type: "shortcut",
-                    action: (args) => {
-                        args.setOpen(false);
-                        navigate(`/groups/${g.id}`);
-                    },
-                })),
-            ],
-        };
-
-        const installerGroup: CommandItemTypes | null = isElectron()
-            ? {
-                  title: "Installers",
-                  type: "group",
-                  items: [
-                      {
-                          title: "Install CLI",
-                          type: "shortcut",
-                          action: async (args) => {
-                              args.setOpen(false);
-                              notificationRef.current?.(<span>Downloading the CLI…</span>, {
-                                  theme: "info",
-                                  closable: true,
-                                  timeout: 4000,
-                              });
-                              const result = await window.electronAPI.app.installCli();
-                              if (result.success) {
-                                  notificationRef.current?.(<span>CLI installed at {result.installPath}</span>, {
-                                      theme: "success",
-                                      closable: true,
-                                      timeout: 4000,
-                                  });
-                              } else {
-                                  notificationRef.current?.(<span>Failed to install CLI: {result.error}</span>, {
-                                      theme: "danger",
-                                      closable: true,
-                                      timeout: 6000,
-                                  });
-                              }
-                          },
-                      },
-                  ],
-              }
-            : null;
-
-        const gitDirectory = isElectron() ? SettingsService.load().directory : null;
-        const gitGroup: CommandItemTypes | null = gitDirectory
-            ? {
-                  title: "Git",
-                  type: "group",
-                  items: [
-                      {
-                          title: "[git] Commit & push",
-                          type: "shortcut",
-                          action: (args) => {
-                              args.setOpen(false);
-                              setTimeout(() => uiDispatch.openGitDialog(), 50);
-                          },
-                      },
-                  ],
-              }
-            : null;
+            })),
+        ]);
 
         return availableCommands([
-            notesItem,
-            templateItem,
-            noteGroupsItem,
-            ...(gitGroup ? [gitGroup] : []),
-            ...(installerGroup ? [installerGroup] : []),
-            ...otherStuff,
+            ...group("Notes", [...itemsOf("Notes"), ...noteGroup]),
+            ...templateItem,
+            ...noteGroupsItem,
+            ...group("Git", itemsOf("Git")),
+            ...group("Installers", itemsOf("Installers")),
+            ...group("Actions", itemsOf("Actions")),
+            ...group("Navigate", itemsOf("Navigate")),
+            ...group("About", itemsOf("About")),
         ]);
     }, [
         props.commander,
@@ -802,13 +287,9 @@ export const Commander = (props: Props) => {
         props.tabs,
         noteGroup,
         openedTabsGroup,
-        layoutDispatch,
-        closeTabsSequentially,
-        createNewTerminal,
-        navigate,
         dispatch,
-        commands,
-        openNote,
+        navigate,
+        commandContext,
         templates,
     ]);
 

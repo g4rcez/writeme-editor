@@ -1,0 +1,318 @@
+import { uuid } from "@g4rcez/components";
+import { editorSearchGlobalRef } from "@/app/editor-global-ref";
+import { notificationRef } from "@/app/notification-ref";
+import { migrateWebOnlyNotesToDirectory } from "@/app/lib/open-directory-as-workspace";
+import { createStandaloneNote } from "@/lib/file-utils";
+import { isElectron } from "@/lib/is-electron";
+import { getTabNavigationHotkey } from "@/lib/keyboard-shortcuts";
+import { supportsAI } from "@/lib/platform";
+import { takeRecentlyClosedTab } from "@/lib/recently-closed-tabs";
+import { getRouteForTab, isAiChatTab, isTerminalTab } from "@/lib/tab-target";
+import { CommanderType, globalDispatch, globalState } from "@/store/global.store";
+import { Note } from "@/store/note";
+import { repositories } from "@/store/repositories";
+import { SettingsService } from "@/store/settings";
+import { uiDispatch } from "@/store/ui.store";
+import { isFloatingEditorWindow } from "@/lib/window-mode";
+import type { AppCommand } from "../command-types";
+
+const TAB_NUMBER_COMMANDS: ReadonlyArray<AppCommand> = Array.from({ length: 9 }, (_, index): AppCommand => {
+    const last = index === 8;
+    return {
+        id: last ? "tabs.go-last" : `tabs.go-${index + 1}`,
+        title: last ? "Go to last tab" : `Go to tab ${index + 1}`,
+        description: last
+            ? "Switch directly to the last open tab."
+            : `Switch directly to open tab ${index + 1}.`,
+        group: "Actions",
+        hidden: true,
+        shortcuts: [getTabNavigationHotkey(index + 1, isElectron())],
+        hotkey: { stopPropagation: true },
+        run: ({ tabs }) => tabs.select(last ? { type: "last" } : { type: "index", index }),
+    };
+});
+
+async function openFileOrDirectory(navigate: (path: string) => void): Promise<void> {
+    const result = await window.electronAPI.fs.openFileOrDirectory();
+    if (!result) {return;}
+    if (result.isDirectory) {
+        await migrateWebOnlyNotesToDirectory(result.path);
+        await globalDispatch.switchWorkspace(result.path);
+        return;
+    }
+    const file = await window.electronAPI.fs.readFile(result.path);
+    if (!file.success) {return;}
+    if (result.path.endsWith(".json")) {
+        try {
+            JSON.parse(file.content); // Validate
+            const note = Note.new(
+                result.path.split(/[/\\]/).pop()?.replace(".json", "") || "JSON Inspection",
+                file.content,
+                "json" as any,
+            );
+            note.filePath = result.path;
+            await repositories.notes.save(note);
+            globalDispatch.notes(await repositories.notes.list());
+            globalDispatch.setNote(note);
+            navigate(`/note/${note.id}`);
+        } catch (error) {
+            console.error("Invalid JSON file:", error);
+        }
+        return;
+    }
+    const note = Note.parse(createStandaloneNote(result.path, file.content));
+    await repositories.notes.save(note);
+    globalDispatch.setNote(note);
+}
+
+async function createAiChat(navigate: (path: string) => void): Promise<void> {
+    if (!supportsAI()) {return;}
+    const { createWorkspaceAiChat } = await import("@/app/ai/create-ai-chat");
+    const chat = await createWorkspaceAiChat(globalState().directory);
+    await globalDispatch.addAiChatTab(chat.id);
+    navigate(`/chat?chatId=${encodeURIComponent(chat.id)}`);
+}
+
+export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
+    {
+        id: "palette.open",
+        title: "Commander",
+        description: "Open the command palette.",
+        group: "Actions",
+        hidden: true,
+        shortcuts: ["Mod+Shift+P"],
+        run: () => globalDispatch.commander(true),
+    },
+    {
+        id: "palette.open-floating",
+        title: "Commander",
+        description: "Open the command palette.",
+        group: "Actions",
+        hidden: true,
+        shortcuts: ["Mod+K"],
+        available: () => isFloatingEditorWindow,
+        run: () => globalDispatch.commander(true),
+    },
+    {
+        id: "notes.find",
+        title: "Open note",
+        description: "Search for a note and open it.",
+        group: "Actions",
+        run: () => globalDispatch.commander(true, CommanderType.Notes),
+    },
+    {
+        id: "notes.all",
+        title: "All notes",
+        description: "Open the list of all notes.",
+        group: "Actions",
+        run: ({ navigate }) => navigate("/notes"),
+    },
+    {
+        id: "tabs.open",
+        title: "Open Tabs",
+        description: "Search and switch between open tabs.",
+        group: "Actions",
+        shortcuts: ["Mod+T"],
+        run: () => globalDispatch.commander(true, CommanderType.OpenTabs),
+    },
+    {
+        id: "tabs.restore",
+        title: "Restore Closed Tab",
+        description: "Reopen the tab you closed last.",
+        group: "Actions",
+        shortcuts: ["Mod+Shift+T"],
+        run: async ({ navigate }) => {
+            const tab = takeRecentlyClosedTab();
+            if (!tab) {return;}
+            if (isAiChatTab(tab)) {await globalDispatch.addAiChatTab(tab.noteId);}
+            else if (isTerminalTab(tab)) {await globalDispatch.addTerminalTab(tab.noteId);}
+            else {await globalDispatch.selectNoteById(tab.noteId);}
+            navigate(getRouteForTab(tab));
+        },
+    },
+    {
+        id: "tabs.next",
+        title: "Next tab",
+        description: "Move to the next open tab.",
+        group: "Actions",
+        hidden: true,
+        shortcuts: ["Ctrl+Tab"],
+        hotkey: { stopPropagation: true },
+        run: ({ tabs }) => tabs.cycle("forward"),
+    },
+    {
+        id: "tabs.previous",
+        title: "Previous tab",
+        description: "Move to the previous open tab.",
+        group: "Actions",
+        hidden: true,
+        shortcuts: ["Ctrl+Shift+Tab"],
+        hotkey: { stopPropagation: true },
+        run: ({ tabs }) => tabs.cycle("backward"),
+    },
+    ...TAB_NUMBER_COMMANDS,
+    {
+        id: "tabs.close",
+        title: "Close current tab",
+        description: "Close the active tab or hide the app.",
+        group: "Actions",
+        hidden: true,
+        shortcuts: ["Mod+W"],
+        hotkey: { stopPropagation: true },
+        run: ({ tabs }) => tabs.closeCurrent(),
+    },
+    {
+        id: "tabs.close-all",
+        title: "Close all tabs",
+        description: "Close every open tab.",
+        group: "Actions",
+        run: ({ tabs }) => tabs.closeAll(),
+    },
+    {
+        id: "terminal.new",
+        title: "New Terminal",
+        description: "Open a terminal in a new tab.",
+        group: "Actions",
+        run: async ({ navigate }) => {
+            const sessionId = uuid();
+            await globalDispatch.addTerminalTab(sessionId);
+            navigate(`/terminal/${encodeURIComponent(sessionId)}`);
+        },
+    },
+    {
+        id: "ai.assistant",
+        title: "AI Assistant",
+        description: "Open the AI assistant drawer.",
+        group: "Actions",
+        shortcuts: ["Mod+Shift+A"],
+        available: supportsAI,
+        run: () => globalDispatch.setAiDrawer({ isOpen: true, chatId: null }),
+    },
+    {
+        id: "ai.open-chat",
+        title: "Open chat",
+        description: "Open the AI assistant drawer for the current note.",
+        group: "Actions",
+        when: () => globalState().note !== null,
+        run: () => globalDispatch.setAiDrawer({ isOpen: true, chatId: null }),
+    },
+    {
+        id: "ai.new-chat",
+        title: "New AI chat",
+        description: "Create and open a new workspace AI chat.",
+        group: "Actions",
+        shortcuts: ["Mod+Shift+N"],
+        hotkey: { stopPropagation: true },
+        available: supportsAI,
+        run: ({ navigate }) => createAiChat(navigate),
+    },
+    {
+        id: "theme.toggle",
+        title: "Dark Mode",
+        description: "Switch between the light and dark themes.",
+        group: "Actions",
+        shortcuts: ["Mod+Shift+M"],
+        dynamicTitle: () => (globalState().theme === "dark" ? "Light Mode" : "Dark Mode"),
+        run: () => {
+            document.documentElement.classList.toggle("dark");
+            globalDispatch.theme((previous) => (previous === "dark" ? "light" : "dark"));
+        },
+    },
+    {
+        id: "app.reload",
+        title: "Reload",
+        description: "Reload the current app window.",
+        group: "Actions",
+        shortcuts: ["Mod+R"],
+        run: () => window.location.reload(),
+    },
+    {
+        id: "files.browse",
+        title: "Browse files",
+        description: "Open the workspace file browser.",
+        group: "Actions",
+        shortcuts: ["Mod+Shift+E"],
+        available: isElectron,
+        run: () => globalDispatch.directoryBrowserDialog(true),
+    },
+    {
+        id: "files.open",
+        title: "Open...",
+        description: "Open a file or folder from disk.",
+        group: "Actions",
+        shortcuts: ["Mod+O"],
+        available: isElectron,
+        run: ({ navigate }) => openFileOrDirectory(navigate),
+    },
+    {
+        id: "view.focus-mode",
+        title: "Toggle focus mode",
+        description: "Hide distractions while writing.",
+        group: "Actions",
+        hidden: true,
+        shortcuts: ["Mod+Shift+F"],
+        run: () => uiDispatch.toggleFocusMode(),
+    },
+    {
+        id: "view.find-in-note",
+        title: "Find in current note",
+        description: "Open find and replace for the active note.",
+        group: "Actions",
+        hidden: true,
+        shortcuts: ["Mod+F"],
+        run: (_, event) => {
+            if (!editorSearchGlobalRef.current) {return;}
+            event?.preventDefault();
+            uiDispatch.toggleFindReplace();
+        },
+    },
+    {
+        id: "view.toggle-sidebar",
+        title: "Toggle sidebar",
+        description: "Show or hide the sidebar panel.",
+        group: "Actions",
+        hidden: true,
+        shortcuts: ["Mod+B"],
+        // The editor uses this key for bold text.
+        hotkey: { yieldWhenHandled: true },
+        run: () => uiDispatch.toggleSidebar(),
+    },
+    {
+        id: "install.cli",
+        title: "Install CLI",
+        description: "Install the command line tool.",
+        group: "Installers",
+        available: isElectron,
+        run: async () => {
+            notificationRef.current?.(<span>Downloading the CLI…</span>, {
+                theme: "info",
+                closable: true,
+                timeout: 4000,
+            });
+            const result = await window.electronAPI.app.installCli();
+            if (result.success) {
+                notificationRef.current?.(<span>CLI installed at {result.installPath}</span>, {
+                    theme: "success",
+                    closable: true,
+                    timeout: 4000,
+                });
+            } else {
+                notificationRef.current?.(<span>Failed to install CLI: {result.error}</span>, {
+                    theme: "danger",
+                    closable: true,
+                    timeout: 6000,
+                });
+            }
+        },
+    },
+    {
+        id: "git.commit-push",
+        title: "[git] Commit & push",
+        description: "Commit and push the changes of the workspace.",
+        group: "Git",
+        afterPaletteCloses: true,
+        available: isElectron,
+        when: () => SettingsService.load().directory !== null,
+        run: () => uiDispatch.openGitDialog(),
+    },
+];

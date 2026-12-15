@@ -6,6 +6,8 @@ type HotkeyOptions = {
     target?: Window;
     preventDefault?: boolean;
     stopPropagation?: boolean;
+    /** Skip the binding when something earlier, such as the focused editor, already handled the key. */
+    yieldWhenHandled?: boolean;
 };
 
 type NormalizedHotkey = {
@@ -22,6 +24,7 @@ type HotkeyBinding = {
     callback: HotkeyCallback;
     preventDefault: boolean;
     stopPropagation: boolean;
+    yieldWhenHandled: boolean;
 };
 
 type HotkeyRegistry = {
@@ -108,6 +111,7 @@ function getRegistry(target: Window): HotkeyRegistry {
     const listener = (event: KeyboardEvent): void => {
         for (const binding of Array.from(bindings).reverse()) {
             if (!matchesHotkey(event, binding.hotkey)) {continue;}
+            if (binding.yieldWhenHandled && event.defaultPrevented) {break;}
             if (binding.preventDefault) {event.preventDefault();}
             if (binding.stopPropagation) {event.stopPropagation();}
             binding.callback(event);
@@ -134,6 +138,7 @@ export function registerHotkey(hotkey: string, callback: HotkeyCallback, options
         callback,
         preventDefault: options.preventDefault ?? true,
         stopPropagation: options.stopPropagation ?? false,
+        yieldWhenHandled: options.yieldWhenHandled ?? false,
     };
 
     registry.bindings.add(binding);
