@@ -25,3 +25,26 @@ describe("Read It Later feed settings", () => {
         ).toThrow();
     });
 });
+
+describe("key settings", () => {
+    it("starts sequences with Mod+; and changes no key for existing settings", () => {
+        const settings = SettingsSchema.parse({});
+
+        expect(settings.sequenceChord).toBe("Mod+;");
+        expect(settings.keyOverrides).toEqual({});
+    });
+
+    it("keeps the keys a user changed", () => {
+        const overrides = { "notes.find": { shortcuts: ["Mod+J"], sequence: "f x" }, "tabs.open": { shortcuts: [] } };
+
+        expect(SettingsSchema.parse({ keyOverrides: overrides }).keyOverrides).toEqual(overrides);
+        expect(SettingsSchema.parse({ keyOverrides: { "tabs.open": { sequence: null } } }).keyOverrides).toEqual({
+            "tabs.open": { sequence: null },
+        });
+    });
+
+    it("rejects keys that are not text", () => {
+        expect(() => SettingsSchema.parse({ keyOverrides: { a: { shortcuts: [1] } } })).toThrow();
+        expect(() => SettingsSchema.parse({ sequenceChord: "" })).toThrow();
+    });
+});

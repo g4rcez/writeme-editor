@@ -10,6 +10,10 @@ vi.mock("@/app/components/settings/settings-controls", () => ({
     ShortcutSettingsControls: () => <div>Editable shortcut controls</div>,
 }));
 
+vi.mock("@/app/components/settings/key-bindings-editor", () => ({
+    KeyBindingsEditor: () => <div>Editable command keys</div>,
+}));
+
 vi.mock("@/app/settings/save-settings-section", () => ({
     registerGlobalShortcuts: vi.fn(),
     saveSettingsPatch: vi.fn(),
@@ -33,17 +37,15 @@ vi.mock("@/store/ui.store", () => ({
 }));
 
 describe("SettingsShortcutsPage", () => {
-    it("shows available app shortcuts as a readonly reference list", () => {
+    it("shows the key editor and the shortcuts that cannot change", () => {
         render(<SettingsShortcutsPage />);
 
-        expect(screen.getByText("Available shortcuts")).toBeInTheDocument();
-        expect(screen.getByText("Commander")).toBeInTheDocument();
+        expect(screen.getByText("Editable command keys")).toBeInTheDocument();
+        expect(screen.getByText("Fixed shortcuts")).toBeInTheDocument();
+        expect(screen.getByText("Save current note")).toBeInTheDocument();
         expect(screen.getByText("Go to tab 1-8")).toBeInTheDocument();
         expect(screen.getByText("Go to last tab")).toBeInTheDocument();
         expect(screen.getByText("Ctrl+Shift+1-8")).toBeInTheDocument();
         expect(screen.getByText("Ctrl+Shift+9")).toBeInTheDocument();
-        expect(screen.getByText("New note")).toBeInTheDocument();
-        expect(screen.getByText("New AI chat")).toBeInTheDocument();
-        expect(screen.queryByText("Start copy watcher mode")).not.toBeInTheDocument();
     });
 });

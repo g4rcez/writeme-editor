@@ -44,4 +44,33 @@ describe("getCommandReference", () => {
         expect(webCommands).toEqual(expect.arrayContaining([expect.objectContaining({ trigger: "Mod+Shift+1–8" })]));
         expect(webCommands.some((command) => command.context === "Desktop global")).toBe(false);
     });
+
+    it("lists the key sequence of a command, after the key that starts it", () => {
+        const commands = getCommandReference({ isDesktopApp: false, settings });
+
+        expect(commands).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ trigger: "Mod+; f b", context: "Key sequence" }),
+                expect.objectContaining({ trigger: "Mod+; g s", context: "Key sequence" }),
+            ]),
+        );
+    });
+
+    it("shows the keys a user chose instead of the defaults", () => {
+        const commands = getCommandReference({
+            isDesktopApp: false,
+            settings: {
+                ...settings,
+                sequenceChord: "Alt+J",
+                keyOverrides: { "tabs.open": { shortcuts: ["Mod+Alt+T"], sequence: "x t" }, "palette.open": { shortcuts: [] } },
+            },
+        });
+        const triggers = commands.map((command) => command.trigger);
+
+        expect(triggers).toContain("Mod+Alt+T");
+        expect(triggers).toContain("Alt+J x t");
+        expect(triggers).not.toContain("Mod+T");
+        expect(triggers).not.toContain("Mod+Shift+P");
+        expect(triggers).not.toContain("Alt+J f b");
+    });
 });
