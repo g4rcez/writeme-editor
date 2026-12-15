@@ -1,15 +1,15 @@
 import { useNotification } from "@g4rcez/components";
 import { CornersOutIcon } from "@phosphor-icons/react/dist/csr/CornersOut";
-import { Fragment, Suspense, useCallback, useEffect, useRef } from "react";
+import { Fragment, Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Alert } from "@/app/components/alert";
 import { Confirm } from "@/app/components/confirm";
 import { Prompt } from "@/app/components/prompt";
 import { useLayoutStore } from "@/app/contexts/layout-context";
-import { editorSearchGlobalRef, editorGlobalRef } from "@/app/editor-global-ref";
 import { usePhoneShell } from "@/app/hooks/use-is-compact";
 import { useMobileNavigation } from "@/app/hooks/use-mobile-navigation";
 import { usePwaUpdate } from "@/app/hooks/use-pwa-update";
+import { useCommandKeys } from "@/app/keyboard/use-command-keys";
 import { LayoutDialogs } from "@/app/layouts/layout-dialogs";
 import { MainLayout } from "@/app/layouts/main.layout";
 import { PhoneLayout } from "@/app/layouts/phone.layout";
@@ -17,23 +17,10 @@ import { migrateWebOnlyNotesToDirectory } from "@/app/lib/open-directory-as-work
 import { notificationRef } from "@/app/notification-ref";
 import { ReminderDialog } from "@/app/components/reminder-dialog";
 import { useReminders } from "@/app/hooks/use-reminders";
-import { registerHotkeys } from "@/lib/hotkeys";
 import { classifyFile } from "@/lib/file-kind";
 import { isElectron } from "@/lib/is-electron";
-import { getTabNavigationHotkey, type TabNavigationShortcut } from "@/lib/keyboard-shortcuts";
-import { clearSuppressedNoteRouteTabOpens, suppressNoteRouteTabOpen } from "@/lib/note-route-tab-open-suppression";
-import { isMobile, supportsAI } from "@/lib/platform";
-import { printDocument } from "@/lib/print-document";
-import { getPreviousTabAfterClose } from "@/lib/tab-closing";
-import { getCycledTabTarget, getTabTargetAtIndex, type TabCycleDirection } from "@/lib/tab-cycling";
-import {
-    findTabByTarget,
-    getCurrentRouteTabTarget,
-    getRouteForTab,
-    getTabTarget,
-    isAiChatTab,
-    isTerminalTab,
-} from "@/lib/tab-target";
+import { clearSuppressedNoteRouteTabOpens } from "@/lib/note-route-tab-open-suppression";
+import { getRouteForTab, isAiChatTab, isTerminalTab } from "@/lib/tab-target";
 import { isFloatingEditorWindow } from "@/lib/window-mode";
 import { globalState, hasPendingTabPersistence, useGlobalStore } from "@/store/global.store";
 import { isNoteStub, Note, NoteType, toNoteStub } from "@/store/note";
@@ -44,13 +31,6 @@ import { isWorkspaceDocumentFile } from "@/types/workspace-files";
 
 
 const waitMap = new Map<string, string>();
-
-function getEditorNoteId(): string | null {
-    const editor = editorGlobalRef.current;
-    if (!editor || editor.isDestroyed) {return null;}
-    const storedNote = (editor.storage as { note?: { id?: string } }).note;
-    return storedNote?.id ?? null;
-}
 
 export const RootLayout = () => {
     const phoneShell = usePhoneShell();
@@ -92,63 +72,6 @@ export const RootLayout = () => {
         window.addEventListener("beforeunload", protectPendingTabs);
         return () => window.removeEventListener("beforeunload", protectPendingTabs);
     }, []);
-
-    const navigateToTab = useCallback(
-        async (tab: (typeof state.tabs)[number]): Promise<void> => {
-            const target = getTabTarget(tab);
-            if (target.type === "note") {
-                await dispatch.selectNoteById(target.id);
-            } else if (target.type === "ai-chat") {
-                await dispatch.addAiChatTab(target.id);
-            } else {
-                await dispatch.addTerminalTab(target.id);
-            }
-            navigate(getRouteForTab(tab));
-        },
-        [dispatch, navigate],
-    );
-
-    // Keyboard tab switching should mirror clicking a tab link: route first, then
-    // the destination page synchronizes active tab state to avoid a two-step render.
-    const navigateToTabRoute = useCallback(
-        (tab: (typeof state.tabs)[number]): void => {
-            navigate(getRouteForTab(tab));
-        },
-        [navigate],
-    );
-
-    const createNewAiChat = useCallback(async (): Promise<void> => {
-        if (!supportsAI()) {return;}
-        const { createWorkspaceAiChat } = await import("@/app/ai/create-ai-chat");
-        const chat = await createWorkspaceAiChat(state.directory);
-        await dispatch.addAiChatTab(chat.id);
-        navigate(`/chat?chatId=${encodeURIComponent(chat.id)}`);
-    }, [dispatch, navigate, state.directory]);
-
-    const getTerminalTitle = useCallback(
-        (sessionId: string): string =>
-            state.terminalSessions.find((session) => session.id === sessionId)?.title ?? "Terminal",
-        [state.terminalSessions],
-    );
-
-    const confirmTerminalClose = useCallback(
-        (sessionId: string, onConfirm: () => void): void => {
-            const title = getTerminalTitle(sessionId);
-            uiDispatch.setConfirm({
-                open: true,
-                type: "danger",
-                title: `Close ${title}?`,
-                message: `Closing terminal "${title}" will kill its running shell session.`,
-                confirmText: "Close Terminal",
-                onConfirm: () => {
-                    uiDispatch.clearConfirm();
-                    onConfirm();
-                },
-                onCancel: () => uiDispatch.clearConfirm(),
-            });
-        },
-        [getTerminalTitle, uiDispatch],
-    );
 
     useEffect(() => {
         if (!isElectron()) {return;}
@@ -327,86 +250,6 @@ export const RootLayout = () => {
         }
     }, [location.pathname]);
 
-    const cycleEditorTab = useCallback(
-        (direction: TabCycleDirection): void => {
-            const currentTarget = getCurrentRouteTabTarget(location.pathname, location.search);
-            const nextTarget = getCycledTabTarget({
-                tabs: state.tabs,
-                currentTarget,
-                activeTabId: state.activeTabId,
-                direction,
-            });
-            if (!nextTarget) {return;}
-            const nextTab = findTabByTarget(state.tabs, nextTarget);
-            if (!nextTab) {return;}
-            navigateToTabRoute(nextTab);
-        },
-        [location.pathname, location.search, navigateToTabRoute, state.activeTabId, state.tabs],
-    );
-
-    const selectEditorTabByShortcut = useCallback(
-        (shortcut: TabNavigationShortcut): void => {
-            const nextTarget = getTabTargetAtIndex({
-                tabs: state.tabs,
-                index: shortcut.type === "last" ? "last" : shortcut.index,
-            });
-            if (!nextTarget) {return;}
-
-            const nextTab = findTabByTarget(state.tabs, nextTarget);
-            if (!nextTab) {return;}
-
-            navigateToTabRoute(nextTab);
-        },
-        [navigateToTabRoute, state.tabs],
-    );
-
-    const closeCurrentTabOrHide = useCallback(async (): Promise<void> => {
-        if (state.tabs.length === 0) {
-            if (isElectron()) {await window.electronAPI.app.hideToTray();}
-            return;
-        }
-
-        const currentTarget = getCurrentRouteTabTarget(location.pathname, location.search);
-        const currentTab =
-            findTabByTarget(state.tabs, currentTarget) ?? state.tabs.find((tab) => tab.id === state.activeTabId);
-        if (!currentTab) {return;}
-
-        const closeTab = async (): Promise<void> => {
-            const nextTab = getPreviousTabAfterClose(state.tabs, currentTab.id);
-            if (!isAiChatTab(currentTab) && !isTerminalTab(currentTab)) {
-                suppressNoteRouteTabOpen(currentTab.noteId);
-            }
-
-            if (nextTab) {
-                await navigateToTab(nextTab);
-                await dispatch.removeTab(currentTab.id);
-                return;
-            }
-
-            dispatch.activeTabId(null);
-            navigate("/", { replace: true });
-            await dispatch.removeTab(currentTab.id);
-        };
-
-        if (isTerminalTab(currentTab)) {
-            confirmTerminalClose(currentTab.noteId, () => {
-                void closeTab();
-            });
-            return;
-        }
-
-        await closeTab();
-    }, [
-        confirmTerminalClose,
-        dispatch,
-        location.pathname,
-        location.search,
-        navigate,
-        navigateToTab,
-        state.activeTabId,
-        state.tabs,
-    ]);
-
     useEffect(() => {
         if (!state.note || !location.pathname.startsWith("/note/")) {return;}
         const handleKeyDown = (event: KeyboardEvent): void => {
@@ -418,95 +261,7 @@ export const RootLayout = () => {
         };
     }, [location.pathname, state.note?.id]);
 
-    useEffect(
-        function registerBindings() {
-            const tabNavigationHotkeys = Array.from({ length: 9 }, (_, index) => ({
-                hotkey: getTabNavigationHotkey(index + 1, isElectron()),
-                callback: () => {
-                    selectEditorTabByShortcut(index === 8 ? { type: "last" } : { type: "index", index });
-                },
-                options: { stopPropagation: true },
-            }));
-            const unregisterHotkeys = registerHotkeys([
-                ...tabNavigationHotkeys,
-                {
-                    hotkey: "Ctrl+Tab",
-                    options: { stopPropagation: true },
-                    callback: () =>  cycleEditorTab("forward"),
-                },
-                {
-                    hotkey: "Ctrl+Shift+Tab",
-                    options: { stopPropagation: true },
-                    callback: () =>  cycleEditorTab("backward"),
-                },
-                {
-                    hotkey: "Mod+W",
-                    options: { stopPropagation: true },
-                    callback: () => void closeCurrentTabOrHide(),
-                },
-                { hotkey: "Mod+Shift+P", callback: () => dispatch.commander(true) },
-                ...(isFloatingEditorWindow ? [{ hotkey: "Mod+K", callback: () => dispatch.commander(true) }] : []),
-                {
-                    hotkey: "Mod+Shift+N",
-                    callback: () => void createNewAiChat(),
-                    options: { stopPropagation: true },
-                },
-                {
-                    hotkey: "Mod+N",
-                    callback: () => dispatch.setCreateNoteDialog({ isOpen: true, type: "note" }),
-                },
-                { hotkey: "Mod+,", callback: () => navigate("/settings") },
-                {
-                    hotkey: "Mod+P",
-                    options: { preventDefault: false },
-                    callback: (event) => {
-                        if (isMobile() || !state.note || !location.pathname.startsWith("/note/")) {return;}
-                        event.preventDefault();
-                        printDocument({ title: state.note.title });
-                    },
-                },
-                {
-                    hotkey: "Mod+Shift+F",
-                    callback: () => uiDispatch.toggleFocusMode(),
-                },
-                {
-                    hotkey: "Mod+F",
-                    callback: (event) => {
-                        if (!editorSearchGlobalRef.current) {return;}
-                        event.preventDefault();
-                        uiDispatch.toggleFindReplace();
-                    },
-                },
-                {
-                    hotkey: "Mod+B",
-                    callback: () => uiDispatch.toggleSidebar(),
-                },
-            ]);
-
-            const handleBeforeUnload = (): void => {
-                const editor = editorGlobalRef.current;
-                if (!state.note || !editor || editor.isDestroyed) {return;}
-                if (!location.pathname.startsWith("/note/")) {return;}
-                if (getEditorNoteId() !== state.note.id) {return;}
-            };
-            window.addEventListener("beforeunload", handleBeforeUnload);
-            return () => {
-                unregisterHotkeys();
-                window.removeEventListener("beforeunload", handleBeforeUnload);
-            };
-        },
-        [
-            closeCurrentTabOrHide,
-            createNewAiChat,
-            cycleEditorTab,
-            dispatch,
-            location.pathname,
-            navigate,
-            selectEditorTabByShortcut,
-            state.note,
-            uiDispatch,
-        ],
-    );
+    useCommandKeys();
 
     useEffect(() => {
         if (!isFloatingPanel) {return;}

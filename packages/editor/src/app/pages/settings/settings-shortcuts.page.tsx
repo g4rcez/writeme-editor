@@ -1,7 +1,8 @@
 import { Button } from "@g4rcez/components";
 import { useMemo, useState } from "react";
 import { ShortcutSettingsControls } from "@/app/components/settings/settings-controls";
-import { type Shortcut, Type, useWritemeShortcuts } from "@/app/elements/shortcut-items";
+import type { AppCommand } from "@/app/keyboard/command-types";
+import { availableAppCommands, commandTitle } from "@/app/keyboard/registry";
 import { registerGlobalShortcuts, saveSettingsPatch } from "@/app/settings/save-settings-section";
 import { useSettingsDraft } from "@/app/settings/use-settings-draft";
 import { isElectron } from "@/lib/is-electron";
@@ -15,6 +16,7 @@ type ReadonlyShortcut = {
     description: string;
 };
 
+/** Shortcuts that no command owns. The editor and the tab bar handle them. */
 const APP_SHORTCUT_REFERENCE: Array<ReadonlyShortcut> = [
     {
         bind: "mod+s",
@@ -31,85 +33,23 @@ const APP_SHORTCUT_REFERENCE: Array<ReadonlyShortcut> = [
         title: "Go to last tab",
         description: "Switch directly to the last open tab.",
     },
-    {
-        bind: "control+tab",
-        title: "Next tab",
-        description: "Move to the next open editor tab.",
-    },
-    {
-        bind: "control+shift+tab",
-        title: "Previous tab",
-        description: "Move to the previous open editor tab.",
-    },
-    {
-        bind: "mod+b",
-        title: "Toggle sidebar",
-        description: "Show or hide the sidebar panel.",
-    },
-    {
-        bind: "mod+f",
-        title: "Find in current note",
-        description: "Open find and replace for the active note.",
-    },
-    {
-        bind: "mod+n",
-        title: "New note",
-        description: "Create a blank note.",
-    },
-    {
-        bind: "mod+shift+n",
-        title: "New AI chat",
-        description: "Create and open a new workspace AI chat.",
-    },
-    {
-        bind: "mod+p",
-        title: "Print current note",
-        description: "Open print or export for the active note.",
-    },
-    {
-        bind: "mod+w",
-        title: "Close current tab",
-        description: "Close the active tab or hide the app.",
-    },
-    {
-        bind: "mod+shift+f",
-        title: "Toggle focus mode",
-        description: "Hide distractions while writing.",
-    },
-    {
-        bind: "mod+shift+p",
-        title: "Commander",
-        description: "Open the command palette.",
-    },
 ];
 
-const WRITEME_SHORTCUT_DESCRIPTIONS: Record<string, string> = {
-    "AI Assistant": "Open the AI assistant drawer.",
-    "Browse files": "Open the workspace file browser.",
-    Commander: "Open the command palette.",
-    "Dark Mode": "Switch to the dark theme.",
-    "Light Mode": "Switch to the light theme.",
-    "Open Tabs": "Search and switch between open tabs.",
-    "Open...": "Open a file or folder from disk.",
-    Reload: "Reload the current app window.",
-    Settings: "Open the settings page.",
-    "Zoom in": "Increase the interface scale.",
-    "Zoom normal": "Reset the interface scale.",
-    "Zoom out": "Decrease the interface scale.",
-};
+const isTabNumberCommand = (command: AppCommand): boolean => command.id.startsWith("tabs.go-");
 
-function getReadonlyShortcuts(shortcuts: Array<Shortcut>): Array<ReadonlyShortcut> {
+function getReadonlyShortcuts(): Array<ReadonlyShortcut> {
     const seen = new Set<string>();
-    const appShortcuts = shortcuts
-        .filter((shortcut) => shortcut.type === Type.Shortcut)
-        .map(({ bind, description }) => ({
-            bind,
-            title: description,
-            description:
-                WRITEME_SHORTCUT_DESCRIPTIONS[description] ?? `Run the ${description.toLocaleLowerCase()} shortcut.`,
-        }));
+    const commandShortcuts = availableAppCommands()
+        .filter((command) => !isTabNumberCommand(command))
+        .flatMap((command) =>
+            (command.shortcuts ?? []).map((bind) => ({
+                bind,
+                title: commandTitle(command),
+                description: command.description,
+            })),
+        );
 
-    return [...APP_SHORTCUT_REFERENCE, ...appShortcuts]
+    return [...APP_SHORTCUT_REFERENCE, ...commandShortcuts]
         .filter((shortcut) => {
             const key = `${shortcut.bind}:${shortcut.title}`;
             if (seen.has(key)) {return false;}
@@ -175,8 +115,7 @@ function ReadonlyShortcutList({ shortcuts }: { shortcuts: Array<ReadonlyShortcut
 
 export default function SettingsShortcutsPage() {
     const { settings, patchSettings } = useSettingsDraft();
-    const writemeShortcuts = useWritemeShortcuts();
-    const readonlyShortcuts = useMemo(() => getReadonlyShortcuts(writemeShortcuts), [writemeShortcuts]);
+    const readonlyShortcuts = useMemo(() => getReadonlyShortcuts(), []);
     const [saving, setSaving] = useState(false);
 
     const onSave = async () => {

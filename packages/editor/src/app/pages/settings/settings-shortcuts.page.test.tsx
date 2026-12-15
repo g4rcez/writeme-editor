@@ -10,27 +10,6 @@ vi.mock("@/app/components/settings/settings-controls", () => ({
     ShortcutSettingsControls: () => <div>Editable shortcut controls</div>,
 }));
 
-vi.mock("@/app/elements/shortcut-items", () => ({
-    Type: {
-        Shortcut: "shortcut",
-        Command: "command",
-    },
-    useWritemeShortcuts: () => [
-        {
-            bind: "mod+shift+p",
-            description: "Commander",
-            type: "shortcut",
-            action: vi.fn(),
-        },
-        {
-            bind: ">>copy",
-            description: "Start copy watcher mode",
-            type: "command",
-            action: vi.fn(),
-        },
-    ],
-}));
-
 vi.mock("@/app/settings/save-settings-section", () => ({
     registerGlobalShortcuts: vi.fn(),
     saveSettingsPatch: vi.fn(),

@@ -1,4 +1,4 @@
-import { expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, test } from "./fixtures";
 
 test.describe("Navigation", () => {
     test("All notes link goes to notes list", async ({ cleanPage: page }) => {
@@ -124,5 +124,31 @@ test.describe("Navigation", () => {
 
         const landscapeDocumentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(landscapeDocumentWidth).toBeLessThanOrEqual(812);
+    });
+
+    test("Ctrl/Cmd+B makes text bold in a formatted note without toggling the sidebar", async ({ cleanPage: page }) => {
+        await goHome(page);
+        await createNote(page, "Bold shortcut", "plain words");
+        const sidebar = page.locator(".writeme-aside-panel");
+        await expect(sidebar).toHaveClass(/writeme-aside-panel--open/);
+
+        const editor = page.locator(".ProseMirror").first();
+        await editor.click();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.press("ControlOrMeta+b");
+
+        await expect(editor.locator("strong")).toHaveText("plain words");
+        await expect(sidebar).toHaveClass(/writeme-aside-panel--open/);
+    });
+
+    test("Ctrl/Cmd+B toggles the sidebar when no editor handles it", async ({ cleanPage: page }) => {
+        await goHome(page);
+        const sidebar = page.locator(".writeme-aside-panel");
+        await expect(sidebar).toHaveClass(/writeme-aside-panel--open/);
+
+        await page.keyboard.press("ControlOrMeta+b");
+        await expect(sidebar).toHaveClass(/writeme-aside-panel--collapsed/);
+        await page.keyboard.press("ControlOrMeta+b");
+        await expect(sidebar).toHaveClass(/writeme-aside-panel--open/);
     });
 });

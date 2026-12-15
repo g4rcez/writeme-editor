@@ -1,0 +1,99 @@
+import { useLayoutStore } from "@/app/contexts/layout-context";
+import { isElectron } from "@/lib/is-electron";
+import { isFloatingEditorWindow } from "@/lib/window-mode";
+import { globalDispatch, globalState } from "@/store/global.store";
+import { uiDispatch } from "@/store/ui.store";
+import type { AppCommand } from "../command-types";
+
+function showTemplates(navigate: (path: string) => void): void {
+    if (isFloatingEditorWindow) {
+        navigate("/settings/templates");
+        return;
+    }
+    useLayoutStore.dispatchers.setActivity("templates");
+    uiDispatch.setSidebarOpen(true);
+}
+
+export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
+    {
+        id: "templates.manage",
+        title: "Templates",
+        description: "Manage your note templates.",
+        group: "Navigate",
+        run: ({ navigate }) => showTemplates(navigate),
+    },
+    {
+        id: "calendar.open",
+        title: "Calendar",
+        description: "Open the calendar.",
+        group: "Navigate",
+        run: ({ navigate }) => navigate("/calendar"),
+    },
+    {
+        id: "views.open",
+        title: "Views",
+        description: "Open your saved views.",
+        group: "Navigate",
+        run: ({ navigate }) => navigate("/views"),
+    },
+    {
+        id: "workspace.folder",
+        title: "Folder workspace",
+        description: "Choose the folder that holds your notes.",
+        group: "Navigate",
+        available: isElectron,
+        run: ({ navigate }) => navigate("/folder"),
+    },
+    {
+        id: "workspace.migrate",
+        title: "Migrate data",
+        description: "Move notes between storage locations.",
+        group: "Navigate",
+        run: ({ navigate }) => navigate("/migrate"),
+    },
+    {
+        id: "groups.manage",
+        title: "Manage groups",
+        description: "Manage your note groups.",
+        group: "Note Groups",
+        run: ({ navigate }) => navigate("/groups"),
+    },
+    {
+        id: "groups.add-note",
+        title: "Add current note to group",
+        description: "Add the current note to a group.",
+        group: "Note Groups",
+        afterPaletteCloses: true,
+        when: () => globalState().note !== null,
+        run: () => globalDispatch.setAddToGroupDialog(true),
+    },
+    {
+        id: "about.project",
+        title: "About the project",
+        description: "Open the project page.",
+        group: "About",
+        run: ({ navigate }) => navigate("/about"),
+    },
+    {
+        id: "about.examples",
+        title: "Examples",
+        description: "Open the examples.",
+        group: "About",
+        run: ({ navigate }) => navigate("/examples"),
+    },
+    {
+        id: "about.shortcuts",
+        title: "Shortcut/Help menu",
+        description: "Show all shortcuts and commands.",
+        group: "About",
+        run: () => globalDispatch.help(true),
+    },
+    {
+        id: "settings.open",
+        title: "Settings",
+        description: "Open the settings page.",
+        group: "About",
+        shortcuts: ["Mod+,"],
+        run: ({ navigate }) => navigate("/settings"),
+    },
+];

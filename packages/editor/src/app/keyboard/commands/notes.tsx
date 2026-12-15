@@ -1,0 +1,197 @@
+import { editorGlobalRef } from "@/app/editor-global-ref";
+import { addFrontmatterToCurrentEditor } from "@/app/frontmatter";
+import { notificationRef } from "@/app/notification-ref";
+import { saveNoteTitle } from "@/app/note-title";
+import { getEditorMarkdown } from "@/lib/editor-storage";
+import { utf8ToBase64 } from "@/lib/encoding";
+import { isElectron } from "@/lib/is-electron";
+import { isMobile } from "@/lib/platform";
+import { printDocument } from "@/lib/print-document";
+import { globalDispatch, globalState } from "@/store/global.store";
+import type { NoteCreationType } from "@/store/global.store";
+import { Note } from "@/store/note";
+import { repositories } from "@/store/repositories";
+import { uiDispatch } from "@/store/ui.store";
+import type { AppCommand } from "../command-types";
+
+const hasNote = (): boolean => globalState().note !== null;
+
+function createCommand(
+    id: string,
+    title: string,
+    description: string,
+    type: NoteCreationType,
+    extra: Partial<AppCommand> = {},
+): AppCommand {
+    return {
+        id,
+        title,
+        description,
+        group: "Notes",
+        afterPaletteCloses: true,
+        run: () => globalDispatch.setCreateNoteDialog({ isOpen: true, type }),
+        ...extra,
+    };
+}
+
+async function addCurrentNoteToFavorites(): Promise<void> {
+    const state = globalState();
+    const note = state.note;
+    if (!note) {return;}
+    const updatedNote = Note.parse({ ...note, favorite: true });
+    try {
+        await repositories.notes.update(updatedNote.id, updatedNote);
+        const notes = state.notes.some((item) => item.id === updatedNote.id)
+            ? state.notes.map((item) => (item.id === updatedNote.id ? updatedNote : item))
+            : state.notes.concat(updatedNote);
+        globalDispatch.setNote(updatedNote);
+        globalDispatch.notes(notes);
+        notificationRef.current?.(<span>Added {updatedNote.title} to favorites</span>, {
+            theme: "success",
+            closable: true,
+            timeout: 3000,
+        });
+    } catch (error) {
+        uiDispatch.setError(error instanceof Error ? error.message : "Failed to add note to favorites");
+    }
+}
+
+function shareCurrentNote(): void {
+    const editor = editorGlobalRef.current;
+    const content = editor ? getEditorMarkdown(editor) : (globalState().note?.content ?? "");
+    const encoded = utf8ToBase64(content);
+    const url = isElectron()
+        ? `${window.location.origin}/#/share?q=${encoded}`
+        : `${window.location.origin}/share?q=${encoded}`;
+    void navigator.clipboard.writeText(url);
+}
+
+export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
+    createCommand("note.new", "New note", "Create a blank note.", "note", {
+        shortcuts: ["Mod+N"],
+        hotkey: {},
+    }),
+    createCommand("note.new-meeting", "New meeting note", "Create a meeting note.", "meeting-note"),
+    createCommand("note.new-task-board", "New task board", "Create a task board.", "task", {
+        afterPaletteCloses: false,
+    }),
+    createCommand("note.new-handwritten", "New handwritten note", "Create a handwritten note.", "freehand"),
+    createCommand("note.import-pdf", "Import PDF", "Create a note from a PDF file.", "pdf", { afterPaletteCloses: false }),
+    createCommand("note.new-excalidraw", "New excalidraw", "Create a drawing.", "excalidraw"),
+    createCommand("note.new-quick", "Quick note", "Open a new quick note.", "quick", {
+        displayShortcut: "mod+alt+n",
+        run: () => {
+            if (isElectron()) {
+                window.electronAPI.app.openQuickNote();
+            } else {
+                globalDispatch.setCreateNoteDialog({ isOpen: true, type: "quick" });
+            }
+        },
+    }),
+    {
+        id: "window.floating-editor",
+        title: "Floating editor",
+        description: "Open the floating editor.",
+        group: "Notes",
+        displayShortcut: "mod+alt+p",
+        available: isElectron,
+        run: () => void window.electronAPI.app.openFloatingEditor(),
+    },
+    {
+        id: "note.new-read-it-later",
+        title: 'New "read it later" note',
+        description: "Save a web page to read later.",
+        group: "Notes",
+        afterPaletteCloses: true,
+        run: () => globalDispatch.readItLaterDialog(true),
+    },
+    {
+        id: "note.add-frontmatter",
+        title: "Add frontmatter",
+        description: "Insert or open frontmatter in the current note.",
+        group: "Notes",
+        when: hasNote,
+        run: () => addFrontmatterToCurrentEditor(),
+    },
+    {
+        id: "note.rename",
+        title: "Rename current note",
+        description: "Rename the current note.",
+        group: "Notes",
+        when: hasNote,
+        run: () => {
+            const note = globalState().note;
+            if (!note) {return;}
+            uiDispatch.setPrompt({
+                open: true,
+                title: "Rename note",
+                initialValue: note.title,
+                placeholder: "Note title",
+                onConfirm: (title) => {
+                    void saveNoteTitle(note, title, globalDispatch);
+                },
+            });
+        },
+    },
+    {
+        id: "note.import-gist",
+        title: "Import GitHub Gist",
+        description: "Create a note from a GitHub Gist.",
+        group: "Notes",
+        run: ({ navigate }) => navigate("/gist"),
+    },
+    {
+        id: "note.add-favorite",
+        title: "Add current note as favorite",
+        description: "Add the current note to the favorites.",
+        group: "Notes",
+        when: () => {
+            const note = globalState().note;
+            return note !== null && !note.favorite;
+        },
+        run: addCurrentNoteToFavorites,
+    },
+    {
+        id: "note.share",
+        title: "Share content",
+        description: "Copy a link that holds the content of the current note.",
+        group: "Notes",
+        run: shareCurrentNote,
+    },
+    {
+        id: "note.print",
+        title: "Print/Export current note",
+        description: "Open print or export for the active note.",
+        group: "Notes",
+        shortcuts: ["Mod+P"],
+        // The key stays with the browser, unless the current page is a note.
+        hotkey: { preventDefault: false },
+        when: hasNote,
+        run: ({ location }, event) => {
+            const note = globalState().note;
+            if (event) {
+                if (isMobile() || !note || !location.pathname.startsWith("/note/")) {return;}
+                event.preventDefault();
+                printDocument({ title: note.title });
+                return;
+            }
+            window.requestAnimationFrame(() => printDocument({ title: globalState().note?.title }));
+        },
+    },
+    {
+        id: "note.inspect-json",
+        title: "Inspect Json",
+        description: "Inspect JSON in a dialog.",
+        group: "Notes",
+        afterPaletteCloses: true,
+        run: () => globalDispatch.setInspectJsonDialog(true),
+    },
+    {
+        id: "tasks.view",
+        title: "View Tasks",
+        description: "Open the tasks of the current note.",
+        group: "Notes",
+        when: () => editorGlobalRef.current !== null,
+        run: () => uiDispatch.openTasksDialog(),
+    },
+];
