@@ -1,0 +1,56 @@
+.ProseMirror .writeme-toggle {
+    display: flex;
+    gap: 0.25rem;
+    margin: 0.5rem 0;
+}
+
+.ProseMirror .writeme-toggle > button {
+    width: 1.5rem;
+    height: 1.75rem;
+    flex: none;
+    color: var(--color-muted-foreground);
+    transition: transform 0.15s;
+}
+
+.ProseMirror .writeme-toggle[data-open="true"] > button {
+    transform: rotate(90deg);
+}
+
+.ProseMirror .writeme-toggle-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.ProseMirror .writeme-toggle-body > summary {
+    display: block;
+    cursor: text;
+    font-weight: 600;
+}
+
+.ProseMirror .writeme-toggle[data-open="false"] [data-toggle-content] {
+    display: none;
+}
+
+.ProseMirror div[data-columns] {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 1rem;
+    margin: 0.5rem 0;
+}
+
+.ProseMirror div[data-column] {
+    border-radius: 0.25rem;
+    padding: 0 0.5rem;
+    outline: 1px dashed transparent;
+}
+
+.ProseMirror-focused div[data-columns]:hover > div[data-column] {
+    outline-color: var(--color-card-border);
+}
+
+@media (max-width: 40rem) {
+    .ProseMirror div[data-columns] {
+        grid-auto-flow: row;
+    }
+}
