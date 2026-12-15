@@ -8,8 +8,10 @@ import {
     normalizeImportRelativePath,
 } from "@/lib/obsidian-import";
 import { repositories, useGlobalStore } from "@/store/global.store";
-import { Note } from "@/store/note";
+import { Note, NoteType } from "@/store/note";
 import { getWorkspaceDocumentTitle } from "@/types/workspace-files";
+import { buildExcalidrawNoteContent } from "@/lib/excalidraw-note";
+import { fromJsonCanvas, parseJsonCanvas } from "@/lib/json-canvas";
 
 type VaultFile = {
     name: string;
@@ -76,12 +78,18 @@ export function ObsidianImporter({ destinationDirectory }: ObsidianImporterProps
             const nextSummary: ImportSummary = { notes: 0, assets: 0, skipped: 0, errors: [] };
             setProgress({ current: 0, total: files.length, path: "Starting import" });
 
-            for (const [index, file] of files.entries()) {
+            // Canvas files come last, so that their cards find the notes imported before them.
+            const isCanvas = (file: VaultFile) => /\.canvas$/i.test(String(file.relativePath));
+            const ordered = files.toSorted((left, right) => Number(isCanvas(left)) - Number(isCanvas(right)));
+
+            for (const [index, file] of ordered.entries()) {
                 const relativePath =
                     typeof file.relativePath === "string" ? normalizeImportRelativePath(file.relativePath) : null;
                 const displayPath = typeof file.relativePath === "string" ? file.relativePath : "Unknown file";
                 setProgress({ current: index, total: files.length, path: displayPath });
-                const targetPath = relativePath ? joinImportPath(destinationDirectory, relativePath) : null;
+                // A canvas becomes a drawing note, which is a markdown file.
+                const targetName = relativePath && isCanvas(file) ? `${relativePath}.md` : relativePath;
+                const targetPath = targetName ? joinImportPath(destinationDirectory, targetName) : null;
                 if (!relativePath || !targetPath) {
                     nextSummary.errors.push(`${displayPath}: invalid relative path`);
                     setProgress({ current: index + 1, total: files.length, path: displayPath });
@@ -111,6 +119,22 @@ export function ObsidianImporter({ destinationDirectory }: ObsidianImporterProps
                             written.lastModified ? new Date(written.lastModified) : new Date(),
                         );
                         note.fileSize = typeof written.fileSize === "number" ? written.fileSize : source.content.length;
+                        await repositories.notes.save(note);
+                        nextSummary.notes += 1;
+                    } else if (isCanvas(file)) {
+                        const source = await window.electronAPI.fs.readFile(file.path);
+                        if (!source.success || typeof source.content !== "string") {
+                            throw new Error(source.error ?? "Could not read the canvas");
+                        }
+                        const canvas = parseJsonCanvas(source.content);
+                        const elements = fromJsonCanvas(canvas, await repositories.notes.list());
+                        const content = buildExcalidrawNoteContent({ elements, appState: {}, files: {} });
+                        const written = await window.electronAPI.fs.writeFile(targetPath, content);
+                        if (!written.success) {throw new Error(written.error ?? "Could not write the canvas");}
+                        const title = importFileName(relativePath).replace(/\.canvas$/i, "");
+                        const note = Note.new(title, content, NoteType.excalidraw);
+                        note.setFilePath(targetPath, written.lastModified ? new Date(written.lastModified) : new Date());
+                        note.fileSize = typeof written.fileSize === "number" ? written.fileSize : content.length;
                         await repositories.notes.save(note);
                         nextSummary.notes += 1;
                     } else {

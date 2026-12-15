@@ -10,6 +10,23 @@ import { completionMarkdown } from "./editor-completion-data";
 import { getMentionReplacementFrom, refreshMentionSuggestions, suggestion } from "./suggestion";
 
 describe("mention link serialization", () => {
+    it.each([
+        ["![[Note]]", ["noteEmbed"]],
+        ["![[Note#Heading|Shown as]]", ["noteEmbed"]],
+        ["![[One]]\n\n![[Two#^block]]", ["noteEmbed", "noteEmbed"]],
+        ["See ![[Note]] here", ["paragraph"]],
+        ["- ![[Note]]", ["bulletList"]],
+    ])("keeps %j as written and renders it as %j", (markdown, blocks) => {
+        const editor = new Editor({ content: "", extensions: createExtensions(() => "github-dark") });
+        editor.commands.setContent(markdown);
+
+        const names = editor.getJSON().content!.map((node) => node.type).filter((type) => type !== "paragraph" || blocks.includes(type));
+        expect(names).toEqual(blocks);
+        expect(editor.getMarkdown().trim()).toBe(markdown);
+
+        editor.destroy();
+    });
+
     it("does not serialize mention paths with duplicated at prefixes", () => {
         document.elementFromPoint = () => document.body;
 

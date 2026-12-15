@@ -139,6 +139,34 @@ describe("ObsidianImporter", () => {
         expect(mocks.save.mock.calls[0]?.[0].content).toBe(markdownFixture);
     });
 
+    it("turns a canvas into a drawing note whose cards point at the imported notes", async () => {
+        mocks.readDirRecursive.mockResolvedValueOnce({
+            success: true,
+            files: [
+                { name: "Map.canvas", path: "/vault/Map.canvas", relativePath: "Map.canvas" },
+                { name: "Idea.md", path: "/vault/Idea.md", relativePath: "Idea.md" },
+            ],
+        });
+        const saved: Array<{ id: string; title: string; filePath: string; noteType: string; content: string }> = [];
+        mocks.save.mockImplementation(async (note) => saved.push(note));
+        mocks.getAll.mockImplementation(async () => saved);
+        mocks.readFile.mockImplementation(async (filePath: string) => ({
+            success: true,
+            content: filePath.endsWith(".canvas")
+                ? JSON.stringify({ nodes: [{ id: "a", type: "file", file: "Idea.md", x: 0, y: 0, width: 300, height: 200 }] })
+                : "# Idea",
+        }));
+        const user = userEvent.setup();
+        render(<ObsidianImporter destinationDirectory="/workspace" />);
+
+        await user.click(screen.getByRole("button", { name: "Choose vault" }));
+
+        expect(await screen.findByText(/Imported 2 notes/)).toBeInTheDocument();
+        const [idea, map] = saved;
+        expect(map).toMatchObject({ title: "Map", filePath: "/workspace/Map.canvas.md", noteType: "excalidraw" });
+        expect(map!.content).toContain(`"link": "writeme://note/${idea!.id}"`);
+    });
+
     it("rejects a destination inside the source vault before scanning", async () => {
         const user = userEvent.setup();
         render(<ObsidianImporter destinationDirectory="/vault/imported" />);

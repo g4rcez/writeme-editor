@@ -34,7 +34,7 @@ const noteTypes = [
     {
         type: "excalidraw",
         name: "Excalidraw",
-        description: "Think visually on a full-page canvas with shapes and arrows.",
+        description: "Think visually on a full-page canvas with shapes, arrows and cards of your notes.",
         example: "A system diagram connecting a browser, an API, and a database.",
     },
     {
