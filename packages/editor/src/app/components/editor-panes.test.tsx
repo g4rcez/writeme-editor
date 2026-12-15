@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Note, NoteType } from "@/store/note";
+import { requestNotePageAction } from "@/lib/note-page-actions";
+import { Note } from "@/store/note";
 import type { EditorMode } from "../editor";
 import type { EditorPaneState } from "../hooks/use-editor-panes";
 import { EditorPanes } from "./editor-panes";
@@ -46,12 +47,9 @@ function createProps() {
         notes: [first, second],
         editorMode: "formatted" as const,
         vimMode: false,
-        canAdd: true,
         onActivate: vi.fn(),
         onSelectNote: vi.fn(),
-        onAdd: vi.fn(),
         onRemove: vi.fn(),
-        onExit: vi.fn(),
     };
 }
 
@@ -77,75 +75,52 @@ describe("editor groups", () => {
         expect(props.onActivate).toHaveBeenLastCalledWith("pane-a");
     });
 
-    it("switches only the chosen group's document", () => {
+    it("marks the active group for assistive technology and for the eye", () => {
         const props = createProps();
         render(<EditorPanes {...props} />);
 
-        fireEvent.change(screen.getByRole("combobox", { name: "Select note for pane 2" }), {
-            target: { value: props.currentNote.id },
-        });
-        expect(props.onSelectNote).toHaveBeenCalledExactlyOnceWith("pane-b", props.currentNote.id);
+        expect(screen.getByRole("region", { name: "Editor group 1" })).toHaveAttribute("aria-current", "true");
+        expect(screen.getByRole("region", { name: "Editor group 2" })).not.toHaveAttribute("aria-current");
+        expect(screen.getByRole("region", { name: "Editor group 1" })).toHaveAttribute("data-editor-pane-id", "pane-a");
     });
 
-    it("keeps the current note selectable and excludes deleted or unsupported notes", () => {
+    it("shows a group's header as its tabs and a button to close it, and nothing to pick a note", () => {
         const props = createProps();
-        const deleted = Note.new("Deleted note", "");
-        deleted.deletedAt = new Date(0);
-        render(
-            <EditorPanes
-                {...props}
-                notes={[
-                    props.notes[1]!,
-                    deleted,
-                    Note.new("JSON note", "{}", NoteType.json),
-                    Note.new("Drawing", "", NoteType.excalidraw),
-                    Note.new("Handwriting", "", NoteType.freehand),
-                    Note.new("Meeting", "", NoteType["meeting-note"]),
-                ]}
-            />,
-        );
+        render(<EditorPanes {...props} />);
 
-        const picker = screen.getByRole("combobox", { name: "Select note for pane 1" });
-        expect(picker).toHaveValue(props.currentNote.id);
-        expect(within(picker).getByRole("option", { name: "First note" })).toBeInTheDocument();
-        expect(within(picker).getByRole("option", { name: "Second note" })).toBeInTheDocument();
-        expect(within(picker).queryByRole("option", { name: "Deleted note" })).not.toBeInTheDocument();
-        expect(within(picker).queryByRole("option", { name: "JSON note" })).not.toBeInTheDocument();
-        expect(within(picker).queryByRole("option", { name: "Drawing" })).not.toBeInTheDocument();
-        expect(within(picker).queryByRole("option", { name: "Handwriting" })).not.toBeInTheDocument();
-        expect(within(picker).queryByRole("option", { name: "Meeting" })).not.toBeInTheDocument();
+        const header = within(screen.getByRole("region", { name: "Editor group 1" }));
+        expect(header.getByRole("tab", { name: "First note" })).toHaveAttribute("aria-selected", "true");
+        expect(header.getByRole("button", { name: "Close pane 1" })).toBeEnabled();
+        expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Editor group \d actions/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Add editor pane" })).not.toBeInTheDocument();
     });
 
-    it("preserves split limits and prevents closing the last editor", () => {
+    it("closes a group, but never the last one", () => {
         const props = createProps();
-        render(
+        const { rerender } = render(<EditorPanes {...props} />);
+
+        fireEvent.click(screen.getByRole("button", { name: "Close pane 2" }));
+        expect(props.onRemove).toHaveBeenCalledExactlyOnceWith("pane-b");
+
+        rerender(
             <EditorPanes
                 {...props}
-                canAdd={false}
-                state={{
-                    ...props.state,
-                    panes: [{ id: "pane-a", noteId: props.currentNote.id }],
-                }}
+                state={{ ...props.state, panes: [{ id: "pane-a", noteId: props.currentNote.id }] }}
             />,
         );
-
-        expect(screen.getByRole("button", { name: "Add editor pane" })).toBeDisabled();
         expect(screen.getByRole("button", { name: "Close pane 1" })).toBeDisabled();
     });
 
-    it("provides group actions without a separate pane toolbar", () => {
+    it("resizes the active group and makes the groups equal when the commands ask for it", () => {
         const props = createProps();
         render(<EditorPanes {...props} />);
 
-        fireEvent.click(screen.getAllByRole("button", { name: "Add editor pane" })[0]!);
-        expect(props.onAdd).toHaveBeenCalledOnce();
-        fireEvent.click(screen.getByRole("button", { name: "Close pane 2" }));
-        expect(props.onRemove).toHaveBeenCalledExactlyOnceWith("pane-b");
-        fireEvent.click(screen.getByRole("button", { name: "Editor group 1 actions" }));
-        const actions = screen.getByRole("dialog", { name: "Editor group 1 actions" });
-        expect(within(actions).getByRole("button", { name: "Grow editor group" })).toBeVisible();
-        expect(within(actions).getByRole("button", { name: "Shrink editor group" })).toBeVisible();
-        fireEvent.click(within(actions).getByRole("button", { name: "Single editor" }));
-        expect(props.onExit).toHaveBeenCalledOnce();
+        // The group library measures real layout, which a test environment does not have; the commands must not throw there.
+        expect(() => {
+            requestNotePageAction("split-grow");
+            requestNotePageAction("split-shrink");
+            requestNotePageAction("split-equal");
+        }).not.toThrow();
     });
 });

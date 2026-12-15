@@ -7,6 +7,12 @@ import {
     type EditorTabDrag,
     type EditorDropSide,
 } from "@/lib/editor-tab-drag";
+import {
+    MAX_EDITOR_PANES,
+    readStoredPaneStates,
+    restorePaneState,
+    writeStoredPaneState,
+} from "@/lib/editor-pane-storage";
 import { NoteType, type Note } from "@/store/note";
 
 export type EditorPane = Readonly<{
@@ -14,6 +20,8 @@ export type EditorPane = Readonly<{
     noteId: string;
     noteIds?: ReadonlyArray<string>;
 }>;
+
+export type SplitSide = "right" | "bottom";
 
 export type EditorPaneState = Readonly<{
     rootNoteId: string;
@@ -23,7 +31,23 @@ export type EditorPaneState = Readonly<{
 }>;
 
 const paneStates = new Map<string, EditorPaneState>();
-const MAX_EDITOR_PANES = 4;
+const hydratedWorkspaces = new Set<string>();
+
+/**
+ * Brings back the splits that were saved for a workspace, once, when its notes are known. Splits of notes that no
+ * longer exist are dropped. Splits made in this session are not replaced.
+ */
+function hydratePaneStates(workspace: string, notes: ReadonlyArray<Note>): void {
+    if (hydratedWorkspaces.has(workspace) || notes.length === 0) {return;}
+    hydratedWorkspaces.add(workspace);
+    const ids = new Set(notes.filter(isPaneNote).map((note) => note.id));
+    for (const [rootNoteId, stored] of Object.entries(readStoredPaneStates(workspace))) {
+        if (paneStates.has(rootNoteId)) {continue;}
+        const restored = restorePaneState(stored, (id) => ids.has(id));
+        if (restored) {paneStates.set(rootNoteId, restored);}
+        else {writeStoredPaneState(workspace, rootNoteId, null);}
+    }
+}
 
 function isPaneNote(note: Note): boolean {
     return (
@@ -41,19 +65,38 @@ function createPane(noteId: string): EditorPane {
     return { id: uuid(), noteId };
 }
 
-function getInitialState(noteId: string, notes: ReadonlyArray<Note>): EditorPaneState {
-    const eligibleNotes = notes.filter(isPaneNote);
-    const secondNote = eligibleNotes.find((note) => note.id !== noteId)?.id ?? noteId;
+/** Two splits that both show the note. The new one is on the right, or below. */
+function getInitialState(noteId: string, side: SplitSide): EditorPaneState {
     const firstPane = createPane(noteId);
-    const secondPane = createPane(secondNote);
+    const secondPane = createPane(noteId);
     return {
         rootNoteId: noteId,
-        activePaneId: firstPane.id,
+        activePaneId: secondPane.id,
         panes: [firstPane, secondPane],
+        // Without a layout the splits sit side by side, or one above the other when the window is narrow.
+        ...(side === "bottom"
+            ? {
+                  layout: {
+                      type: "split" as const,
+                      id: "root",
+                      orientation: "vertical" as const,
+                      children: [
+                          { type: "pane" as const, id: firstPane.id },
+                          { type: "pane" as const, id: secondPane.id },
+                      ],
+                  },
+              }
+            : {}),
     };
 }
 
-export function useEditorPanes(noteId: string | null, notes: ReadonlyArray<Note>, openNoteIds: ReadonlyArray<string> = []) {
+export function useEditorPanes(
+    noteId: string | null,
+    notes: ReadonlyArray<Note>,
+    openNoteIds: ReadonlyArray<string> = [],
+    workspace = "default",
+) {
+    hydratePaneStates(workspace, notes);
     const [state, setState] = useState<EditorPaneState | null>(() =>
         noteId ? (paneStates.get(noteId) ?? null) : null,
     );
@@ -65,15 +108,19 @@ export function useEditorPanes(noteId: string | null, notes: ReadonlyArray<Note>
             if (!noteId) {return;}
             if (next) {paneStates.set(noteId, next);}
             else {paneStates.delete(noteId);}
+            writeStoredPaneState(workspace, noteId, next);
             setState(next);
         },
-        [noteId],
+        [noteId, workspace],
     );
 
-    const enter = useCallback((): void => {
-        if (!noteId || stateForNote) {return;}
-        commit(getInitialState(noteId, notes));
-    }, [commit, noteId, notes, stateForNote]);
+    const enter = useCallback(
+        (side: SplitSide = "right"): void => {
+            if (!noteId || stateForNote) {return;}
+            commit(getInitialState(noteId, side));
+        },
+        [commit, noteId, stateForNote],
+    );
 
     const exit = useCallback((): void => {
         commit(null);
@@ -110,20 +157,31 @@ export function useEditorPanes(noteId: string | null, notes: ReadonlyArray<Note>
         [commit, stateForNote],
     );
 
-    const add = useCallback((): void => {
-        if (!stateForNote || stateForNote.panes.length >= MAX_EDITOR_PANES) {return;}
-        const usedNoteIds = new Set(stateForNote.panes.map((pane) => pane.noteId));
-        const nextNoteId =
-            notes.find((note) => isPaneNote(note) && !usedNoteIds.has(note.id))?.id ?? stateForNote.rootNoteId;
-        const pane = createPane(nextNoteId);
-        const layout = stateForNote.layout;
-        commit({
-            ...stateForNote,
-            panes: [...stateForNote.panes, pane],
-            activePaneId: pane.id,
-            layout: layout ? splitEditorLayout(layout, stateForNote.activePaneId, pane.id, "right") : undefined,
-        });
-    }, [commit, notes, stateForNote]);
+    /** A new split next to the active one, showing the note of the active one. */
+    const add = useCallback(
+        (side: SplitSide = "right"): void => {
+            if (!stateForNote || stateForNote.panes.length >= MAX_EDITOR_PANES) {return;}
+            const active = stateForNote.panes.find((pane) => pane.id === stateForNote.activePaneId);
+            const pane = createPane(active?.noteId ?? stateForNote.rootNoteId);
+            const layout =
+                stateForNote.layout ??
+                (side === "right"
+                    ? undefined
+                    : {
+                          type: "split" as const,
+                          id: "root",
+                          orientation: "horizontal" as const,
+                          children: stateForNote.panes.map((item) => ({ type: "pane" as const, id: item.id })),
+                      });
+            commit({
+                ...stateForNote,
+                panes: [...stateForNote.panes, pane],
+                activePaneId: pane.id,
+                layout: layout ? splitEditorLayout(layout, stateForNote.activePaneId, pane.id, side) : undefined,
+            });
+        },
+        [commit, stateForNote],
+    );
 
     const remove = useCallback(
         (paneId: string): void => {
@@ -247,4 +305,5 @@ export function useEditorPanes(noteId: string | null, notes: ReadonlyArray<Note>
 
 export function clearEditorPaneState(): void {
     paneStates.clear();
+    hydratedWorkspaces.clear();
 }

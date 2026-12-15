@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, goHome, openExplorer, setEditorMode, test, togglePaneMode } from "./fixtures";
+import { expect, goHome, openExplorer, setEditorMode, test, splitRight } from "./fixtures";
 
 declare global {
     interface Window {
@@ -740,7 +740,7 @@ test("split panes keep review suggestions scoped to their own notes", async ({ c
     await installProviderProxy(page, proxy);
     await saveGeminiConfiguration(page);
     const first = await createNote(page, "Writing pane one", "formatted", "She go to school.");
-    const secondNoteId = await page.evaluate(async () => {
+    await page.evaluate(async () => {
         const loadModule = (path: string) => import(new URL(path, window.location.origin).href);
         const { db } = await loadModule("/packages/editor/src/store/repositories/browser/dexie-db.ts");
         const { Note } = await loadModule("/packages/editor/src/store/note.ts");
@@ -755,8 +755,13 @@ test("split panes keep review suggestions scoped to their own notes", async ({ c
     ).toBeVisible();
 
     await page.goto(first.noteUrl);
-    await togglePaneMode(page);
-    await page.getByRole("combobox", { name: "Select note for pane 2" }).selectOption(secondNoteId);
+    await splitRight(page);
+    await page.keyboard.press("ControlOrMeta+k");
+    const finder = page.getByRole("dialog", { name: "Find a note" });
+    await finder.getByRole("combobox").fill("Writing pane two");
+    await expect(finder.getByRole("option", { name: /Writing pane two/ })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(finder).toBeHidden();
     const editors = page.locator(".ProseMirror:visible");
     await expect(editors).toHaveCount(2);
     await expect(editors.nth(0)).toContainText("She go to school.");

@@ -383,7 +383,7 @@ describe("NotePage route loading", () => {
         expect(screen.getAllByTestId("editor")).toHaveLength(2);
         expect(screen.getByRole("region", { name: "Editor group 1" })).toBeVisible();
         expect(screen.getByRole("region", { name: "Editor group 2" })).toBeVisible();
-        expect(screen.getByRole("button", { name: "Editor group 1 actions" })).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "Editor group 2" })).toHaveAttribute("aria-current", "true");
 
         await user.click(screen.getByRole("button", { name: "Close pane 2" }));
         expect(screen.getAllByTestId("editor")).toHaveLength(1);

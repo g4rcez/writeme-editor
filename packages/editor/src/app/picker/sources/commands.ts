@@ -9,6 +9,7 @@ import type { PickerEnv, PickerItem, PickerSource } from "../types";
 
 const GROUPS: ReadonlyArray<CommandGroup> = [
     "Notes",
+    "Splits",
     "Templates",
     "Note Groups",
     "Git",

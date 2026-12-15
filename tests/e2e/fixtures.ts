@@ -84,9 +84,9 @@ export const setEditorMode = async (page: Page, mode: "markdown" | "formatted"):
     await runCommand(page, mode === "markdown" ? "Edit as Markdown" : "Edit as formatted text");
 };
 
-/** Opens the editor panes (or goes back to one), the way the "Split the editor" command does. */
-export const togglePaneMode = async (page: Page): Promise<void> => {
-    await runCommand(page, "Split the editor");
+/** Opens the open note again in a split on the right, the way the "Split right" command does. */
+export const splitRight = async (page: Page): Promise<void> => {
+    await runCommand(page, "Split right");
 };
 
 export { expect };

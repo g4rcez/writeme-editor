@@ -5,6 +5,7 @@ import { Alert } from "@/app/components/alert";
 import { Confirm } from "@/app/components/confirm";
 import { Prompt } from "@/app/components/prompt";
 import { usePhoneShell } from "@/app/hooks/use-is-compact";
+import { useRestoreEditorFocus } from "@/app/hooks/use-restore-editor-focus";
 import { useMobileNavigation } from "@/app/hooks/use-mobile-navigation";
 import { usePwaUpdate } from "@/app/hooks/use-pwa-update";
 import { useCommandKeys } from "@/app/keyboard/use-command-keys";
@@ -50,6 +51,7 @@ export const RootLayout = () => {
     useReminders();
     usePwaUpdate();
     useMobileNavigation();
+    useRestoreEditorFocus();
     const navigate = useNavigate();
     const location = useLocation();
     const prevTabsRef = useRef(state.tabs);

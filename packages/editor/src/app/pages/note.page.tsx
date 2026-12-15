@@ -17,7 +17,9 @@ import { isElectron } from "@/lib/is-electron";
 import { findFirstMarkdownH1 } from "@/lib/markdown-title";
 import { resolveNoteLinks } from "@/lib/note-links";
 import { isNoteRouteTabOpenSuppressed } from "@/lib/note-route-tab-open-suppression";
+import { focusPaneInDirection } from "@/lib/focus-pane";
 import { onNotePageAction } from "@/lib/note-page-actions";
+import type { PaneDirection } from "@/lib/pane-focus";
 import { isMobile } from "@/lib/platform";
 import { printDocument } from "@/lib/print-document";
 import { isNoteTabForNoteId } from "@/lib/tab-target";
@@ -41,7 +43,7 @@ import { Editor } from "../editor";
 import { JsonGraph } from "../elements/json-graph/json-graph";
 import { addFrontmatterToCurrentEditor } from "../frontmatter";
 import { useAgendaSource } from "../hooks/use-agenda-source";
-import { useEditorPanes } from "../hooks/use-editor-panes";
+import { type SplitSide, useEditorPanes } from "../hooks/use-editor-panes";
 import { usePhoneShell } from "../hooks/use-is-compact";
 
 const PdfNoteView = lazy(() =>
@@ -290,6 +292,7 @@ export default function NotePage() {
         note: state.note,
         notes: state.notes,
         tabs: state.tabs,
+        directory: state.directory,
     }));
     const params = useParams<{ noteId: string }>();
     const id = params.noteId;
@@ -311,8 +314,9 @@ export default function NotePage() {
     const [favoriteSaving, setFavoriteSaving] = useState(false);
     const editorPanes = useEditorPanes(
         id ?? null,
-        state.notes,
+        state.notes ?? [],
         state.tabs.filter((tab) => isNoteTabForNoteId(tab, tab.noteId)).map((tab) => tab.noteId),
+        state.directory ?? "default",
     );
     const paneMode = editorPanes.state !== null;
     useEffect(() => {
@@ -348,6 +352,26 @@ export default function NotePage() {
         if (paneMode) {editorPanes.exit();}
         else {editorPanes.enter();}
     }, [editorPanes, paneMode]);
+    const splitActive = useCallback(
+        (side: SplitSide): void => {
+            if (paneMode) {editorPanes.add(side);}
+            else {editorPanes.enter(side);}
+        },
+        [editorPanes, paneMode],
+    );
+    const closeActiveSplit = useCallback((): void => {
+        const panes = editorPanes.state;
+        if (!panes) {return;}
+        if (panes.panes.length > 1) {editorPanes.remove(panes.activePaneId);}
+        else {editorPanes.exit();}
+    }, [editorPanes]);
+    const moveSplitFocus = useCallback(
+        (direction: PaneDirection): void => {
+            const panes = editorPanes.state;
+            if (panes) {focusPaneInDirection(panes.activePaneId, direction);}
+        },
+        [editorPanes.state],
+    );
     const changeEditorMode = useCallback((nextMode: EditorMode): void => {
         setEditorMode((currentMode) => {
             if (currentMode === nextMode) {return currentMode;}
@@ -383,8 +407,12 @@ export default function NotePage() {
                 else if (action === "open-history") {
                     if (note?.noteType === NoteType.note && !isLatexFilePath(note.filePath)) {setHistoryOpen(true);}
                 } else if (action === "toggle-pane-mode") {togglePaneMode();}
+                else if (action === "split-right") {splitActive("right");}
+                else if (action === "split-down") {splitActive("bottom");}
+                else if (action === "split-close") {closeActiveSplit();}
+                else if (action.startsWith("split-focus-")) {moveSplitFocus(action.slice("split-focus-".length) as PaneDirection);}
             }),
-        [changeEditorMode, editorMode, note, togglePaneMode],
+        [changeEditorMode, closeActiveSplit, editorMode, moveSplitFocus, note, splitActive, togglePaneMode],
     );
 
     useEffect(() => {
@@ -688,10 +716,7 @@ export default function NotePage() {
                     vimMode={vimMode}
                     onActivate={editorPanes.activate}
                     onSelectNote={editorPanes.selectNote}
-                    onAdd={editorPanes.add}
                     onRemove={editorPanes.remove}
-                    onExit={editorPanes.exit}
-                    canAdd={editorPanes.canAdd}
                     onDropTab={editorPanes.dropTab}
                     onCloseTab={editorPanes.closeTab}
                 />

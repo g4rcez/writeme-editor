@@ -7,7 +7,17 @@ export type NotePageAction =
     | "editor-mode-markdown"
     | "editor-mode-formatted"
     | "open-history"
-    | "toggle-pane-mode";
+    | "toggle-pane-mode"
+    | "split-right"
+    | "split-down"
+    | "split-close"
+    | "split-focus-left"
+    | "split-focus-right"
+    | "split-focus-up"
+    | "split-focus-down"
+    | "split-grow"
+    | "split-shrink"
+    | "split-equal";
 
 const EVENT = "writeme:note-page-action";
 

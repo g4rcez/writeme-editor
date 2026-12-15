@@ -233,3 +233,41 @@ for (const side of ["left", "right", "top", "bottom"]) {
         await expect(page.getByRole("textbox", { name: "Note editor", exact: true })).toHaveCount(2);
     });
 }
+
+test("a split made by dragging a tab to an edge is still there after a reload", async ({ cleanPage: page }) => {
+    await goHome(page);
+    await createNote(page, "Reference tab");
+    await createNote(page, "Working tab");
+    const target = page.locator(".writeme-editor-drop-target").first();
+    await dragToEdge(page.locator(".writeme-tabs-bar-list [data-tab-id]").filter({ hasText: "Reference tab" }), target, "right");
+    const groups = page.getByRole("region", { name: /Editor group \d+$/ });
+    await expect(groups).toHaveCount(2);
+    const before = await Promise.all((await groups.all()).map((group) => group.getByRole("tab").allTextContents()));
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+
+    await expect(groups).toHaveCount(2, { timeout: 30_000 });
+    expect(await Promise.all((await groups.all()).map((group) => group.getByRole("tab").allTextContents()))).toEqual(before);
+});
+
+test("a split's header is its tabs and one button, and the active split is marked", async ({ cleanPage: page }) => {
+    await goHome(page);
+    await createNote(page, "Reference tab");
+    await createNote(page, "Working tab");
+    const target = page.locator(".writeme-editor-drop-target").first();
+    await dragToEdge(page.locator(".writeme-tabs-bar-list [data-tab-id]").filter({ hasText: "Reference tab" }), target, "right");
+    const groups = page.getByRole("region", { name: /Editor group \d+$/ });
+    await expect(groups).toHaveCount(2);
+
+    for (const group of await groups.all()) {
+        await expect(group.getByRole("combobox")).toHaveCount(0);
+        await expect(group.getByRole("button", { name: /^Close pane \d$/ })).toHaveCount(1);
+        await expect(group.getByRole("button", { name: /^Editor group \d actions$/ })).toHaveCount(0);
+    }
+    await expect(page.locator('[aria-current="true"].writeme-editor-group')).toHaveCount(1);
+    await groups.first().getByRole("textbox", { name: "Note editor", exact: true }).click();
+    await expect(groups.first()).toHaveAttribute("aria-current", "true");
+    await groups.last().getByRole("textbox", { name: "Note editor", exact: true }).click();
+    await expect(groups.last()).toHaveAttribute("aria-current", "true");
+    await expect(groups.first()).not.toHaveAttribute("aria-current");
+});

@@ -28,7 +28,7 @@ test.describe("editor layout", () => {
 
         await expect(page.getByRole("toolbar", { name: "Note tools" })).toHaveCount(0);
         await expect(page.getByRole("button", { name: "Open note context" })).toHaveCount(0);
-        for (const title of ["Edit as Markdown", "Edit as formatted text", "Note history", "Add frontmatter", "Split the editor"]) {
+        for (const title of ["Edit as Markdown", "Edit as formatted text", "Note history", "Add frontmatter", "Split right"]) {
             await page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: "Commands", exact: true }).click();
             const palette = page.getByRole("dialog", { name: "Command palette" });
             await palette.getByRole("combobox").fill(title);
@@ -129,6 +129,38 @@ test.describe("editor layout", () => {
         await expect(page).toHaveURL(/\/terminal\/[^/]+$/);
         await expect(page.getByRole("group", { name: "Terminal" }).first()).toBeVisible();
         await page.screenshot({ path: testInfo.outputPath("terminal-tab-1280.png") });
+    });
+
+    test("keyboard splits fit at every width and stack in a narrow window", async ({ cleanPage: page }, testInfo) => {
+        await goHome(page);
+        await createNote(page, "Split layout note", "Some text to split.");
+
+        for (const width of WIDTHS) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.locator(".ProseMirror").first().click();
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("w");
+            await page.keyboard.press("v");
+            const first = page.getByRole("region", { name: "Editor group 1", exact: true });
+            const second = page.getByRole("region", { name: "Editor group 2", exact: true });
+            await expect(second).toHaveAttribute("aria-current", "true");
+            const a = await first.boundingBox();
+            const b = await second.boundingBox();
+            if (!a || !b) {throw new Error("Expected both splits to show");}
+            if (width < 640) {expect(b.y).toBeGreaterThan(a.y);}
+            else {expect(b.x).toBeGreaterThan(a.x);}
+            expect(b.x + b.width).toBeLessThanOrEqual(width + 1);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+            await page.screenshot({ path: testInfo.outputPath(`splits-${width}.png`) });
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("w");
+            await page.keyboard.press("q");
+            await expect(page.getByRole("region", { name: "Editor group 2", exact: true })).toHaveCount(0);
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("w");
+            await page.keyboard.press("q");
+            await expect(page.getByRole("region", { name: "Editor groups" })).toHaveCount(0);
+        }
     });
 
     test("captures a terminal at a mobile viewport", async ({ cleanPage: page }, testInfo) => {

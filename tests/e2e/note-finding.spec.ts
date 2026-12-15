@@ -509,6 +509,23 @@ test.describe("note content search", () => {
             await expect(list(page, "Views").getByRole("option", { name: /All Markdown notes/ })).toBeVisible();
         });
 
+        test("sort: orders the notes by name, by when they were created or by when they were edited", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Pear", "Body");
+            await createNote(page, "Apple", "Body");
+            await createNote(page, "Mango", "Body");
+
+            await page.keyboard.press("ControlOrMeta+k");
+            const order = async (query: string): Promise<Array<string>> => {
+                await field(page).fill(query);
+                await expect(picker(page).getByRole("option").first()).toBeVisible();
+                return (await picker(page).getByRole("option").allTextContents()).map((text) => text.replace(/\s.*$/, ""));
+            };
+            await expect.poll(() => order("sort:name")).toEqual(["Apple", "Mango", "Pear"]);
+            await expect.poll(() => order("sort:created")).toEqual(["Mango", "Apple", "Pear"]);
+            await expect.poll(() => order("sort:name pear")).toEqual(["Pear"]);
+        });
+
         test("m i shows the properties and tags of the open note", async ({ cleanPage: page }) => {
             await goHome(page);
             await createNote(page, "Info note", "Plain");

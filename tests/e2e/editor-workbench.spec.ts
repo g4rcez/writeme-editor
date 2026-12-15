@@ -1,4 +1,20 @@
-import { createNote, expect, goHome, test, togglePaneMode } from "./fixtures";
+import { createNote, expect, goHome, splitRight, test } from "./fixtures";
+
+/** Types a key sequence after the chord, as a person does. */
+const sequence = async (page: import("@playwright/test").Page, ...keys: Array<string>): Promise<void> => {
+    await page.keyboard.press("ControlOrMeta+;");
+    for (const key of keys) {await page.keyboard.press(key);}
+};
+
+/** Opens a note from the notes picker in the active split, the way Ctrl/Cmd+Enter does. */
+const openBeside = async (page: import("@playwright/test").Page, title: string): Promise<void> => {
+    await page.keyboard.press("ControlOrMeta+k");
+    const finder = page.getByRole("dialog", { name: "Find a note" });
+    await finder.getByRole("combobox").fill(title);
+    await expect(finder.getByRole("option", { name: new RegExp(title) })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(finder).toBeHidden();
+};
 
 const endOfDocument = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
 
@@ -20,7 +36,8 @@ test.describe("editor workbench", () => {
         });
         await page.goto(`/note/${ids.first}`, { waitUntil: "domcontentloaded" });
         await expect(page.locator(".writeme-editor")).toHaveAttribute("aria-busy", "false");
-        await togglePaneMode(page);
+        await splitRight(page);
+        await openBeside(page, "Second large document");
         const first = page.getByRole("region", { name: "Editor group 1", exact: true });
         const second = page.getByRole("region", { name: "Editor group 2", exact: true });
         await expect(first.locator(".writeme-editor")).toHaveAttribute("aria-busy", "false");
@@ -52,27 +69,28 @@ test.describe("editor workbench", () => {
 
     test("keeps documents in independent, resizable editor groups", async ({ cleanPage: page }, testInfo) => {
         await goHome(page);
-        const referenceUrl = await createNote(page, "Reference document", "Reference text stays in its own editor.");
+        await createNote(page, "Reference document", "Reference text stays in its own editor.");
         await goHome(page);
         const workingUrl = await createNote(page, "Working document", "Working text stays in its own editor.");
-        await togglePaneMode(page);
+        await splitRight(page);
 
         const first = page.getByRole("region", { name: "Editor group 1", exact: true });
         const second = page.getByRole("region", { name: "Editor group 2", exact: true });
         await expect(first.getByRole("textbox", { name: "Note editor", exact: true })).toContainText("Working text");
-        await expect(second.getByRole("textbox", { name: "Note editor", exact: true })).toContainText("Reference text");
-        await expect(first).toHaveAttribute("data-active", "true");
-        const header = first.locator(".writeme-editor-group-header");
-        const filenameTab = first.locator(".writeme-editor-group-tab");
-        await expect(filenameTab).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-        const picker = first.getByRole("combobox", { name: "Select note for pane 1" });
-        await picker.focus();
-        await expect(first.locator(".writeme-editor-group-picker-control")).toHaveCSS("outline-style", "solid");
-        await expect(picker).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-        await second.getByRole("textbox", { name: "Note editor", exact: true }).click();
+        await expect(second.getByRole("textbox", { name: "Note editor", exact: true })).toContainText("Working text");
         await expect(second).toHaveAttribute("data-active", "true");
-        await expect(first).toHaveAttribute("data-active", "false");
-        await expect(filenameTab).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+        await expect(second).toHaveAttribute("aria-current", "true");
+        await expect(first).not.toHaveAttribute("aria-current");
+        await openBeside(page, "Reference document");
+        await expect(second.getByRole("textbox", { name: "Note editor", exact: true })).toContainText("Reference text");
+        await expect(first.getByRole("textbox", { name: "Note editor", exact: true })).toContainText("Working text");
+
+        const header = first.locator(".writeme-editor-group-header");
+        await expect(second.locator(".writeme-editor-group-header")).toHaveCSS("border-top-color", /rgb\((?!0, 0, 0)/);
+        await expect(header).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+        await first.getByRole("textbox", { name: "Note editor", exact: true }).click();
+        await expect(first).toHaveAttribute("data-active", "true");
+        await expect(second).toHaveAttribute("data-active", "false");
         await expect(page).toHaveURL(workingUrl);
 
         const separator = page.getByRole("separator", { name: "Resize editor groups 1 and 2" });
@@ -82,12 +100,8 @@ test.describe("editor workbench", () => {
         await expect
             .poll(() => first.evaluate((element) => element.getBoundingClientRect().width))
             .toBeGreaterThan(initialWidth);
-
-        await first.getByRole("button", { name: "Editor group 1 actions" }).click();
-        await page
-            .getByRole("dialog", { name: "Editor group 1 actions" })
-            .getByRole("button", { name: "Equal group sizes" })
-            .click();
+        await page.getByRole("textbox", { name: "Note editor", exact: true }).first().click();
+        await sequence(page, "w", "=");
         await expect
             .poll(async () =>
                 Math.abs(
@@ -108,20 +122,6 @@ test.describe("editor workbench", () => {
             .poll(() => first.evaluate((element) => element.getBoundingClientRect().width))
             .toBeGreaterThan(equalWidth);
 
-        const referenceId = referenceUrl.split("/").at(-1)!;
-        await first.getByRole("combobox", { name: "Select note for pane 1" }).selectOption(referenceId);
-        await expect(first.getByRole("textbox", { name: "Note editor", exact: true })).toContainText("Reference text");
-
-        await first.getByRole("button", { name: "Add editor pane" }).click();
-        await expect(page.getByRole("region", { name: "Editor group 3", exact: true })).toBeVisible();
-        await first.getByRole("button", { name: "Add editor pane" }).click();
-        await expect(page.getByRole("region", { name: "Editor group 4", exact: true })).toBeVisible();
-        for (const button of await page.getByRole("button", { name: "Add editor pane" }).all()) {
-            await expect(button).toBeDisabled();
-        }
-        await page.getByRole("button", { name: "Close pane 4" }).click();
-        await page.getByRole("button", { name: "Close pane 3" }).click();
-
         await page.emulateMedia({ reducedMotion: "reduce" });
         for (const width of [375, 768, 1280]) {
             await page.setViewportSize({ width, height: 900 });
@@ -134,16 +134,12 @@ test.describe("editor workbench", () => {
                 })
                 .toBe(true);
             await expect(header).toHaveCSS("height", width <= 640 ? "44px" : "40px");
-            await expect(first.getByRole("button", { name: "Editor group 1 actions" })).toHaveCSS(
-                "width",
-                width <= 640 ? "44px" : "32px",
-            );
             await expect(separator).toHaveCSS("cursor", width < 640 ? "row-resize" : "col-resize");
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-            const footer = page.locator(".writeme-editor-status-bar");
+            const status = page.getByRole("contentinfo", { name: "Status" });
             const groupBottom = await second.evaluate((element) => element.getBoundingClientRect().bottom);
-            const footerTop = await footer.evaluate((element) => element.getBoundingClientRect().top);
-            expect(groupBottom).toBeLessThanOrEqual(footerTop + 1);
+            const statusTop = await status.evaluate((element) => element.getBoundingClientRect().top);
+            expect(groupBottom).toBeLessThanOrEqual(statusTop + 1);
             await page.screenshot({ path: testInfo.outputPath(`editor-groups-${width}.png`) });
         }
 
@@ -155,13 +151,195 @@ test.describe("editor workbench", () => {
         await expect(first.locator(".writeme-editor-group-scroll-container")).toHaveCSS("overflow-y", "visible");
         await page.emulateMedia({ media: "screen" });
 
-        await first.getByRole("button", { name: "Editor group 1 actions" }).click();
-        await page
-            .getByRole("dialog", { name: "Editor group 1 actions" })
-            .getByRole("button", { name: "Single editor" })
-            .click();
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await second.getByRole("button", { name: "Close pane 2" }).click();
+        await expect(page.getByRole("region", { name: "Editor group 2" })).toHaveCount(0);
+        await first.getByRole("button", { name: "Close pane 1" }).isDisabled();
+        await sequence(page, "w", "q");
         await expect(page.getByRole("region", { name: "Editor groups" })).not.toBeVisible();
         await expect(page.getByRole("textbox", { name: "Note editor", exact: true })).toContainText("Working text");
+    });
+
+    test.describe("keyboard splits", () => {
+        const editorOf = (group: import("@playwright/test").Locator) =>
+            group.getByRole("textbox", { name: "Note editor", exact: true });
+
+        test("split, move, edit both, resize and close without the mouse", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Shared note", "Start.");
+            const group = (number: number) => page.getByRole("region", { name: `Editor group ${number}`, exact: true });
+
+            await editorOf(page.locator("body")).first().click();
+            await sequence(page, "w", "v");
+            await expect(group(2)).toHaveAttribute("aria-current", "true");
+            await expect(editorOf(group(2))).toContainText("Start.");
+
+            await sequence(page, "w", "s");
+            await expect(group(3)).toHaveAttribute("aria-current", "true");
+            const right = await group(2).boundingBox();
+            const below = await group(3).boundingBox();
+            if (!right || !below) {throw new Error("Expected visible groups");}
+            expect(below.y).toBeGreaterThan(right.y);
+
+            await sequence(page, "w", "ArrowUp");
+            await expect(group(2)).toHaveAttribute("aria-current", "true");
+            await expect(editorOf(group(2))).toBeFocused();
+            await sequence(page, "w", "ArrowLeft");
+            await expect(group(1)).toHaveAttribute("aria-current", "true");
+            await expect(editorOf(group(1))).toBeFocused();
+            await sequence(page, "w", "ArrowLeft");
+            await expect(group(1)).toHaveAttribute("aria-current", "true");
+            await sequence(page, "w", "ArrowRight");
+            await expect(group(2)).toHaveAttribute("aria-current", "true");
+            await sequence(page, "w", "ArrowDown");
+            await expect(group(3)).toHaveAttribute("aria-current", "true");
+
+            const before = await group(3).evaluate((element) => element.getBoundingClientRect().height);
+            await sequence(page, "w", "+");
+            await expect
+                .poll(() => group(3).evaluate((element) => element.getBoundingClientRect().height))
+                .toBeGreaterThan(before);
+            await sequence(page, "w", "=");
+            await expect
+                .poll(async () =>
+                    Math.abs(
+                        (await group(2).evaluate((element) => element.getBoundingClientRect().height)) -
+                            (await group(3).evaluate((element) => element.getBoundingClientRect().height)),
+                    ),
+                )
+                .toBeLessThanOrEqual(1);
+
+            await sequence(page, "w", "q");
+            await expect(group(3)).toHaveCount(0);
+            await expect(group(2)).toHaveAttribute("aria-current", "true");
+            await sequence(page, "w", "q");
+            await sequence(page, "w", "q");
+            await expect(page.getByRole("region", { name: "Editor groups" })).not.toBeVisible();
+            await expect(page.getByRole("textbox", { name: "Note editor", exact: true })).toContainText("Start.");
+        });
+
+        test("the same note in two splits keeps what is typed in either", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Twin note", "Base.");
+            await splitRight(page);
+            const first = page.getByRole("region", { name: "Editor group 1", exact: true });
+            const second = page.getByRole("region", { name: "Editor group 2", exact: true });
+
+            await editorOf(first).click();
+            await page.keyboard.press("ControlOrMeta+End");
+            await page.keyboard.type(" Left.");
+            await expect(editorOf(first)).toContainText("Base. Left.");
+            await sequence(page, "w", "ArrowRight");
+            await expect(editorOf(second)).toBeFocused();
+            await page.keyboard.press("ControlOrMeta+End");
+            await page.keyboard.type(" Right.");
+            await page.keyboard.press("ControlOrMeta+s");
+            await expect
+                .poll(() =>
+                    page.evaluate(async () => {
+                        const { repositories } = (await import(
+                            String("/packages/editor/src/store/repositories/index.ts")
+                        )) as typeof import("../../packages/editor/src/store/repositories");
+                        const notes = await repositories.notes.getAll();
+                        return notes.find((note) => note.title === "Twin note")?.content ?? "";
+                    }),
+                )
+                .toMatch(/Right\./);
+            const saved = await page.evaluate(async () => {
+                const { repositories } = (await import(
+                    String("/packages/editor/src/store/repositories/index.ts")
+                )) as typeof import("../../packages/editor/src/store/repositories");
+                return (await repositories.notes.getAll()).find((note) => note.title === "Twin note")?.content ?? "";
+            });
+            expect(saved).toContain("Base.");
+        });
+
+        test("a reload brings back the same splits, notes and active split, and drops a deleted note", async ({
+            cleanPage: page,
+        }) => {
+            await goHome(page);
+            await createNote(page, "Kept note", "Kept text.");
+            await goHome(page);
+            const mainUrl = await createNote(page, "Main note", "Main text.");
+            await splitRight(page);
+            await openBeside(page, "Kept note");
+            await sequence(page, "w", "s");
+            const group = (number: number) => page.getByRole("region", { name: `Editor group ${number}`, exact: true });
+            await expect(group(3)).toHaveAttribute("aria-current", "true");
+            await sequence(page, "w", "ArrowUp");
+            await expect(group(2)).toHaveAttribute("aria-current", "true");
+
+            await page.reload({ waitUntil: "domcontentloaded" });
+            await expect(page).toHaveURL(mainUrl);
+            await expect(group(1)).toBeVisible({ timeout: 30_000 });
+            await expect(group(3)).toBeVisible();
+            await expect(editorOf(group(1))).toContainText("Main text.");
+            await expect(editorOf(group(2))).toContainText("Kept text.");
+            await expect(editorOf(group(3))).toContainText("Kept text.");
+            await expect(group(2)).toHaveAttribute("aria-current", "true");
+            const right = await group(2).boundingBox();
+            const below = await group(3).boundingBox();
+            if (!right || !below) {throw new Error("Expected visible groups");}
+            expect(below.y).toBeGreaterThan(right.y);
+            await page.evaluate(async () => {
+                const { repositories } = (await import(
+                    String("/packages/editor/src/store/repositories/index.ts")
+                )) as typeof import("../../packages/editor/src/store/repositories");
+                const kept = (await repositories.notes.getAll()).find((note) => note.title === "Kept note");
+                if (kept) {await repositories.notes.delete?.(kept.id);}
+            });
+            await page.reload({ waitUntil: "domcontentloaded" });
+            await expect(group(1)).toBeVisible({ timeout: 30_000 });
+            await expect(page.getByText("Kept text.")).toHaveCount(0);
+        });
+
+        test("after a picker, a dialog or the explorer closes, typing goes into the note", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Typing target", "Words: ");
+            const editor = page.locator(".ProseMirror").first();
+            await editor.click();
+            await page.keyboard.press("ControlOrMeta+End");
+
+            await page.keyboard.press("ControlOrMeta+k");
+            await expect(page.getByRole("dialog", { name: "Find a note" })).toBeVisible();
+            await page.keyboard.press("Escape");
+            await expect(editor).toBeFocused();
+            await page.keyboard.type("a");
+            await expect(editor).toContainText("Words: a");
+
+            await page.keyboard.press("ControlOrMeta+Shift+p");
+            await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
+            await page.keyboard.press("Escape");
+            await expect(editor).toBeFocused();
+            await page.keyboard.type("b");
+            await expect(editor).toContainText("Words: ab");
+
+            await page.keyboard.press("ControlOrMeta+n");
+            await expect(page.getByRole("dialog", { name: /Create new note/i })).toBeVisible();
+            await page.keyboard.press("Escape");
+            await expect(editor).toBeFocused();
+            await page.keyboard.type("c");
+            await expect(editor).toContainText("Words: abc");
+
+            await page
+                .getByRole("contentinfo", { name: "Status" })
+                .getByRole("button", { name: "Commands", exact: true })
+                .click();
+            await page.keyboard.press("Escape");
+            await expect(editor).toBeFocused();
+            await page.keyboard.type("d");
+            await expect(editor).toContainText("Words: abcd");
+
+            await page
+                .getByRole("contentinfo", { name: "Status" })
+                .getByRole("button", { name: "Explorer", exact: true })
+                .click();
+            await expect(page.getByRole("complementary", { name: "Explorer" })).toBeVisible();
+            await page.keyboard.press("Escape");
+            await expect(editor).toBeFocused();
+            await page.keyboard.type("e");
+            await expect(editor).toContainText("Words: abcde");
+        });
     });
 
     for (const theme of ["dark", "light"] as const) {
