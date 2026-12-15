@@ -1,5 +1,7 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NoteEmbed } from "./elements/note-embed";
+import { Column, Columns } from "./elements/columns";
+import { Toggle, ToggleContent, ToggleSummary } from "./elements/toggle";
 import type { BundledTheme } from "shiki";
 import {
     type AnyExtension,
@@ -349,6 +351,11 @@ export const createExtensions = (getCurrentTheme: () => BundledTheme, manualComp
         GlobalDragHandle.configure({ dragHandleWidth: 24, scrollTreshold: 100 }),
         BlockActions,
         NoteEmbed,
+        Toggle,
+        ToggleSummary,
+        ToggleContent,
+        Columns,
+        Column,
         Mention.extend({
             addAttributes() {
                 return {

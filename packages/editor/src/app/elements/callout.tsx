@@ -1,3 +1,4 @@
+import type { Marked } from "marked";
 import type { Editor } from "@tiptap/core";
 import { Alert, type AlertProps } from "@g4rcez/components";
 import { FireIcon } from "@phosphor-icons/react/dist/csr/Fire";
@@ -61,6 +62,29 @@ export function parseDocusaurusAdmonitions(element: HTMLElement): void {
         closingEl?.remove();
     }
 }
+
+const FENCED_ADMONITION = /^:::(note|tip|info|warning|danger)[ \t]*\n([\s\S]*?)\n:::[ \t]*(?:\n+|$)/;
+
+/**
+ * `:::note` with its text on the following lines, which is how the editor saves a callout. Without blank lines the
+ * fences and the text are one markdown paragraph, so they are read before markdown splits the block into paragraphs.
+ */
+const admonitionExtension = {
+    name: "admonition",
+    level: "block" as const,
+    start: (src: string) => /^:::/m.exec(src)?.index,
+    tokenizer(this: any, src: string) {
+        const match = FENCED_ADMONITION.exec(src);
+        if (!match) {return undefined;}
+        const tokens: Array<{ type: string }> = this.lexer.blockTokens(match[2], []);
+        // A callout holds paragraphs only. Anything else stays text, so that saving does not move it out.
+        if (!tokens.every((token) => ["paragraph", "text", "space"].includes(token.type))) {return undefined;}
+        return { type: "admonition", raw: match[0], kind: match[1], tokens };
+    },
+    renderer(this: any, token: any) {
+        return `<div data-type="callout" data-callout-type="${token.kind}">${this.parser.parse(token.tokens)}</div>\n`;
+    },
+};
 
 const inputRegex = /^\|>(info|danger|success|primary|default|note|tip|important|warning|caution)? \s?(.*)$/;
 
@@ -150,6 +174,9 @@ export const Callout = Node.create<CalloutOptions>({
                     }
                 },
                 parse: {
+                    setup(marked: Marked) {
+                        marked.use({ extensions: [admonitionExtension] });
+                    },
                     updateDOM(this: { editor: Editor }, element: HTMLElement) {
                         parseDocusaurusAdmonitions(element);
                         const parser = ProseMirrorDOMParser.fromSchema(this.editor.schema);
