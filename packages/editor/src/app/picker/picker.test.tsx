@@ -252,6 +252,29 @@ describe("Picker", () => {
         await waitFor(() => expect(mocks.run).toHaveBeenCalledWith("notes", "Gamma", { split: false }));
     });
 
+    it("takes focus back when something outside the dialog grabs it, such as an editor that loads late", async () => {
+        const outside = document.createElement("div");
+        outside.tabIndex = 0;
+        document.body.append(outside);
+        render(<Picker />);
+        input().focus();
+
+        outside.focus();
+
+        await waitFor(() => expect(input()).toHaveFocus());
+        outside.remove();
+    });
+
+    it("lets focus move to a button inside the dialog", async () => {
+        render(<Picker />);
+        input().focus();
+
+        screen.getByRole("button", { name: "tabs" }).focus();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+
+        expect(screen.getByRole("button", { name: "tabs" })).toHaveFocus();
+    });
+
     it("keeps the selected row announced to assistive technology", () => {
         render(<Picker />);
         key({ key: "ArrowDown" });

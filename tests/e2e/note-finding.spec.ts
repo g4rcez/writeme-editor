@@ -54,6 +54,18 @@ test.describe("note content search", () => {
             await expect(page).toHaveURL(noteUrl);
         });
 
+        test("keeps keys in the field when a note editor grabs focus behind it", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Focus kept", "Body");
+            await page.keyboard.press("ControlOrMeta+k");
+            await expect(field(page)).toBeFocused();
+
+            await page.evaluate(() => document.querySelector<HTMLElement>(".ProseMirror")?.focus());
+            await expect(field(page)).toBeFocused();
+            await page.keyboard.type("focus");
+            await expect(field(page)).toHaveValue("focus");
+        });
+
         test("finds a note by a few letters of its title, highlights them, and opens it with Enter", async ({
             cleanPage: page,
         }) => {

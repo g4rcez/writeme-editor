@@ -2,11 +2,11 @@ import { css, Input, Modal } from "@g4rcez/components";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
     type ChangeEvent,
+    type FocusEvent,
     type JSX,
     type KeyboardEvent,
     lazy,
     Suspense,
-    useDeferredValue,
     useEffect,
     useId,
     useMemo,
@@ -55,9 +55,9 @@ export function Picker(): JSX.Element {
     const listRef = useRef<HTMLDivElement>(null);
     const listId = useId();
     const source = PICKER_SOURCES[state.source];
-    const deferredQuery = useDeferredValue(state.query);
-    const items = useMemo(() => (state.open ? source.items(deferredQuery, env) : []), [state.open, source, deferredQuery, env]);
-    const highlight = state.source === "notes" || state.source === "recent" ? parseFilterWords(deferredQuery).text : deferredQuery;
+    // Not deferred: Enter or Alt+F pressed right after typing must act on the list for what was typed.
+    const items = useMemo(() => (state.open ? source.items(state.query, env) : []), [state.open, source, state.query, env]);
+    const highlight = state.source === "notes" || state.source === "recent" ? parseFilterWords(state.query).text : state.query;
     const [selected, setSelected] = useState(0);
     const [marked, setMarked] = useState<ReadonlyArray<Note>>([]);
     const index = Math.max(0, Math.min(selected, items.length - 1));
@@ -106,11 +106,20 @@ export function Picker(): JSX.Element {
         move(1);
     };
 
-    // The row goes back to the top when the user types, not when the deferred search catches up: a key pressed in
-    // between, such as Tab to mark, would otherwise act on a row that is about to change.
+    // The row goes back to the top as the user types, in the same update as the new list.
     const onQueryChange = (event: ChangeEvent<HTMLInputElement>): void => {
         setSelected(0);
         pickerDispatch.setQuery(event.target.value);
+    };
+
+    // A note editor that finishes loading focuses itself, even behind an open dialog. Keys typed after that would
+    // go to the note, so focus comes back to the field. Moving to something inside the dialog is fine.
+    const keepFocus = (event: FocusEvent<HTMLInputElement>): void => {
+        const next = event.relatedTarget;
+        if (next instanceof Node && event.currentTarget.closest('[role="dialog"]')?.contains(next)) {return;}
+        requestAnimationFrame(() => {
+            if (usePickerStore.getState().open) {inputRef.current?.focus();}
+        });
     };
 
     const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
@@ -211,6 +220,7 @@ export function Picker(): JSX.Element {
                         aria-label={`Search ${source.label.toLowerCase()}`}
                         placeholder={source.placeholder}
                         aria-activedescendant={current ? `${listId}-${index}` : undefined}
+                        onBlur={keepFocus}
                         onKeyDown={onKeyDown}
                         onChange={onQueryChange}
                     />

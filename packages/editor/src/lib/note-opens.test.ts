@@ -21,13 +21,17 @@ describe("note opens", () => {
     });
 
     it("keeps only the notes opened most recently", () => {
-        for (let index = 0; index < 2005; index++) {recordNoteOpen("ws", `n${index}`, index);}
+        const stored = Object.fromEntries(Array.from({ length: 2000 }, (_, index) => [`n${index}`, { count: 1, last: index }]));
+        localStorage.setItem(noteOpensKey("ws"), JSON.stringify(stored));
+
+        for (let index = 2000; index < 2005; index++) {recordNoteOpen("ws", `n${index}`, index);}
 
         const opens = readNoteOpens("ws");
-
         expect(Object.keys(opens)).toHaveLength(2000);
         expect(opens.n2004).toBeDefined();
         expect(opens.n0).toBeUndefined();
+        expect(opens.n4).toBeUndefined();
+        expect(opens.n5).toBeDefined();
     });
 
     it("starts again from stored data that is damaged", () => {
