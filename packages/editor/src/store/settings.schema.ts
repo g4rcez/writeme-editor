@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { LOCAL_WHISPER_ENDPOINT, LOCAL_WHISPER_MODEL } from "@/lib/meeting-models";
+import { PROPERTY_TYPES } from "@/lib/properties";
 
 export const SettingsSchema = z.preprocess(
     (input) => {
@@ -81,6 +82,9 @@ export const SettingsSchema = z.preprocess(
         mathNoteShortcut: z.string().default("CommandOrControl+Alt+M"),
         floatingEditorShortcut: z.string().default("CommandOrControl+Alt+P"),
         mathNoteId: z.string().nullable().default(null),
+        propertyTypes: z
+            .record(z.string(), z.object({ type: z.enum(PROPERTY_TYPES), options: z.array(z.string()).default([]) }))
+            .default({}),
         trashRetentionDays: z.union([z.literal(7), z.literal(10), z.literal(30), z.literal("never")]).default(10),
     }),
 );

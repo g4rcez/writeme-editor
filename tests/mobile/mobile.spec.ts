@@ -282,8 +282,11 @@ test("opens a note that starts with frontmatter and stays responsive", async ({ 
     const editor = page.locator(".ProseMirror").first();
     await expect(editor).toContainText("Text under the metadata.");
     // A React mount read as typing used to add paragraphs without end.
-    await expect.poll(() => editor.locator("p").count()).toBeLessThan(4);
+    // Direct children only: the inputs of the properties form carry their own paragraphs.
+    await expect.poll(() => editor.locator(":scope > p").count()).toBeLessThan(4);
+    await expect(editor.getByLabel("status value")).toHaveValue("inbox");
     // The metadata itself still takes typing.
+    await editor.getByRole("button", { name: "Source" }).click();
     const yaml = editor.locator("[data-node-view-content-react]").first();
     await yaml.click();
     await page.keyboard.insertText("ed");
