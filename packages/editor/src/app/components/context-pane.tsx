@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { extractCompletionTags } from "@/app/extensions/editor-completion-data";
 import type { Note } from "@/store/note";
 import { Dates } from "@/lib/dates";
-import { formatNoteHref, formatNoteMention } from "@/lib/markdown-links";
+import { formatNoteMention } from "@/lib/markdown-links";
 import { markdownLineToPlainText } from "@/lib/markdown-text";
 import { isElectron } from "@/lib/is-electron";
 import { joinImportPath } from "@/lib/obsidian-import";
@@ -24,8 +24,9 @@ import {
   resolveNoteLinks,
   type WorkspaceFileReference,
 } from "@/lib/note-links";
-import { parseObsidianLink, formatObsidianLink } from "@/lib/obsidian-links";
 import { useNoteContents } from "@/lib/note-contents";
+import { replacementForReference } from "@/lib/note-connections";
+import { getWorkspaceFileStatus, type WorkspaceFileStatus, workspaceFileStatusKey } from "@/lib/workspace-file-status";
 
 type OutlineHeading = {
   id: string;
@@ -42,30 +43,11 @@ type ContextPaneProps = {
   onClose: () => void;
 };
 
-type WorkspaceFileStatus = "checking" | "available" | "missing" | "outside-workspace" | "unavailable";
 type WorkspaceFileReferenceEntry = {
   reference: WorkspaceFileReference;
   status: WorkspaceFileStatus;
   note: Note | null;
 };
-
-function workspaceFileStatusKey(directory: string | null, path: string): string {
-  return `${directory ?? ""}\u0000${path}`;
-}
-
-function getWorkspaceFileStatus(result: unknown): WorkspaceFileStatus {
-  if (
-    result &&
-    typeof result === "object" &&
-    "success" in result &&
-    result.success === true &&
-    "exists" in result &&
-    typeof result.exists === "boolean"
-  ) {
-    return result.exists ? "available" : "missing";
-  }
-  return "unavailable";
-}
 
 function readOutline(): Array<OutlineHeading> {
   const container = document.getElementById("main-scroll-container") ?? document.body;
@@ -300,18 +282,7 @@ export function ContextPane({ note, notes, workspaceDirectory, open, onClose }: 
     reference: (typeof unresolvedLinks)[number]["reference"],
     target: Note,
   ): Promise<void> => {
-    const parsed = parseObsidianLink(reference.raw);
-    const replacement =
-      reference.kind === "id"
-        ? reference.markdown
-          ? `[${reference.markdown.label}](${formatNoteHref(target.id, reference.subpath)}${reference.markdown.title ? ` "${reference.markdown.title.replaceAll("\\", String.raw`\\`).replaceAll('"', String.raw`\"`)}"` : ""})`
-          : formatNoteMention(target.id, reference.label, reference.subpath)
-        : formatObsidianLink({
-          target: target.id,
-          embed: parsed?.embed,
-          subpath: parsed?.subpath,
-          alias: parsed?.alias ?? parsed?.display ?? reference.target,
-        });
+    const replacement = replacementForReference(reference, target);
     await applyRepair({ source: note, target, from: reference.from, to: reference.to, replacement });
   };
   const repairSections = (

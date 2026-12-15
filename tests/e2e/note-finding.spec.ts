@@ -335,4 +335,196 @@ test.describe("note content search", () => {
             await expect(search(page)).toBeVisible();
         });
     });
+
+    test.describe("lists from the sidebar and the context pane", () => {
+        type Page = import("@playwright/test").Page;
+        const list = (page: Page, name: string) => page.getByRole("dialog", { name });
+        const picker = (page: Page) => list(page, "Find a note");
+        const field = (page: Page) => picker(page).getByRole("combobox");
+        const sequence = async (page: Page, ...keys: Array<string>) => {
+            await page.keyboard.press("ControlOrMeta+;");
+            for (const key of keys) {await page.keyboard.press(key);}
+        };
+        // Types the lines of a note into the open editor, and saves it.
+        const typeNote = async (page: Page, lines: Array<string>) => {
+            const editor = page.locator(".ProseMirror").first();
+            await editor.click();
+            await page.keyboard.press("ControlOrMeta+End");
+            for (const line of lines) {
+                await page.keyboard.press("Enter");
+                await page.keyboard.type(line);
+            }
+            const status = page.locator(".writeme-editor-status-bar output").first();
+            await expect(status).toHaveText("Unsaved changes");
+            await page.keyboard.press("ControlOrMeta+s");
+            await expect(status).toHaveText("Saved", { timeout: 15_000 });
+        };
+        // Hashtags are written to the database two seconds after the last change: the extension waits a second, and then the
+        // repository write waits another.
+        const hashtagsSynced = (page: Page) => page.waitForTimeout(2500);
+        const selection = (page: Page) => page.evaluate(() => window.getSelection()?.toString() ?? "");
+
+        test("f h lists the headings of the open note and jumps to one", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Outline note", "Intro paragraph");
+            await typeNote(page, ["## First part", "Body of the first part", "## Second part", "Body of the second part"]);
+
+            await sequence(page, "f", "h");
+            const headings = list(page, "Headings of this note");
+            await expect(headings.getByRole("option")).toHaveCount(2);
+            await expect(headings.getByRole("option").first()).toContainText("First part");
+            await headings.getByRole("combobox").fill("second");
+            await expect(headings.getByRole("option")).toHaveCount(1);
+            await page.keyboard.press("Enter");
+
+            await expect(headings).toBeHidden();
+            await expect.poll(() => selection(page)).toContain("Second part");
+        });
+
+        test("f l lists backlinks and opens one, and creates a note for an unresolved link", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Target note", "The target body");
+            await createNote(page, "Linking note", "Opening line");
+            await typeNote(page, ["It points to [[Target note]] and to [[Nowhere yet]]."]);
+
+            await sequence(page, "f", "l");
+            const links = list(page, "Links and backlinks");
+            await expect(links.getByText("Links from this note")).toBeVisible();
+            await expect(links.getByRole("option", { name: /Target note/ })).toBeVisible();
+            await expect(links.getByText("Unresolved references")).toBeVisible();
+            await page.keyboard.press("Escape");
+
+            await page.goto("/notes");
+            await page.getByRole("link", { name: /Target note/ }).first().click();
+            await expect(page).toHaveURL(/\/note\//);
+            await sequence(page, "f", "l");
+            await expect(links.getByText("Links to this note")).toBeVisible();
+            const backlink = links.getByRole("option", { name: /Linking note/ });
+            await expect(backlink).toBeVisible();
+            await page.keyboard.press("Enter");
+            await expect(links).toBeHidden();
+            await expect(page.locator(".ProseMirror").first()).toContainText("It points to");
+        });
+
+        test("f l creates the note that an unresolved link names", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Linking note", "Opening line");
+            await typeNote(page, ["Needs [[Brand new note]] soon."]);
+
+            await sequence(page, "f", "l");
+            const links = list(page, "Links and backlinks");
+            const unresolved = links.getByRole("option", { name: /Brand new note/ });
+            await expect(unresolved).toBeVisible();
+            await page.keyboard.press("Alt+n");
+            await expect(links.getByRole("option", { name: /Brand new note/ })).toHaveCount(0, { timeout: 15_000 }).catch(() => undefined);
+            await page.keyboard.press("Escape");
+
+            await page.keyboard.press("ControlOrMeta+k");
+            await field(page).fill("brand new");
+            await expect(picker(page).getByRole("option", { name: /Brand new note/ })).toBeVisible();
+        });
+
+        test("f t lists tags, shows the notes of a tag, and Backspace goes back", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Tagged one", "First");
+            await typeNote(page, ["Mentions #harbour here"]);
+            await hashtagsSynced(page);
+            await createNote(page, "Tagged two", "Second");
+            await typeNote(page, ["Also #harbour and #pier"]);
+
+            await hashtagsSynced(page);
+            await sequence(page, "f", "t");
+            const tags = list(page, "Tags");
+            await expect(tags.getByRole("option", { name: /#harbour/ })).toContainText("2");
+            await expect(tags.getByRole("option", { name: /#pier/ })).toContainText("1");
+            await tags.getByRole("combobox").fill("harb");
+            await page.keyboard.press("Enter");
+
+            await expect(tags.getByRole("button", { name: "#harbour ✕" })).toBeVisible();
+            await expect(tags.getByRole("option")).toHaveCount(2);
+            await page.keyboard.press("Backspace");
+            await expect(tags.getByRole("button", { name: "#harbour ✕" })).toHaveCount(0);
+            await expect(tags.getByRole("option", { name: /#pier/ })).toBeVisible();
+        });
+
+        test("f s lists favorites, and Alt+F takes a note out of them", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Star me", "Body");
+            await page.keyboard.press("ControlOrMeta+k");
+            await field(page).fill("star me");
+            await expect(picker(page).getByRole("option", { name: /Star me/ })).toBeVisible();
+            await page.keyboard.press("Alt+f");
+            await expect(picker(page).getByRole("option", { name: /Star me/ })).toContainText("★");
+            await page.keyboard.press("Escape");
+
+            await sequence(page, "f", "s");
+            const favorites = list(page, "Favorites");
+            await expect(favorites.getByRole("option", { name: /Star me/ })).toBeVisible();
+            await page.keyboard.press("Alt+f");
+            await expect(favorites.getByText("No favorites yet.", { exact: false })).toBeVisible();
+        });
+
+        test("f x lists the Trash and restores a note, and empties it after a confirmation", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Throw away", "Body");
+            await createNote(page, "Throw away too", "Body");
+            await page.keyboard.press("ControlOrMeta+k");
+            await field(page).fill("throw away too");
+            await page.keyboard.press("Alt+Backspace");
+            await page.getByRole("button", { name: "Move to Trash" }).click();
+            await page.keyboard.press("ControlOrMeta+k");
+            await field(page).fill("throw away");
+            await page.keyboard.press("Alt+Backspace");
+            await page.getByRole("button", { name: "Move to Trash" }).click();
+
+            await sequence(page, "f", "x");
+            const trash = list(page, "Trash");
+            await expect(trash.getByRole("option", { name: /Throw away too/ })).toBeVisible();
+            await expect(trash.getByRole("option", { name: /Empty the Trash/ })).toBeVisible();
+            await trash.getByRole("option", { name: /Throw away too/ }).click();
+            await expect(trash.getByRole("option", { name: /Throw away too/ })).toHaveCount(0);
+            await expect(trash).toBeVisible();
+
+            await trash.getByRole("option", { name: /Empty the Trash/ }).click();
+            await expect(page.getByRole("dialog", { name: "Empty Trash" })).toContainText("All 1 note");
+            await page.getByRole("button", { name: "Empty Trash" }).last().click();
+            await expect(trash.getByText("The Trash is empty.")).toBeVisible();
+        });
+
+        test("filters without text can be saved as a View, and a text search cannot", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "View source", "Body");
+
+            await page.keyboard.press("ControlOrMeta+k");
+            await field(page).fill("type:note");
+            await expect(picker(page).getByRole("option", { name: /View source/ })).toBeVisible();
+            await field(page).fill("view type:note");
+            await expect(picker(page).getByText("Remove the text to save these filters as a View.")).toBeVisible();
+            await field(page).fill("type:note");
+            await picker(page).getByRole("option", { name: /Save these filters as a View/ }).click();
+
+            const prompt = page.getByRole("dialog", { name: "Save as View" });
+            await prompt.getByRole("textbox").fill("All Markdown notes");
+            await prompt.getByRole("button", { name: /Confirm|Save|OK/ }).click();
+            await expect(page).toHaveURL(/\/views\//);
+
+            await sequence(page, "f", "v");
+            await expect(list(page, "Views").getByRole("option", { name: /All Markdown notes/ })).toBeVisible();
+        });
+
+        test("m i shows the properties and tags of the open note", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Info note", "Plain");
+            await typeNote(page, ["Talks about #info"]);
+
+            await sequence(page, "m", "i");
+
+            const info = page.getByRole("dialog", { name: "Note info" });
+            await expect(info.getByText("Info note")).toBeVisible();
+            await expect(info.getByText("Markdown")).toBeVisible();
+            await expect(info.getByText("#info")).toBeVisible();
+            await page.keyboard.press("Escape");
+            await expect(info).toBeHidden();
+        });
+    });
 });

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     trash: vi.fn(),
     env: null as unknown,
     stream: vi.fn(),
+    action: vi.fn(),
 }));
 
 vi.mock("@g4rcez/components", () => ({
@@ -30,7 +31,9 @@ vi.mock("@tanstack/react-virtual", () => ({
             Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * 52, size: 52 })),
     }),
 }));
-vi.mock("./use-picker-env", () => ({ usePickerEnv: () => mocks.env }));
+vi.mock("./use-picker-env", () => ({
+    usePickerEnv: (_open: boolean, _source: string, scope: unknown) => ({ ...(mocks.env as object), scope }),
+}));
 vi.mock("./open-note", () => ({
     openNotes: mocks.openNotes,
     openNote: vi.fn(),
@@ -83,11 +86,42 @@ vi.mock("./sources", async () => {
             publish({ items: lines, status: query ? "done" : "idle", summary: { lines: lines.length - 1, notes: 1 } });
         },
     };
+    const listed = {
+        id: "tags",
+        label: "tags",
+        dialogName: "Tags",
+        placeholder: "tags placeholder",
+        empty: () => "No tags here.",
+        items: (query: string, env: { scope: { id: string } | null }) => {
+            if (env.scope) {
+                return [{ id: "n1", title: `Note of ${env.scope.id}`, note: note("Tagged"), run: (options: unknown) => mocks.run("tags", "note", options) }];
+            }
+            const tags = [
+                {
+                    id: "tag:work",
+                    title: "#work",
+                    enter: { kind: "tag", id: "work", label: "#work" },
+                    actions: [{ id: "page", label: "open the tag page", code: "KeyO", key: "Alt+O", run: () => mocks.action("page") }],
+                    run: () => mocks.run("tags", "page", {}),
+                },
+                {
+                    id: "tag:kept",
+                    title: "#kept",
+                    keepOpen: true,
+                    actions: [],
+                    run: () => mocks.run("tags", "kept", {}),
+                },
+            ];
+            return tags.filter((item) => item.title.includes(query));
+        },
+    };
     return {
-        PICKER_SOURCE_ORDER: ["notes", "text", "recent", "tabs", "commands"],
+        PICKER_SOURCE_ORDER: ["notes", "text", "recent", "tabs", "commands", "tags"],
+        PICKER_TAB_SOURCES: ["notes", "text", "recent", "tabs", "commands"],
         PICKER_SOURCES: {
             notes: make("notes", ["Alpha", "Beta", "Gamma"]),
             text: grouped,
+            tags: listed,
             recent: make("recent", ["Recent one"]),
             tabs: make("tabs", ["Tab one"]),
             commands: make("commands", ["Do something"]),
@@ -234,7 +268,7 @@ describe("Picker", () => {
         key({ key: "ArrowLeft", altKey: true });
         key({ key: "ArrowLeft", altKey: true });
         key({ key: "ArrowLeft", altKey: true });
-        expect(usePickerStore.getState().source).toBe("commands");
+        expect(usePickerStore.getState().source).toBe("tags");
         fireEvent.click(screen.getByRole("button", { name: "tabs" }));
         expect(usePickerStore.getState().source).toBe("tabs");
         expect(screen.getByRole("button", { name: "tabs" })).toHaveAttribute("aria-pressed", "true");
@@ -362,6 +396,90 @@ describe("Picker", () => {
         render(<Picker />);
 
         expect(screen.queryByRole("button", { name: "Match case" })).toBeNull();
+    });
+
+    describe("a list with lists inside, and items with actions of their own", () => {
+        beforeEach(() => {
+            act(() => pickerDispatch.open("tags"));
+        });
+
+        it("opens the list of an item with Enter instead of running it, and shows where it is", () => {
+            render(<Picker />);
+
+            key({ key: "Enter" });
+
+            expect(mocks.run).not.toHaveBeenCalled();
+            expect(usePickerStore.getState().scope).toEqual({ kind: "tag", id: "work", label: "#work" });
+            expect(usePickerStore.getState().open).toBe(true);
+            expect(screen.getByText("Note of work")).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "#work ✕" })).toBeInTheDocument();
+        });
+
+        it("goes back with Backspace on an empty search, but not while there is text", () => {
+            act(() => pickerDispatch.enterScope({ kind: "tag", id: "work", label: "#work" }));
+            render(<Picker />);
+
+            fireEvent.change(input(), { target: { value: "no" } });
+            key({ key: "Backspace" });
+            expect(usePickerStore.getState().scope).not.toBeNull();
+
+            fireEvent.change(input(), { target: { value: "" } });
+            key({ key: "Backspace" });
+            expect(usePickerStore.getState().scope).toBeNull();
+        });
+
+        it("goes back when the chip is clicked", () => {
+            act(() => pickerDispatch.enterScope({ kind: "tag", id: "work", label: "#work" }));
+            render(<Picker />);
+
+            fireEvent.click(screen.getByRole("button", { name: "#work ✕" }));
+
+            expect(usePickerStore.getState().scope).toBeNull();
+        });
+
+        it("runs the action on its key, lists the actions in the footer, and leaves the note actions out", () => {
+            render(<Picker />);
+
+            expect(screen.getByText("open the tag page")).toBeInTheDocument();
+            fireEvent.keyDown(input(), { key: "o", code: "KeyO", altKey: true });
+            expect(mocks.action).toHaveBeenCalledWith("page");
+            expect(screen.queryByText("rename")).toBeNull();
+        });
+
+        it("keeps the picker open for an item that is worked through", () => {
+            render(<Picker />);
+            key({ key: "ArrowDown" });
+
+            key({ key: "Enter" });
+
+            expect(mocks.run).toHaveBeenCalledWith("tags", "kept", {});
+            expect(usePickerStore.getState().open).toBe(true);
+        });
+
+        it("says what the list is for when it is empty", () => {
+            render(<Picker />);
+
+            fireEvent.change(input(), { target: { value: "zzz" } });
+
+            expect(screen.getByText("No tags here.")).toBeInTheDocument();
+        });
+
+        it("shows a list that has no button of its own as one more tab", () => {
+            render(<Picker />);
+
+            expect(screen.getByRole("button", { name: "tags" })).toHaveAttribute("aria-pressed", "true");
+        });
+
+        it("goes to the first list of the others when the lists go around", () => {
+            act(() => pickerDispatch.setSource("commands"));
+            render(<Picker />);
+
+            key({ key: "ArrowRight", altKey: true });
+
+            expect(usePickerStore.getState().source).toBe("tags");
+            key({ key: "ArrowRight", altKey: true });
+            expect(usePickerStore.getState().source).toBe("notes");
+        });
     });
 
     it("keeps the selected row announced to assistive technology", () => {

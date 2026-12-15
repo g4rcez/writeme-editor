@@ -71,6 +71,15 @@ function shareCurrentNote(): void {
 
 export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
     {
+        id: "note.info",
+        title: "Note info",
+        description: "Show the properties and tags of the open note.",
+        group: "Notes",
+        sequence: "m i",
+        when: () => globalState().note !== null,
+        run: () => globalDispatch.setNoteInfoDialog(true),
+    },
+    {
         id: "notes.open-today",
         title: "Open today's note",
         description: "Open the quick note of today, or create it.",

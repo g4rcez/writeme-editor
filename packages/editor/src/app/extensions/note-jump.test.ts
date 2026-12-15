@@ -106,6 +106,15 @@ describe("findJumpRange", () => {
         expect(textOf(document, findJumpRange(document, target("Ask @ana about the milk run", "milk")))).toBe("milk");
     });
 
+    it("finds a match that has Markdown marks in it by its plain text", () => {
+        const document = doc("Two bold ideas");
+        const line = "## Two **bold** ideas";
+
+        const range = findJumpRange(document, { ...target(line, "Two"), start: 3, end: line.length });
+
+        expect(textOf(document, range)).toBe("Two bold ideas");
+    });
+
     it("finds nothing when the text is not there, or there is no match text", () => {
         const document = doc("nothing here");
 

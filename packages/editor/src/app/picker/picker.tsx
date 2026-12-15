@@ -22,7 +22,7 @@ import { Highlight } from "./highlight";
 import { renameNoteWithPrompt, toggleNoteFavorite, trashNoteWithConfirm } from "./note-actions";
 import { openNotes } from "./open-note";
 import { pickerDispatch, usePickerStore } from "./picker-store";
-import { PICKER_SOURCE_ORDER, PICKER_SOURCES } from "./sources";
+import { PICKER_SOURCE_ORDER, PICKER_SOURCES, PICKER_TAB_SOURCES } from "./sources";
 import type { PickerEnv, PickerItem, PickerSource, StreamUpdate } from "./types";
 import { usePickerEnv } from "./use-picker-env";
 
@@ -138,7 +138,7 @@ function TextSearchBar({
  */
 export function Picker(): JSX.Element {
     const [state] = usePickerStore();
-    const env = usePickerEnv(state.open);
+    const env = usePickerEnv(state.open, state.source, state.scope, state.refresh);
     const { navigate } = env.commandContext;
     const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -153,6 +153,8 @@ export function Picker(): JSX.Element {
     );
     const items = source.stream ? streamed.items : syncItems;
     const highlight = state.source === "notes" || state.source === "recent" ? parseFilterWords(state.query).text : state.query;
+    // A list without a button of its own shows as one more tab while it is open.
+    const tabSources = PICKER_TAB_SOURCES.includes(state.source) ? PICKER_TAB_SOURCES : [...PICKER_TAB_SOURCES, state.source];
     const [selected, setSelected] = useState(0);
     const [marked, setMarked] = useState<ReadonlyArray<Note>>([]);
     const index = selectableIndex(items, Math.max(0, Math.min(selected, items.length - 1)), 1);
@@ -191,6 +193,15 @@ export function Picker(): JSX.Element {
         if (next) {pickerDispatch.setSource(next);}
     };
     const open = (item: PickerItem, split: boolean): void => {
+        if (item.header) {return;}
+        if (item.enter) {
+            pickerDispatch.enterScope(item.enter);
+            return;
+        }
+        if (item.keepOpen) {
+            void item.run({ split });
+            return;
+        }
         pickerDispatch.close();
         if (!split && marked.length > 0) {
             void openNotes(marked.map((note) => note.id), navigate);
@@ -255,12 +266,18 @@ export function Picker(): JSX.Element {
         } else if (alt && event.key === "ArrowLeft") {
             handled();
             cycleSource(-1);
+        } else if (event.key === "Backspace" && !alt && state.query === "" && state.scope) {
+            handled();
+            pickerDispatch.leaveScope();
+        } else if (alt && current?.actions?.some((action) => action.code === event.code)) {
+            handled();
+            void current.actions.find((action) => action.code === event.code)?.run();
         } else if (alt && source.stream && (event.code === "KeyC" || event.code === "KeyW" || event.code === "KeyE")) {
             handled();
             pickerDispatch.toggleTextOption(
                 event.code === "KeyC" ? "caseSensitive" : event.code === "KeyW" ? "wholeWord" : "regex",
             );
-        } else if (alt && current?.note) {
+        } else if (alt && current?.note && !current.actions) {
             const note = current.note;
             if (event.code === "KeyF") {
                 handled();
@@ -293,8 +310,8 @@ export function Picker(): JSX.Element {
             {/* The dialog stops at 560px or 75vh, whichever is less, and has its own padding: the picker must be shorter. */}
             <div className="flex h-[min(64vh,31rem)] min-h-72 flex-col">
                 <div className="shrink-0 border-b border-floating-border p-3">
-                    <div role="group" aria-label="Search in" className="mb-2 flex flex-wrap gap-1">
-                        {PICKER_SOURCE_ORDER.map((id) => (
+                    <div role="group" aria-label="Search in" className="mb-2 flex flex-wrap items-center gap-1">
+                        {tabSources.map((id) => (
                             <button
                                 key={id}
                                 type="button"
@@ -314,6 +331,19 @@ export function Picker(): JSX.Element {
                             </button>
                         ))}
                     </div>
+                    {state.scope ? (
+                        <button
+                            type="button"
+                            title="Back to the whole list (Backspace on an empty search)"
+                            onClick={() => {
+                                pickerDispatch.leaveScope();
+                                inputRef.current?.focus();
+                            }}
+                            className="mb-2 mr-1 rounded bg-muted px-2 py-0.5 text-xs text-foreground"
+                        >
+                            {state.scope.label} ✕
+                        </button>
+                    ) : null}
                     <Input
                         hiddenLabel
                         ref={inputRef}
@@ -350,7 +380,11 @@ export function Picker(): JSX.Element {
                         className="min-w-0 flex-1 overflow-y-auto"
                     >
                         {items.length === 0 ? (
-                            <p className="px-4 py-6 text-sm text-muted-foreground">Nothing matches.</p>
+                            source.stream ? null : (
+                                <p className="px-4 py-6 text-sm text-muted-foreground">
+                                    {source.empty?.(state.query, env) ?? "Nothing matches."}
+                                </p>
+                            )
                         ) : (
                             <div style={{ height: virtualizer.getTotalSize() }} className="relative w-full">
                                 {virtualizer.getVirtualItems().map((row) => {
@@ -381,7 +415,11 @@ export function Picker(): JSX.Element {
                                             key={item.id}
                                             id={`${listId}-${row.index}`}
                                             aria-selected={isSelected}
-                                            style={{ height: row.size, transform: `translateY(${row.start}px)` }}
+                                            style={{
+                                                height: row.size,
+                                                transform: `translateY(${row.start}px)`,
+                                                paddingLeft: item.indent ? 16 + item.indent * 14 : undefined,
+                                            }}
                                             onClick={() => open(item, false)}
                                             onMouseMove={() => !isSelected && setSelected(row.index)}
                                             className={css(
@@ -438,10 +476,22 @@ export function Picker(): JSX.Element {
                     <span>
                         <Key>{mapShortcutOS("Alt+←")}</Key> <Key>{mapShortcutOS("Alt+→")}</Key> list
                     </span>
-                    {current?.note ? (
+                    {current?.actions
+                        ? current.actions.map((action) => (
+                              <span key={action.id}>
+                                  <Key>{mapShortcutOS(action.key)}</Key> {action.label}
+                              </span>
+                          ))
+                        : null}
+                    {current?.note && !current.actions ? (
                         <span>
-                            <Key>{mapShortcutOS("Alt+F")}</Key> favorite <Key>{mapShortcutOS("Alt+R")}</Key> rename{" "}
-                            <Key>{mapShortcutOS("Alt+⌫")}</Key> trash
+                            <Key>{mapShortcutOS("Alt+F")}</Key> {current.note.favorite ? "unstar" : "star"}{" "}
+                            <Key>{mapShortcutOS("Alt+R")}</Key> rename <Key>{mapShortcutOS("Alt+⌫")}</Key> trash
+                        </span>
+                    ) : null}
+                    {current?.enter ? (
+                        <span>
+                            <Key>Enter</Key> opens the list
                         </span>
                     ) : null}
                     <span>

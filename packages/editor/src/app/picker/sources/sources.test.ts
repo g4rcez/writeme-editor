@@ -102,9 +102,20 @@ describe("notes source", () => {
     it("applies filter words before matching", () => {
         const notes = [note("Plan one", { tags: ["work"] }), note("Plan two", { tags: ["home"] })];
 
-        expect(titles(notesSource.items("plan tag:work", env({ notes })))).toEqual(["Plan one"]);
-        expect(titles(notesSource.items("tag:home", env({ notes })))).toEqual(["Plan two"]);
-        expect(titles(notesSource.items("type:task", env({ notes })))).toEqual([]);
+        const lines = (query: string) => notesSource.items(query, env({ notes })).filter((item) => !item.header && item.id !== "save-view");
+        expect(titles(lines("plan tag:work"))).toEqual(["Plan one"]);
+        expect(titles(lines("tag:home"))).toEqual(["Plan two"]);
+        expect(titles(lines("type:task"))).toEqual([]);
+    });
+
+    it("offers to save filters as a View, but not a search for text", () => {
+        const notes = [note("Plan one", { tags: ["work"] })];
+
+        expect(notesSource.items("tag:work", env({ notes }))[0]).toMatchObject({ id: "save-view", title: "Save these filters as a View…" });
+        expect(notesSource.items("plan tag:work", env({ notes }))[0]).toMatchObject({ id: "save-view-blocked", header: true });
+        expect(notesSource.items("nothing tag:work", env({ notes })).some((item) => item.header)).toBe(false);
+        expect(notesSource.items("plan", env({ notes })).some((item) => item.id.startsWith("save-view"))).toBe(false);
+        expect(notesSource.items("", env({ notes })).some((item) => item.id.startsWith("save-view"))).toBe(false);
     });
 
     it("offers today's note only to a search that could mean it", () => {

@@ -80,7 +80,7 @@ test.describe("key sequences", () => {
         await page.reload({ waitUntil: "domcontentloaded" });
         await expect(page.getByRole("textbox", { name: "Sequence for Calendar" })).toHaveValue("x c");
 
-        await page.getByRole("textbox", { name: "Sequence for Views" }).click();
+        await page.getByRole("textbox", { name: "Sequence for Saved Views" }).click();
         await page.keyboard.press(chord);
         await page.keyboard.press("x");
         await page.keyboard.press("c");
@@ -96,7 +96,7 @@ test.describe("key sequences", () => {
 
     test("report a key that another command already uses", async ({ cleanPage: page }) => {
         await page.goto("/settings/shortcuts", { waitUntil: "domcontentloaded" });
-        const views = page.getByRole("textbox", { name: "Sequence for Views" });
+        const views = page.getByRole("textbox", { name: "Sequence for Saved Views" });
         await expect(views).toHaveValue("f v");
 
         await views.fill("g c");
@@ -104,7 +104,7 @@ test.describe("key sequences", () => {
 
         await expect(page.getByRole("alert").filter({ hasText: "Already used by Calendar" })).toBeVisible();
         await page.reload({ waitUntil: "domcontentloaded" });
-        await expect(page.getByRole("textbox", { name: "Sequence for Views" })).toHaveValue("f v");
+        await expect(page.getByRole("textbox", { name: "Sequence for Saved Views" })).toHaveValue("f v");
     });
 
     test("record a new shortcut and use it", async ({ cleanPage: page }) => {
@@ -116,7 +116,7 @@ test.describe("key sequences", () => {
         await expect(page.getByRole("button", { name: "Shortcut for Calendar" })).toContainText("J");
         await expect(page.getByRole("button", { name: "Reset the keys of Calendar" })).toBeVisible();
 
-        await page.getByRole("textbox", { name: "Sequence for Views" }).click();
+        await page.getByRole("textbox", { name: "Sequence for Saved Views" }).click();
         await page.keyboard.press("Alt+j");
         await expect(page).toHaveURL(/\/calendar/);
 

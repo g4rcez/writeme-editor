@@ -40,12 +40,22 @@ export function findJumpRange(doc: ProseNode, target: NoteJumpTarget): JumpRange
     const needle = compare(matchText);
     const wanted = plainMarkdownLine(target.lineText, target.caseSensitive);
 
-    const all: Array<JumpRange & { block: Block }> = [];
-    for (const block of textBlocks(doc)) {
-        const haystack = compare(block.text);
-        for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + needle.length)) {
-            all.push({ block, from: block.start + at, to: block.start + at + needle.length });
+    const blocks = textBlocks(doc);
+    const occurrences = (text: string): Array<JumpRange & { block: Block }> => {
+        const found: Array<JumpRange & { block: Block }> = [];
+        for (const block of blocks) {
+            const haystack = compare(block.text);
+            for (let at = haystack.indexOf(text); at !== -1; at = haystack.indexOf(text, at + text.length)) {
+                found.push({ block, from: block.start + at, to: block.start + at + text.length });
+            }
         }
+        return found;
+    };
+    let all = occurrences(needle);
+    // Marks in the match, such as the bold in a heading, are not in the formatted text.
+    if (all.length === 0) {
+        const plain = compare(plainMarkdownLine(matchText, target.caseSensitive));
+        all = plain && plain !== needle ? occurrences(plain) : [];
     }
     if (all.length === 0) {return null;}
 

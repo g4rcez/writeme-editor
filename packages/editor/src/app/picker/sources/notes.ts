@@ -1,8 +1,11 @@
-import { hasFilterWords, matchesFilterWords, parseFilterWords } from "@/lib/note-filter-words";
+import { type FilterWords, hasFilterWords, matchesFilterWords, parseFilterWords } from "@/lib/note-filter-words";
 import { noteOpenScore } from "@/lib/note-opens";
 import { fzfScore } from "@/lib/note-search";
 import type { Note } from "@/store/note";
+import { saveAsViewBlocker, saveFilterWordsAsView } from "@/lib/save-view";
+import { uiDispatch } from "@/store/ui.store";
 import { openTodayNote } from "../open-note";
+import { reportFailure } from "./notify";
 import type { PickerEnv, PickerItem, PickerSource } from "../types";
 import { isListedNote, noteItem } from "./note-items";
 
@@ -44,6 +47,33 @@ export function rankNotes(notes: ReadonlyArray<Note>, text: string, env: Pick<Pi
 
 const TODAY = "today";
 
+/** A search made only of filter words can be saved as a View. A search for text cannot, and the list says so. */
+function saveAsViewItems(words: FilterWords, env: PickerEnv): Array<PickerItem> {
+    if (!hasFilterWords(words)) {return [];}
+    if (saveAsViewBlocker(words)) {
+        return [{ id: "save-view-blocked", header: true, title: "Remove the text to save these filters as a View.", run: () => undefined }];
+    }
+    return [
+        {
+            id: "save-view",
+            title: "Save these filters as a View…",
+            tag: "View",
+            run: () =>
+                uiDispatch.setPrompt({
+                    open: true,
+                    title: "Save as View",
+                    initialValue: "",
+                    placeholder: "Name of the View",
+                    onConfirm: (title) => {
+                        saveFilterWordsAsView(title, words)
+                            .then((view) => env.commandContext.navigate(`/views/${view.id}`))
+                            .catch((error: unknown) => reportFailure(error, "Could not save this View. Check storage and try again."));
+                    },
+                }),
+        },
+    ];
+}
+
 export const notesSource: PickerSource = {
     id: "notes",
     label: "Notes",
@@ -54,8 +84,10 @@ export const notesSource: PickerSource = {
         const pool = env.notes.filter((note) => isListedNote(note) && matchesFilterWords(note, words));
         const ranked = rankNotes(pool, words.text, env).slice(0, MAX_NOTE_ITEMS);
         const items = ranked.map((note) => noteItem(note, env));
+        // With nothing found the list says so; the note about saving would take its place.
+        const viewItems = saveAsViewItems(words, env).filter((item) => !item.header || items.length > 0);
         const showToday = !hasFilterWords(words) && (!words.text.trim() || TODAY.includes(words.text.trim().toLowerCase()));
-        if (!showToday) {return items;}
+        if (!showToday) {return [...viewItems, ...items];}
         const today: PickerItem = {
             id: TODAY,
             title: "Open today's note",

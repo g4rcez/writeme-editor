@@ -52,7 +52,6 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Templates",
         description: "Manage your note templates.",
         group: "Navigate",
-        sequence: "f p",
         run: ({ navigate }) => showTemplates(navigate),
     },
     {
@@ -68,7 +67,6 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Views",
         description: "Open your saved views.",
         group: "Navigate",
-        sequence: "f v",
         run: ({ navigate }) => navigate("/views"),
     },
     {
@@ -91,7 +89,6 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Manage groups",
         description: "Manage your note groups.",
         group: "Note Groups",
-        sequence: "f o",
         run: ({ navigate }) => navigate("/groups"),
     },
     {

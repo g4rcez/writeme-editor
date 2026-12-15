@@ -1,10 +1,10 @@
 import { isCommandTitleAvailable } from "@/lib/mobile-commands";
-import { fzfScore } from "@/lib/note-search";
 import type { AppCommand, CommandGroup } from "@/app/keyboard/command-types";
 import { effectiveShortcuts } from "@/app/keyboard/key-bindings";
 import { commandTitle, paletteCommands } from "@/app/keyboard/registry";
 import { mapShortcutOS } from "@/app/elements/shortcut-items";
 import { globalDispatch } from "@/store/global.store";
+import { fuzzyFilter } from "./fuzzy-filter";
 import type { PickerEnv, PickerItem, PickerSource } from "../types";
 
 const GROUPS: ReadonlyArray<CommandGroup> = [
@@ -75,15 +75,6 @@ export const commandsSource: PickerSource = {
     dialogName: "Command palette",
     placeholder: "Run a command…",
     items(query, env) {
-        const items = listCommands(env);
-        const text = query.trim();
-        if (!text) {return items;}
-        return items
-            .flatMap((item) => {
-                const score = fzfScore(text, item.title);
-                return score === null ? [] : [{ item, score }];
-            })
-            .toSorted((left, right) => right.score - left.score)
-            .map(({ item }) => item);
+        return fuzzyFilter(listCommands(env), query);
     },
 };

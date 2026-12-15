@@ -101,6 +101,7 @@ type State = {
   tabs: Array<Tab>;
   theme: Theme;
   help: boolean;
+  noteInfoDialog: boolean;
   notes: Array<Note>;
   note: Note | null;
   trashOutcome: { deleted: number; failed: number };
@@ -136,6 +137,7 @@ type State = {
 
 const initialState: State = {
   help: false,
+  noteInfoDialog: false,
   homedir: null,
   aiContext: null,
   directory: null,
@@ -320,6 +322,7 @@ export const useGlobalStore = createZustandCompatStore(initialState, (get) => {
     notes: setNotes,
     tabs: (tabs: Array<Tab>) => ({ tabs }),
     help: (help: boolean) => ({ help }),
+    setNoteInfoDialog: (noteInfoDialog: boolean) => ({ noteInfoDialog }),
     setNote: (note: Note | null) => {
       if (!note) {return { note };}
       const opened = withoutStub(note, true);
