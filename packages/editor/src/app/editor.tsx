@@ -15,6 +15,7 @@ import { MOBILE_PAUSE_EVENT } from "@/lib/mobile-runtime";
 import { getCommentId } from "@/lib/note-comments";
 import { registerNoteLinkRepairHandler, repairTiptapLink } from "@/lib/note-link-repair";
 import { findCompatibleNote } from "@/lib/note-lookup";
+import { scrollToSubpath } from "@/lib/scroll-to-subpath";
 import { supportsAI, isMobile } from "@/lib/platform";
 import { tiptapToHtml } from "@/lib/render-tiptap-to-html";
 import { globalState as readGlobalState, useGlobalStore } from "@/store/global.store";
@@ -360,6 +361,7 @@ const TiptapEditorCore = memo(
                                 );
                                 if (target) {
                                     dispatch.selectNoteById(target.id);
+                                    scrollToSubpath(target.id, mentionNode?.getAttribute("data-obsidian-subpath"));
                                     return true;
                                 }
                             }

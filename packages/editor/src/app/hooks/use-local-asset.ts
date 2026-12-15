@@ -3,6 +3,18 @@ import { isExternalAssetSrc, resolveLocalAssetCandidates } from "@/lib/attachmen
 import { isElectron } from "@/lib/is-electron";
 import { globalState } from "@/store/global.store";
 
+/** An object URL of an attachment in the local folder, or null when `src` needs no help or is not found. */
+export async function readLocalAsset(src: string, noteFilePath: string | null | undefined): Promise<string | null> {
+    if (!isElectron() || !src || isExternalAssetSrc(src)) {return null;}
+    const projectDir = globalState().directory;
+    if (!projectDir) {return null;}
+    for (const candidate of resolveLocalAssetCandidates({ src, projectDir, noteFilePath: noteFilePath ?? undefined })) {
+        const result = await window.electronAPI.fs.readBinaryFile(candidate);
+        if (result?.success && result.data) {return URL.createObjectURL(new Blob([result.data as BlobPart]));}
+    }
+    return null;
+}
+
 export function useLocalAsset(src: string, mimeMap: Record<string, string> | string) {
     const [objectUrl, setObjectUrl] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
