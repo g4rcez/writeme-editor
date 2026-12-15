@@ -223,6 +223,10 @@ const NoteListItems = (props: {
     );
 };
 
+/** The name of the folder a workspace lives in, or "Local" for notes kept in the app. */
+const workspaceName = (directory: string | null): string =>
+    directory?.split(/[\\/]/u).filter(Boolean).at(-1) ?? "Local";
+
 type SortBy = "updatedAt" | "createdAt" | "alphabetical";
 
 export const NoteListSidebar = () => {
@@ -255,9 +259,23 @@ export const NoteListSidebar = () => {
 
     return (
         <div ref={containerRef} className="flex h-full min-h-0 flex-col bg-background">
-            <div className="flex items-center justify-between border-b border-border/40 px-1 py-2">
-                <span className="text-xs font-medium text-foreground">Notes</span>
+            <div className="flex h-10 items-center justify-between gap-2 border-b border-border/40 px-3">
+                <span
+                    className="min-w-0 truncate text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground"
+                    title={globalState.directory ?? "Local notes"}
+                >
+                    Notes · {workspaceName(globalState.directory)}
+                </span>
                 <div className="flex gap-1 items-center">
+                    <button
+                        type="button"
+                        aria-label="Create a note"
+                        title="Create a note"
+                        onClick={createNewNote}
+                        className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        <PlusIcon className="size-3.5" aria-hidden="true" />
+                    </button>
                     <Tooltip
                         placement="bottom"
                         title={

@@ -44,7 +44,7 @@ function placeLabel(pathname: string, notePath: string | null, directory: string
 }
 
 const statusButton =
-    "writeme-status-button flex items-center gap-1 rounded px-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "writeme-status-button flex items-center justify-center text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 function Words({ noteId }: { noteId: string }): JSX.Element {
     const { counts, activeEditor } = useEditorCounts(noteId);
@@ -82,37 +82,36 @@ export function StatusLine(): JSX.Element {
                 </span>
             ) : null}
             {onNote && state.note ? <Words noteId={state.note.id} /> : null}
-            <button
-                type="button"
-                className={statusButton}
-                title={`Find notes (${mapShortcutOS("Mod+K")})`}
-                aria-label="Notes"
-                onClick={() => pickerDispatch.open("notes")}
-            >
-                <MagnifyingGlassIcon size={14} aria-hidden="true" />
-                <span className="hidden sm:inline">Notes</span>
-            </button>
-            <button
-                type="button"
-                className={statusButton}
-                title={`Commands (${mapShortcutOS("Mod+Shift+P")})`}
-                aria-label="Commands"
-                onClick={() => pickerDispatch.open("commands")}
-            >
-                <CommandIcon size={14} aria-hidden="true" />
-                <span className="hidden sm:inline">Commands</span>
-            </button>
-            <button
-                type="button"
-                className={css(statusButton, ui.explorerOpen && "bg-primary/10 text-primary")}
-                title={`Explorer${explorerKey ? ` (${mapShortcutOS(explorerKey)})` : ""}`}
-                aria-label="Explorer"
-                aria-pressed={ui.explorerOpen}
-                onClick={() => uiDispatch.toggleExplorer()}
-            >
-                <FolderSimpleIcon size={14} aria-hidden="true" />
-                <span className="hidden sm:inline">Explorer</span>
-            </button>
+            <div role="group" aria-label="Open" className="writeme-status-group">
+                <button
+                    type="button"
+                    className={statusButton}
+                    title={`Find notes (${mapShortcutOS("Mod+K")})`}
+                    aria-label="Notes"
+                    onClick={() => pickerDispatch.open("notes")}
+                >
+                    <MagnifyingGlassIcon size={14} aria-hidden="true" />
+                </button>
+                <button
+                    type="button"
+                    className={statusButton}
+                    title={`Commands (${mapShortcutOS("Mod+Shift+P")})`}
+                    aria-label="Commands"
+                    onClick={() => pickerDispatch.open("commands")}
+                >
+                    <CommandIcon size={14} aria-hidden="true" />
+                </button>
+                <button
+                    type="button"
+                    className={css(statusButton, ui.explorerOpen && "bg-primary/10 text-primary")}
+                    title={`Explorer${explorerKey ? ` (${mapShortcutOS(explorerKey)})` : ""}`}
+                    aria-label="Explorer"
+                    aria-pressed={ui.explorerOpen}
+                    onClick={() => uiDispatch.toggleExplorer()}
+                >
+                    <FolderSimpleIcon size={14} aria-hidden="true" />
+                </button>
+            </div>
         </footer>
     );
 }

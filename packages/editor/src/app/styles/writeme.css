@@ -64,13 +64,13 @@
 }
 
 .writeme-note-header {
-    @apply mx-auto flex flex-col gap-2 bg-background pb-3;
+    @apply mx-auto flex flex-col gap-3 bg-background pb-3;
     container-type: inline-size;
     padding-top: clamp(1.25rem, 3vw, 2rem);
 }
 
 .writeme-note-title-editor {
-    font-size: 1.75rem;
+    font-size: 2.25rem;
     line-height: 1.2;
     letter-spacing: 0.05ch;
 }
@@ -248,7 +248,7 @@
 }
 
 .writeme-app-header-tabs .writeme-tabs-bar-new {
-    @apply h-full w-10;
+    @apply my-auto mr-2 ml-1 flex size-7 shrink-0 border-l-0 items-center justify-center rounded-md bg-primary/10 text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
 }
 
 .writeme-app-header-actions {
@@ -411,14 +411,24 @@
 
 /* writeme-status-line: under the editor, in every page */
 .writeme-status-line {
-    @apply flex min-h-7 shrink-0 flex-nowrap items-center justify-end gap-x-3 gap-y-0 border-t px-2 py-0.5 text-xs text-muted-foreground;
+    @apply flex min-h-[26px] shrink-0 flex-nowrap items-center justify-end gap-x-3 gap-y-0 border-t py-0 pr-2 pl-3.5 text-xs text-muted-foreground;
     position: static;
     background-color: var(--wm-surface-1);
     border-color: color-mix(in srgb, var(--var-color-border) 55%, transparent);
 }
 
+/* Notes, Commands and Explorer as one segmented group of icons; their keys are in the tooltips. */
+.writeme-status-group {
+    @apply flex items-stretch overflow-hidden rounded-md border;
+    border-color: color-mix(in srgb, var(--var-color-border) 80%, transparent);
+}
+
+.writeme-status-group > .writeme-status-button + .writeme-status-button {
+    border-left: 1px solid color-mix(in srgb, var(--var-color-border) 80%, transparent);
+}
+
 .writeme-status-button {
-    @apply min-h-6;
+    @apply h-5 w-7;
 }
 
 /* On a touch screen the buttons are big enough to hit with a finger. */
@@ -428,7 +438,7 @@
     }
 
     .writeme-status-button {
-        @apply min-h-11 min-w-11 justify-center;
+        @apply h-11 w-11;
     }
 }
 
@@ -461,6 +471,7 @@
     .writeme-explorer-panel,
     .writeme-explorer-resize,
     .writeme-explorer-backdrop,
+    .writeme-editor-group-close,
     .writeme-status-line {
         display: none;
     }

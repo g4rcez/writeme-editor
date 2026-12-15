@@ -2,9 +2,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { lazy, Suspense, useMemo } from "react";
 import { Group, Panel } from "react-resizable-panels";
 import { useLocation, useOutlet } from "react-router-dom";
-import { FilePlusIcon } from "@phosphor-icons/react/dist/csr/FilePlus";
 import { StatusLine } from "@/app/components/status-line";
-import { mapShortcutOS } from "@/app/elements/shortcut-items";
 import { TabsBar } from "@/app/components/tabs-bar";
 import { FEATURES } from "@/lib/build-features";
 import { isMobile } from "@/lib/platform";
@@ -73,8 +71,6 @@ export const MainLayout = () => {
     }));
     const routeLabel = getRouteLabel(location.pathname);
 
-    const openCreateNote = () => dispatch.setCreateNoteDialog({ isOpen: true, type: "note" });
-
     const currentTarget = useMemo(
         () => getCurrentRouteTabTarget(location.pathname, location.search),
         [location.pathname, location.search],
@@ -105,15 +101,6 @@ export const MainLayout = () => {
                                     <MobileFileActions />
                                 </Suspense>
                             )}
-                            <button
-                                type="button"
-                                className="writeme-header-action"
-                                aria-label="New note"
-                                title={`New note (${mapShortcutOS("Mod+N")})`}
-                                onClick={openCreateNote}
-                            >
-                                <FilePlusIcon size={17} aria-hidden="true" />
-                            </button>
                         </div>
                     </header>
                     <Group orientation="vertical" className="flex-1 min-h-0">

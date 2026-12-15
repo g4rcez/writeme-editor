@@ -297,7 +297,7 @@ test.describe("Create note flow", () => {
     await expect(page.locator(".ProseMirror h1")).toHaveText("Renamed note");
   });
 
-  test("created note appears with a preview in the dashboard recent list", async ({ cleanPage: page }) => {
+  test("created note appears, numbered, in the dashboard recent list", async ({ cleanPage: page }) => {
     await page
       .getByRole("main")
       .getByRole("button", { name: /^New note/ })
@@ -319,6 +319,6 @@ test.describe("Create note flow", () => {
 
     const recentNote = page.getByRole("link", { name: new RegExp(NOTE_TITLE) });
     await expect(recentNote).toBeVisible();
-    await expect(recentNote).toContainText(NOTE_BODY);
+    await expect(recentNote).toHaveAttribute("aria-keyshortcuts", "1");
   });
 });

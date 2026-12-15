@@ -257,7 +257,7 @@ async function waitForAutosave(page: Page): Promise<void> {
 async function createNote(page: Page, title: string, mode: EditorMode, content: string, nativeReviewBridge = false) {
     if (page.url() === "about:blank") {await goHome(page);}
     if (nativeReviewBridge) {await installNativeWritingReviewBridge(page);}
-    await page.locator(".writeme-app-header-actions").getByRole("button", { name: "New note", exact: true }).click();
+    await page.locator(".writeme-tabs-bar").getByRole("button", { name: "New note", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: /Create new note/i });
     const titleInput = dialog.getByTitle("Note title");
     await titleInput.fill(title);

@@ -1,6 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { requestNotePageAction } from "@/lib/note-page-actions";
 import { Note } from "@/store/note";
 import type { EditorMode } from "../editor";
 import type { EditorPaneState } from "../hooks/use-editor-panes";
@@ -84,16 +83,38 @@ describe("editor groups", () => {
         expect(screen.getByRole("region", { name: "Editor group 1" })).toHaveAttribute("data-editor-pane-id", "pane-a");
     });
 
-    it("shows a group's header as its tabs and a button to close it, and nothing to pick a note", () => {
+    it("has no header for a split with one note, only a close button that shows on hover", () => {
         const props = createProps();
         render(<EditorPanes {...props} />);
 
-        const header = within(screen.getByRole("region", { name: "Editor group 1" }));
-        expect(header.getByRole("tab", { name: "First note" })).toHaveAttribute("aria-selected", "true");
-        expect(header.getByRole("button", { name: "Close pane 1" })).toBeEnabled();
+        const group = within(screen.getByRole("region", { name: "Editor group 1" }));
+        expect(group.queryByRole("tablist")).not.toBeInTheDocument();
+        expect(group.getByRole("button", { name: "Close pane 1" })).toBeEnabled();
         expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /Editor group \d actions/ })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Add editor pane" })).not.toBeInTheDocument();
+    });
+
+    it("shows a tab strip for a split that holds more than one note", () => {
+        const props = createProps();
+        const [first, second] = props.notes;
+        render(
+            <EditorPanes
+                {...props}
+                state={{
+                    ...props.state,
+                    panes: [
+                        { id: "pane-a", noteId: first!.id, noteIds: [first!.id, second!.id] },
+                        { id: "pane-b", noteId: second!.id },
+                    ],
+                }}
+            />,
+        );
+
+        const group = within(screen.getByRole("region", { name: "Editor group 1" }));
+        expect(group.getByRole("tab", { name: "First note" })).toHaveAttribute("aria-selected", "true");
+        expect(group.getByRole("tab", { name: "Second note" })).toBeInTheDocument();
+        expect(group.getByRole("button", { name: "Close pane 1" })).toBeEnabled();
     });
 
     it("closes a group, but never the last one", () => {
@@ -110,17 +131,5 @@ describe("editor groups", () => {
             />,
         );
         expect(screen.getByRole("button", { name: "Close pane 1" })).toBeDisabled();
-    });
-
-    it("resizes the active group and makes the groups equal when the commands ask for it", () => {
-        const props = createProps();
-        render(<EditorPanes {...props} />);
-
-        // The group library measures real layout, which a test environment does not have; the commands must not throw there.
-        expect(() => {
-            requestNotePageAction("split-grow");
-            requestNotePageAction("split-shrink");
-            requestNotePageAction("split-equal");
-        }).not.toThrow();
     });
 });

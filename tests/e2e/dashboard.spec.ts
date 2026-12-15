@@ -5,53 +5,56 @@ test.describe("Dashboard", () => {
         await goHome(cleanPage);
     });
 
-    test("renders the workspace dashboard and empty recent state", async ({ cleanPage: page }) => {
+    test("renders the start screen and the empty recent state", async ({ cleanPage: page }) => {
         await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
-        await expect(
-            page.getByText("Create a note, find something you wrote, or pick up where you left off."),
-        ).toBeVisible();
-        await expect(
-            page
-                .getByRole("main")
-                .getByRole("button", { name: /^New note/ })
-                .first(),
-        ).toBeVisible();
-        await expect(page.getByRole("button", { name: "Find a note", exact: true }).first()).toBeVisible();
+        await expect(page.getByRole("button", { name: "Find a note", exact: true })).toBeVisible();
+        await expect(page.getByText("Find or create a note…")).toBeVisible();
+        await expect(page.getByRole("button", { name: /^New note/ }).first()).toBeVisible();
         await expect(page.getByRole("heading", { name: "Pick up where you left off" })).toBeVisible();
         await expect(page.getByText("Start with one small thought.")).toBeVisible();
-        await expect(page.getByText("Star a note to find it here next time.")).toBeVisible();
-        await expect(page.getByText("No starred notes yet")).toBeVisible();
-        await expect(page.getByRole("link", { name: "Browse notes" })).toBeVisible();
+        await expect(page.getByRole("link", { name: "All notes" })).toBeVisible();
     });
 
-    test("Find a note opens note search", async ({ cleanPage: page }) => {
-        await page.getByRole("button", { name: "Find a note", exact: true }).first().click();
-        await expect(page.getByRole("dialog")).toBeVisible();
+    test("the prompt opens the notes picker", async ({ cleanPage: page }) => {
+        await page.getByRole("button", { name: "Find a note", exact: true }).click();
+        await expect(page.getByRole("dialog", { name: "Find a note" })).toBeVisible();
     });
 
     test("fits a narrow viewport without horizontal page overflow", async ({ cleanPage: page }) => {
         await page.setViewportSize({ width: 375, height: 812 });
 
         await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Find a note", exact: true })).toBeVisible();
         await expect(page.getByRole("button", { name: /^New note/ }).last()).toBeVisible();
-        await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
 
         const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(documentWidth).toBeLessThanOrEqual(375);
     });
 
-    test("New note quick action opens the create note dialog", async ({ cleanPage: page }) => {
-        await page
-            .getByRole("main")
-            .getByRole("button", { name: /^New note/ })
-            .first()
-            .click();
+    test("the new note button of the start screen opens the create note dialog", async ({ cleanPage: page }) => {
+        await page.getByRole("main").getByRole("button", { name: /^New note/ }).last().click();
         await expect(page.getByRole("dialog", { name: /Create new note/i })).toBeVisible();
     });
 
-    test("Start writing shortcut opens the create note dialog", async ({ cleanPage: page }) => {
-        await page.getByRole("button", { name: "Start writing" }).click();
+    test("the tab bar has one new note button", async ({ cleanPage: page }) => {
+        await expect(page.locator(".writeme-tabs-bar").getByRole("button", { name: "New note" })).toHaveCount(1);
+        await expect(page.locator(".writeme-app-header-actions").getByRole("button", { name: "New note" })).toHaveCount(0);
+        await page.locator(".writeme-tabs-bar").getByRole("button", { name: "New note" }).click();
         await expect(page.getByRole("dialog", { name: /Create new note/i })).toBeVisible();
+    });
+
+    test("shows five recent notes and a button for more, up to nine", async ({ cleanPage: page }) => {
+        for (let index = 1; index <= 7; index += 1) {
+            await createNote(page, `Recent ${index}`, `Body ${index}`);
+            await openHome(page);
+        }
+        const rows = page.getByRole("region", { name: "Pick up where you left off" }).getByRole("list").getByRole("link");
+        await expect(rows).toHaveCount(5);
+        await page.getByRole("button", { name: /^More notes \(2\)$/ }).click();
+        await expect(rows).toHaveCount(7);
+        await expect(rows.nth(6).locator("kbd")).toHaveText("7");
+        await page.getByRole("button", { name: "Show fewer" }).click();
+        await expect(rows).toHaveCount(5);
     });
 
     test("All notes link navigates to notes list", async ({ cleanPage: page }) => {
@@ -153,6 +156,7 @@ test.describe("Dashboard", () => {
                 await expect(intro(page).getByText(text)).toBeVisible();
             }
             await expect(intro(page).locator("kbd")).toHaveCount(5);
+            await expect(intro(page)).toBeInViewport();
 
             await intro(page).getByRole("button", { name: "Got it" }).click();
             await expect(intro(page)).toHaveCount(0);

@@ -85,9 +85,10 @@ test.describe("editor workbench", () => {
         await expect(second.getByRole("textbox", { name: "Note editor", exact: true })).toContainText("Reference text");
         await expect(first.getByRole("textbox", { name: "Note editor", exact: true })).toContainText("Working text");
 
-        const header = first.locator(".writeme-editor-group-header");
-        await expect(second.locator(".writeme-editor-group-header")).toHaveCSS("border-top-color", /rgb\((?!0, 0, 0)/);
-        await expect(header).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+        const closeFirst = first.getByRole("button", { name: "Close pane 1", includeHidden: true });
+        await expect(first.locator(".writeme-editor-group-header")).toHaveCount(0);
+        await expect(second).toHaveCSS("outline-style", "solid");
+        await expect(first).toHaveCSS("outline-style", "none");
         await first.getByRole("textbox", { name: "Note editor", exact: true }).click();
         await expect(first).toHaveAttribute("data-active", "true");
         await expect(second).toHaveAttribute("data-active", "false");
@@ -133,7 +134,6 @@ test.describe("editor workbench", () => {
                     return width < 640 ? b.y > a.y && Math.abs(b.x - a.x) <= 1 : b.x > a.x;
                 })
                 .toBe(true);
-            await expect(header).toHaveCSS("height", width <= 640 ? "44px" : "40px");
             await expect(separator).toHaveCSS("cursor", width < 640 ? "row-resize" : "col-resize");
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
             const status = page.getByRole("contentinfo", { name: "Status" });
@@ -144,7 +144,7 @@ test.describe("editor workbench", () => {
         }
 
         await page.emulateMedia({ media: "print" });
-        await expect(header).toHaveCSS("display", "none");
+        await expect(closeFirst).toHaveCSS("display", "none");
         await expect(
             page.getByRole("separator", { name: "Resize editor groups 1 and 2", includeHidden: true }),
         ).toHaveCSS("display", "none");
