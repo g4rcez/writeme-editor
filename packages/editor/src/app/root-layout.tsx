@@ -342,7 +342,7 @@ export const RootLayout = () => {
             {uiState.focusMode && (
                 <button
                     type="button"
-                    title="Exit focus mode (⌘⇧F)"
+                    title="Exit focus mode"
                     onClick={() => uiDispatch.toggleFocusMode()}
                     className="animate-fade-in fixed right-6 bottom-6 z-50 flex items-center gap-2 rounded-none border border-border bg-background px-4 py-2 text-sm text-foreground/70 shadow-medium transition-[transform,color,background-color,border-color] hover:scale-105 hover:text-foreground"
                 >

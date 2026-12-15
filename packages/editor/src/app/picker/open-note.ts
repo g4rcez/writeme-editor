@@ -1,6 +1,8 @@
 import type { NavigateFunction } from "react-router-dom";
 import { getExistingDailyQuickNote } from "@/lib/daily-quick-note";
 import { OPEN_EDITOR_NOTE_EVENT } from "@/lib/editor-tab-drag";
+import { requestNoteJump } from "@/lib/note-jump";
+import type { NoteLineHit } from "@/lib/note-line-search";
 import { isFloatingEditorWindow } from "@/lib/window-mode";
 import { globalDispatch, globalState } from "@/store/global.store";
 import { isNoteStub } from "@/store/note";
@@ -81,4 +83,25 @@ export async function openTodayNote(navigate: NavigateFunction): Promise<void> {
     } catch (error) {
         uiDispatch.setError(error instanceof Error ? error.message : "Failed to open today's note.");
     }
+}
+
+/** Opens a note at the line that a text search found, and selects the match, in either editor mode. */
+export async function openNoteAtHit(
+    hit: NoteLineHit,
+    caseSensitive: boolean,
+    navigate: NavigateFunction,
+    options: { split: boolean },
+): Promise<void> {
+    const [start, end] = hit.ranges[0] ?? [0, 0];
+    requestNoteJump({
+        noteId: hit.noteId,
+        line: hit.line,
+        lineText: hit.text,
+        lineOffset: hit.offset,
+        start,
+        end,
+        caseSensitive,
+        matchIndex: hit.matchIndex,
+    });
+    await (options.split ? openNoteBeside(hit.noteId, navigate) : openNote(hit.noteId, navigate));
 }

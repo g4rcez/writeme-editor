@@ -1,3 +1,5 @@
+import { useNoteJump } from "@/lib/note-jump";
+import { findJumpRange } from "./extensions/note-jump";
 import { uuid } from "@g4rcez/components";
 import { isAndroid, isiOS } from "@tiptap/core";
 import { CircleNotchIcon } from "@phosphor-icons/react";
@@ -465,6 +467,26 @@ const TiptapEditorCore = memo(
                 },
             },
         });
+
+        useNoteJump(
+            note?.id ?? id,
+            (target) => {
+                // The editor is read-only until its content is set, and setting it moves the selection.
+                if (!editor || isSettingContent.current || !(readonly || editor.isEditable)) {return false;}
+                const range = findJumpRange(editor.state.doc, target);
+                if (!range) {return false;}
+                // Focusing first: the focus command puts back the selection that the editor had before the chain.
+                editor.chain().focus(null, { scrollIntoView: false }).setTextSelection(range).scrollIntoView().run();
+                return true;
+            },
+            // The editor focuses the start of the note when it mounts, which can come after the jump.
+            (target) => {
+                if (!editor || editor.isDestroyed) {return true;}
+                const range = findJumpRange(editor.state.doc, target);
+                const { from, to } = editor.state.selection;
+                return !range || (from === range.from && to === range.to);
+            },
+        );
         const editorInitialized = useEditorInitialized(editor);
         useEffect(() => {
             if (editorInitialized && editor && editor.storage.neovim.getState()?.enabled !== vimMode) {

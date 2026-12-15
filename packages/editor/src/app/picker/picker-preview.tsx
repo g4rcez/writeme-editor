@@ -1,6 +1,6 @@
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorState } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { Decoration, EditorView } from "@codemirror/view";
 import { type JSX, useDeferredValue, useEffect, useRef, useState } from "react";
 import { appDarkCodeMirrorTheme, appLightCodeMirrorTheme } from "@/app/elements/code-block/editor-themes";
 import { globalState } from "@/store/global.store";
@@ -9,6 +9,8 @@ import { repositories } from "@/store/repositories";
 
 /** A preview shows the start of a note. */
 const PREVIEW_LIMIT = 20_000;
+/** A search result can be anywhere in the note, so more of it is loaded. */
+const PREVIEW_LINE_LIMIT = 400_000;
 /** Moving fast through the list must not read a file for every row it passes. */
 const PREVIEW_DELAY_MS = 120;
 
@@ -19,7 +21,7 @@ async function noteText(note: Note): Promise<string> {
 }
 
 /** A read-only view of the Markdown of a note. It does not use the note editor, so it opens fast and changes nothing. */
-export default function PickerPreview({ note }: { note: Note }): JSX.Element {
+export default function PickerPreview({ note, line }: { note: Note; line?: number }): JSX.Element {
     const settled = useDeferredValue(note);
     const [text, setText] = useState<{ id: string; text: string } | null>(null);
     const host = useRef<HTMLDivElement>(null);
@@ -46,8 +48,16 @@ export default function PickerPreview({ note }: { note: Note }): JSX.Element {
         const view = new EditorView({
             parent: host.current,
             state: EditorState.create({
-                doc: shown.text.slice(0, PREVIEW_LIMIT),
+                doc: shown.text.slice(0, line ? PREVIEW_LINE_LIMIT : PREVIEW_LIMIT),
                 extensions: [
+                    EditorView.decorations.of((editorView) => {
+                        const { doc } = editorView.state;
+                        if (!line || line > doc.lines) {return Decoration.none;}
+                        return Decoration.set([Decoration.line({ class: "cm-picker-hit" }).range(doc.line(line).from)]);
+                    }),
+                    EditorView.baseTheme({
+                        ".cm-picker-hit": { backgroundColor: "color-mix(in srgb, var(--var-color-primary) 22%, transparent)" },
+                    }),
                     markdown(),
                     EditorView.lineWrapping,
                     EditorState.readOnly.of(true),
@@ -56,8 +66,12 @@ export default function PickerPreview({ note }: { note: Note }): JSX.Element {
                 ],
             }),
         });
+        if (line && line <= view.state.doc.lines) {
+            // Show the lines around the match: the preview opens on them, not at the top of the note.
+            view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.line(line).from, { y: "center" }) });
+        }
         return () => view.destroy();
-    }, [shown]);
+    }, [shown, line]);
 
     return (
         <div className="flex h-full min-h-0 flex-col" aria-label={`Preview of ${note.title || "Untitled"}`} role="region">

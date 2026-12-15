@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     rename: vi.fn(),
     trash: vi.fn(),
     env: null as unknown,
+    stream: vi.fn(),
 }));
 
 vi.mock("@g4rcez/components", () => ({
@@ -59,10 +60,34 @@ vi.mock("./sources", async () => {
                     run: (options: unknown) => mocks.run(id, title, options),
                 })),
     });
+    const grouped = {
+        id: "text",
+        label: "text",
+        placeholder: "text placeholder",
+        items: () => [],
+        stream: (
+            query: string,
+            _env: unknown,
+            _options: unknown,
+            _signal: AbortSignal,
+            publish: (update: unknown) => void,
+        ) => {
+            mocks.stream(query);
+            const lines = query
+                ? [
+                      { id: "h1", header: true, title: "Note one", run: () => undefined },
+                      { id: "l1", title: "first line", note: note("One"), run: (options: unknown) => mocks.run("text", "first", options) },
+                      { id: "l2", title: "second line", note: note("Two"), run: (options: unknown) => mocks.run("text", "second", options) },
+                  ]
+                : [];
+            publish({ items: lines, status: query ? "done" : "idle", summary: { lines: lines.length - 1, notes: 1 } });
+        },
+    };
     return {
-        PICKER_SOURCE_ORDER: ["notes", "recent", "tabs", "commands"],
+        PICKER_SOURCE_ORDER: ["notes", "text", "recent", "tabs", "commands"],
         PICKER_SOURCES: {
             notes: make("notes", ["Alpha", "Beta", "Gamma"]),
+            text: grouped,
             recent: make("recent", ["Recent one"]),
             tabs: make("tabs", ["Tab one"]),
             commands: make("commands", ["Do something"]),
@@ -203,7 +228,10 @@ describe("Picker", () => {
         render(<Picker />);
 
         key({ key: "ArrowRight", altKey: true });
+        expect(usePickerStore.getState().source).toBe("text");
+        key({ key: "ArrowRight", altKey: true });
         expect(usePickerStore.getState().source).toBe("recent");
+        key({ key: "ArrowLeft", altKey: true });
         key({ key: "ArrowLeft", altKey: true });
         key({ key: "ArrowLeft", altKey: true });
         expect(usePickerStore.getState().source).toBe("commands");
@@ -273,6 +301,67 @@ describe("Picker", () => {
         await new Promise((resolve) => requestAnimationFrame(resolve));
 
         expect(screen.getByRole("button", { name: "tabs" })).toHaveFocus();
+    });
+
+    describe("a source that finds its items over time", () => {
+        beforeEach(() => {
+            act(() => pickerDispatch.open("text"));
+        });
+
+        it("asks for a search at every change, and says what to do when there is no text", () => {
+            render(<Picker />);
+            expect(screen.getByText("Type to search the text of your notes.")).toBeInTheDocument();
+
+            fireEvent.change(input(), { target: { value: "fi" } });
+            fireEvent.change(input(), { target: { value: "fir" } });
+
+            expect(mocks.stream).toHaveBeenCalledWith("fir");
+            expect(screen.getByText("2 lines in 1 note")).toBeInTheDocument();
+        });
+
+        it("shows the title of a group, which cannot be selected, and starts on the first line", () => {
+            render(<Picker />);
+            fireEvent.change(input(), { target: { value: "line" } });
+
+            expect(screen.getByText("Note one")).toBeInTheDocument();
+            expect(screen.getAllByRole("option")).toHaveLength(2);
+            expect(selected()).toBe("first line");
+            key({ key: "ArrowUp" });
+            expect(selected()).toBe("first line");
+            key({ key: "ArrowDown" });
+            expect(selected()).toBe("second line");
+            key({ key: "ArrowDown" });
+            expect(selected()).toBe("second line");
+            key({ key: "Enter" });
+            expect(mocks.run).toHaveBeenCalledWith("text", "second", { split: false });
+        });
+
+        it("counts only the lines in the announcement", () => {
+            render(<Picker />);
+            fireEvent.change(input(), { target: { value: "line" } });
+
+            expect(screen.getByRole("status")).toHaveTextContent("2 results");
+        });
+
+        it("switches case, whole word and regular expression with the buttons and with Alt keys", () => {
+            render(<Picker />);
+            const state = () => usePickerStore.getState().textOptions;
+
+            fireEvent.click(screen.getByRole("button", { name: "Match case" }));
+            expect(state().caseSensitive).toBe(true);
+            expect(screen.getByRole("button", { name: "Match case" })).toHaveAttribute("aria-pressed", "true");
+            fireEvent.keyDown(input(), { key: "w", code: "KeyW", altKey: true });
+            fireEvent.keyDown(input(), { key: "e", code: "KeyE", altKey: true });
+            expect(state()).toEqual({ caseSensitive: true, wholeWord: true, regex: true });
+            fireEvent.keyDown(input(), { key: "c", code: "KeyC", altKey: true });
+            expect(state().caseSensitive).toBe(false);
+        });
+    });
+
+    it("does not offer text search options on a list that is not a search", () => {
+        render(<Picker />);
+
+        expect(screen.queryByRole("button", { name: "Match case" })).toBeNull();
     });
 
     it("keeps the selected row announced to assistive technology", () => {

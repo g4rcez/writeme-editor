@@ -15,6 +15,7 @@ import {
     useSyncExternalStore,
 } from "react";
 import { mapShortcutOS } from "@/app/elements/shortcut-items";
+import type { LineSearchOptions } from "@/lib/line-search";
 import { parseFilterWords } from "@/lib/note-filter-words";
 import type { Note } from "@/store/note";
 import { Highlight } from "./highlight";
@@ -22,7 +23,7 @@ import { renameNoteWithPrompt, toggleNoteFavorite, trashNoteWithConfirm } from "
 import { openNotes } from "./open-note";
 import { pickerDispatch, usePickerStore } from "./picker-store";
 import { PICKER_SOURCE_ORDER, PICKER_SOURCES } from "./sources";
-import type { PickerItem } from "./types";
+import type { PickerEnv, PickerItem, PickerSource, StreamUpdate } from "./types";
 import { usePickerEnv } from "./use-picker-env";
 
 const PickerPreview = lazy(() => import("./picker-preview"));
@@ -38,8 +39,97 @@ const subscribeWide = (listener: () => void): (() => void) => {
 };
 const isWide = (): boolean => typeof window.matchMedia === "function" && window.matchMedia(WIDE_QUERY).matches;
 
+/** The row to select near `from`, going in `direction` first: titles of a group cannot be selected. */
+function selectableIndex(items: ReadonlyArray<PickerItem>, from: number, direction: 1 | -1): number {
+    if (!items[from]?.header) {return from;}
+    for (let at = from + direction; at >= 0 && at < items.length; at += direction) {
+        if (!items[at]!.header) {return at;}
+    }
+    for (let at = from - direction; at >= 0 && at < items.length; at -= direction) {
+        if (!items[at]!.header) {return at;}
+    }
+    return from;
+}
+
+const IDLE_STREAM: StreamUpdate = { items: [], status: "idle" };
+
+/** Runs the search of a source that finds its items over time, and stops the one before at every change. */
+function useStreamedItems(
+    source: PickerSource,
+    open: boolean,
+    query: string,
+    env: PickerEnv,
+    options: LineSearchOptions,
+): StreamUpdate {
+    const [update, setUpdate] = useState<StreamUpdate>(IDLE_STREAM);
+    const envRef = useRef(env);
+    envRef.current = env;
+
+    useEffect(() => {
+        if (!open || !source.stream) {
+            setUpdate(IDLE_STREAM);
+            return;
+        }
+        const controller = new AbortController();
+        source.stream(query, envRef.current, options, controller.signal, setUpdate);
+        return () => controller.abort();
+    }, [open, source, query, options]);
+
+    return update;
+}
+
 function Key({ children }: { children: string }): JSX.Element {
     return <kbd className="rounded border border-border px-1 font-mono text-[11px] text-foreground">{children}</kbd>;
+}
+
+const TEXT_OPTIONS: ReadonlyArray<{ option: keyof LineSearchOptions; label: string; name: string; key: string }> = [
+    { option: "caseSensitive", label: "Aa", name: "Match case", key: "Alt+C" },
+    { option: "wholeWord", label: "ab", name: "Whole word", key: "Alt+W" },
+    { option: "regex", label: ".*", name: "Regular expression", key: "Alt+E" },
+];
+
+function textSearchMessage(update: StreamUpdate): string {
+    if (update.status === "idle") {return "Type to search the text of your notes.";}
+    if (update.status === "error") {return update.message ?? "The search failed.";}
+    const { lines = 0, notes = 0 } = update.summary ?? {};
+    const found = `${lines} ${lines === 1 ? "line" : "lines"} in ${notes} ${notes === 1 ? "note" : "notes"}`;
+    const progress = update.status === "searching" ? `Searching… ${found}` : lines === 0 ? "No lines match." : found;
+    return update.message && update.status === "done" ? `${progress}. ${update.message}` : progress;
+}
+
+/** What a text search is doing, and the switches that change what it matches. */
+function TextSearchBar({
+    update,
+    options,
+    onToggle,
+}: {
+    update: StreamUpdate;
+    options: LineSearchOptions;
+    onToggle: (option: keyof LineSearchOptions) => void;
+}): JSX.Element {
+    return (
+        <div className="mt-2 flex items-center gap-2 text-xs">
+            <p role={update.status === "error" ? "alert" : undefined} className={css("min-w-0 flex-1 truncate", update.status === "error" ? "text-danger" : "text-muted-foreground")}>
+                {textSearchMessage(update)}
+            </p>
+            {TEXT_OPTIONS.map(({ option, label, name, key }) => (
+                <button
+                    key={option}
+                    type="button"
+                    title={`${name} (${mapShortcutOS(key)})`}
+                    aria-label={name}
+                    aria-pressed={options[option]}
+                    onClick={() => onToggle(option)}
+                    className={css(
+                        "rounded border px-1.5 py-0.5 font-mono",
+                        options[option] ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground",
+                    )}
+                >
+                    {label}
+                </button>
+            ))}
+        </div>
+    );
 }
 
 /**
@@ -56,11 +146,16 @@ export function Picker(): JSX.Element {
     const listId = useId();
     const source = PICKER_SOURCES[state.source];
     // Not deferred: Enter or Alt+F pressed right after typing must act on the list for what was typed.
-    const items = useMemo(() => (state.open ? source.items(state.query, env) : []), [state.open, source, state.query, env]);
+    const streamed = useStreamedItems(source, state.open, state.query, env, state.textOptions);
+    const syncItems = useMemo(
+        () => (state.open && !source.stream ? source.items(state.query, env) : []),
+        [state.open, source, state.query, env],
+    );
+    const items = source.stream ? streamed.items : syncItems;
     const highlight = state.source === "notes" || state.source === "recent" ? parseFilterWords(state.query).text : state.query;
     const [selected, setSelected] = useState(0);
     const [marked, setMarked] = useState<ReadonlyArray<Note>>([]);
-    const index = Math.max(0, Math.min(selected, items.length - 1));
+    const index = selectableIndex(items, Math.max(0, Math.min(selected, items.length - 1)), 1);
     const current: PickerItem | undefined = items[index];
 
     useEffect(() => {
@@ -83,7 +178,13 @@ export function Picker(): JSX.Element {
         if (items.length > 0) {virtualizer.scrollToIndex(index, { align: "auto" });}
     }, [index]);
 
-    const move = (delta: number): void => setSelected(Math.max(0, Math.min(items.length - 1, index + delta)));
+    const move = (delta: number): void => {
+        const target = Math.max(0, Math.min(items.length - 1, index + delta));
+        const direction = delta < 0 ? -1 : 1;
+        const found = selectableIndex(items, target, direction);
+        // Moving past the last or first row of a list that ends with a title would land on it.
+        setSelected(items[found]?.header ? index : found);
+    };
     const cycleSource = (delta: number): void => {
         const at = PICKER_SOURCE_ORDER.indexOf(state.source);
         const next = PICKER_SOURCE_ORDER[(at + delta + PICKER_SOURCE_ORDER.length) % PICKER_SOURCE_ORDER.length];
@@ -154,6 +255,11 @@ export function Picker(): JSX.Element {
         } else if (alt && event.key === "ArrowLeft") {
             handled();
             cycleSource(-1);
+        } else if (alt && source.stream && (event.code === "KeyC" || event.code === "KeyW" || event.code === "KeyE")) {
+            handled();
+            pickerDispatch.toggleTextOption(
+                event.code === "KeyC" ? "caseSensitive" : event.code === "KeyW" ? "wholeWord" : "regex",
+            );
         } else if (alt && current?.note) {
             const note = current.note;
             if (event.code === "KeyF") {
@@ -225,8 +331,15 @@ export function Picker(): JSX.Element {
                         onChange={onQueryChange}
                     />
                     <p className="sr-only" role="status" aria-live="polite">
-                        {items.length} results
+                        {items.filter((item) => !item.header).length} results
                     </p>
+                    {source.stream ? (
+                        <TextSearchBar
+                            update={streamed}
+                            options={state.textOptions}
+                            onToggle={pickerDispatch.toggleTextOption}
+                        />
+                    ) : null}
                 </div>
                 <div className="flex min-h-0 flex-1">
                     <div
@@ -243,6 +356,24 @@ export function Picker(): JSX.Element {
                                 {virtualizer.getVirtualItems().map((row) => {
                                     const item = items[row.index]!;
                                     const isSelected = row.index === index;
+                                    if (item.header) {
+                                        return (
+                                            <div
+                                                key={item.id}
+                                                role="presentation"
+                                                style={{ height: row.size, transform: `translateY(${row.start}px)` }}
+                                                className="absolute left-0 top-0 flex w-full items-end gap-3 px-4 pb-1"
+                                            >
+                                                <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
+                                                    {item.title}
+                                                    {item.subtitle ? (
+                                                        <span className="ml-2 font-normal text-muted-foreground">{item.subtitle}</span>
+                                                    ) : null}
+                                                </span>
+                                                {item.tag ? <span className="text-xs text-muted-foreground">{item.tag}</span> : null}
+                                            </div>
+                                        );
+                                    }
                                     return (
                                         <div
                                             role="option"
@@ -263,7 +394,7 @@ export function Picker(): JSX.Element {
                                             </span>
                                             <span className="min-w-0 flex-1">
                                                 <span className="block truncate text-sm text-foreground">
-                                                    <Highlight text={item.title} query={highlight} />
+                                                    <Highlight text={item.title} query={highlight} ranges={item.highlight} />
                                                 </span>
                                                 {item.subtitle ? (
                                                     <span className="block truncate text-xs text-muted-foreground">
@@ -286,7 +417,7 @@ export function Picker(): JSX.Element {
                     {wide && current?.note ? (
                         <aside className="hidden w-[45%] min-w-0 border-l border-floating-border md:block">
                             <Suspense fallback={null}>
-                                <PickerPreview note={current.note} />
+                                <PickerPreview note={current.note} line={current.hit?.line} />
                             </Suspense>
                         </aside>
                     ) : null}

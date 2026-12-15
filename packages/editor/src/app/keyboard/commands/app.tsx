@@ -96,6 +96,16 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         run: () => pickerDispatch.toggle(isFloatingEditorWindow ? "commands" : "notes"),
     },
     {
+        id: "notes.search-text",
+        title: "Search text in notes",
+        description: "Search the text of all notes and jump to the matching line.",
+        group: "Actions",
+        shortcuts: ["Mod+Shift+F"],
+        sequence: "f g",
+        available: () => !isFloatingEditorWindow,
+        run: () => pickerDispatch.toggle("text"),
+    },
+    {
         id: "notes.recent",
         title: "Recent notes",
         description: "Open one of the notes you opened or changed last.",
@@ -269,8 +279,6 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Toggle focus mode",
         description: "Hide distractions while writing.",
         group: "Actions",
-        hidden: true,
-        shortcuts: ["Mod+Shift+F"],
         run: () => uiDispatch.toggleFocusMode(),
     },
     {

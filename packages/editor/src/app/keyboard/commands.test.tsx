@@ -120,7 +120,7 @@ describe("command registry", () => {
             "note.new": "Mod+N",
             "ai.new-chat": "Mod+Shift+N",
             "note.print": "Mod+P",
-            "view.focus-mode": "Mod+Shift+F",
+            "notes.search-text": "Mod+Shift+F",
             "view.find-in-note": "Mod+F",
             "view.toggle-sidebar": "Mod+B",
             "theme.toggle": "Mod+Shift+M",
@@ -130,6 +130,7 @@ describe("command registry", () => {
         for (const [id, shortcut] of Object.entries(expected)) {
             expect(findCommand(id)?.shortcuts, id).toEqual([shortcut]);
         }
+        expect(findCommand("view.focus-mode")?.shortcuts).toBeUndefined();
     });
 
     it("leaves out AI commands where AI is not supported", () => {
@@ -159,6 +160,8 @@ describe("command registry", () => {
         expect(picker()).toMatchObject({ open: true, source: "notes" });
         findCommand("notes.recent")!.run(context());
         expect(picker()).toMatchObject({ open: true, source: "recent" });
+        findCommand("notes.search-text")!.run(context());
+        expect(picker()).toMatchObject({ open: true, source: "text" });
         findCommand("palette.open")!.run(context());
         expect(picker()).toMatchObject({ open: true, source: "commands" });
         pickerDispatch.close();

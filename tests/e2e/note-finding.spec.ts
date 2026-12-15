@@ -198,4 +198,141 @@ test.describe("note content search", () => {
             await expect(picker(page).getByRole("option", { name: /Starred in picker/ })).toContainText("★");
         });
     });
+
+    test.describe("text search", () => {
+        const search = (page: import("@playwright/test").Page) => page.getByRole("dialog", { name: "Search text in notes" });
+        const field = (page: import("@playwright/test").Page) => search(page).getByRole("combobox");
+
+        // A note of separate paragraphs, saved: the line numbers of its Markdown are 1, 3, 5.
+        const writeNote = async (page: import("@playwright/test").Page, title: string, paragraphs: Array<string>) => {
+            const url = await createNote(page, title, paragraphs[0]);
+            const editor = page.locator(".ProseMirror").first();
+            await editor.click();
+            await page.keyboard.press("ControlOrMeta+End");
+            for (const paragraph of paragraphs.slice(1)) {
+                await page.keyboard.press("Enter");
+                await page.keyboard.type(paragraph);
+            }
+            const status = page.locator(".writeme-editor-status-bar output").first();
+            await expect(status).toHaveText("Unsaved changes");
+            await page.keyboard.press("ControlOrMeta+s");
+            await expect(status).toHaveText("Saved", { timeout: 15_000 });
+            return url;
+        };
+        const selection = (page: import("@playwright/test").Page) => page.evaluate(() => window.getSelection()?.toString() ?? "");
+
+        test("Ctrl/Cmd+Shift+F finds lines of all notes, grouped by note, with a preview", async ({ cleanPage: page }) => {
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await goHome(page);
+            await writeNote(page, "Harbour log", ["Quiet morning", "The lighthouse keeper counted seven gulls", "Nothing else"]);
+            await writeNote(page, "Pier notes", ["Gulls gather on the pier", "Fishing boats left early"]);
+            await goHome(page);
+
+            await page.keyboard.press("ControlOrMeta+Shift+f");
+            await expect(search(page)).toBeVisible();
+            await expect(field(page)).toBeFocused();
+            await expect(search(page).getByText("Type to search the text of your notes.")).toBeVisible();
+            await field(page).fill("gulls");
+
+            await expect(search(page).getByText("2 lines in 2 notes")).toBeVisible();
+            await expect(search(page).getByText("Harbour log", { exact: true })).toBeVisible();
+            await expect(search(page).getByText("Pier notes", { exact: true })).toBeVisible();
+            const lines = search(page).getByRole("option");
+            await expect(lines).toHaveCount(2);
+            const harbour = lines.filter({ hasText: "The lighthouse keeper counted seven gulls" });
+            await expect(harbour).toHaveCount(1);
+            await expect(harbour.locator(".font-semibold").first()).toHaveText("gulls");
+            await expect(harbour).toContainText(":3");
+            await harbour.hover();
+            await expect(search(page).locator(".cm-picker-hit")).toContainText("lighthouse keeper");
+
+            await page.keyboard.press("Escape");
+            await expect(search(page)).toBeHidden();
+        });
+
+        test("opens a result at the line and selects the match in the formatted editor", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await writeNote(page, "Harbour log", ["Quiet morning", "The lighthouse keeper counted seven gulls", "Nothing else"]);
+            await writeNote(page, "Pier notes", ["Gulls gather on the pier", "Fishing boats left early"]);
+            await goHome(page);
+
+            await page.keyboard.press("ControlOrMeta+Shift+f");
+            await field(page).fill("lighthouse");
+            await expect(search(page).getByRole("option")).toHaveCount(1);
+            await page.keyboard.press("Enter");
+
+            await expect(search(page)).toBeHidden();
+            await expect(page).toHaveURL(/\/note\//);
+            await expect(page.locator(".ProseMirror").first()).toContainText("seven gulls");
+            await expect.poll(() => selection(page)).toBe("lighthouse");
+            await expect(page.locator(".ProseMirror").first()).toBeFocused();
+        });
+
+        test("opens a result at the line and selects the match in the Markdown editor", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await writeNote(page, "Harbour log", ["Quiet morning", "The lighthouse keeper counted seven gulls", "Nothing else"]);
+            await page.getByRole("button", { name: "Markdown", exact: true }).click();
+            await expect(page.locator(".cm-content").first()).toBeVisible();
+            await goHome(page);
+
+            await page.keyboard.press("ControlOrMeta+Shift+f");
+            await field(page).fill("seven gulls");
+            await page.keyboard.press("Enter");
+
+            await expect(page.locator(".cm-content").first()).toContainText("lighthouse keeper");
+            await expect.poll(() => selection(page)).toBe("seven gulls");
+            const line = await page.evaluate(() => {
+                const selected = window.getSelection()?.anchorNode?.parentElement?.closest(".cm-line");
+                return selected?.textContent ?? "";
+            });
+            expect(line).toContain("The lighthouse keeper");
+        });
+
+        test("matches case, whole words and regular expressions on request", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await writeNote(page, "Words", ["Cat on the mat", "concatenate everything", "cat again"]);
+            await goHome(page);
+            await page.keyboard.press("ControlOrMeta+Shift+f");
+            const lines = search(page).getByRole("option");
+
+            await field(page).fill("cat");
+            await expect(lines).toHaveCount(3);
+            await search(page).getByRole("button", { name: "Whole word" }).click();
+            await expect(lines).toHaveCount(2);
+            await search(page).getByRole("button", { name: "Match case" }).click();
+            await expect(lines).toHaveCount(1);
+            await search(page).getByRole("button", { name: "Match case" }).click();
+            await search(page).getByRole("button", { name: "Whole word" }).click();
+            await search(page).getByRole("button", { name: "Regular expression" }).click();
+            await field(page).fill("^c\\w+ again$");
+            await expect(lines).toHaveCount(1);
+            await expect(lines.first()).toContainText("cat again");
+        });
+
+        test("shows a message for an invalid expression and for a search without results", async ({ cleanPage: page }) => {
+            await goHome(page);
+            await createNote(page, "Plain", "Some plain text");
+            await goHome(page);
+            await page.keyboard.press("ControlOrMeta+Shift+f");
+
+            await field(page).fill("nothing like this");
+            await expect(search(page).getByText("No lines match.")).toBeVisible();
+
+            await search(page).getByRole("button", { name: "Regular expression" }).click();
+            await field(page).fill("(unclosed");
+            await expect(search(page).getByRole("alert")).toContainText("Invalid regular expression");
+            await field(page).fill("(a+)+$");
+            await expect(search(page).getByRole("alert")).toContainText("Simplify it");
+        });
+
+        test("the key sequence f g opens the same search", async ({ cleanPage: page }) => {
+            await goHome(page);
+
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("f");
+            await page.keyboard.press("g");
+
+            await expect(search(page)).toBeVisible();
+        });
+    });
 });

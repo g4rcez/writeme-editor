@@ -1,3 +1,5 @@
+import { useNoteJump } from "@/lib/note-jump";
+import { jumpToMatch } from "./raw-markdown-jump";
 import { isolateHistory } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import {
@@ -344,6 +346,7 @@ export function RawMarkdownEditor({
 }: RawMarkdownEditorProps) {
     const containerRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
+    useNoteJump(repairNoteId ?? noteId, (target) => (viewRef.current ? jumpToMatch(viewRef.current, target) : false));
     const repairNoteIdRef = useRef(repairNoteId ?? noteId);
     useEffect(() => {
         repairNoteIdRef.current = repairNoteId ?? noteId;

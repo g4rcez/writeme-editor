@@ -3,7 +3,14 @@ import type { AICredentialStorageStatus } from "./ipc/ai-setup.ipc";
 import type { DatabaseCollection, DatabaseRecord } from "./main-process/database-schema";
 import type { Note } from "./store/note";
 import type { GitPushResult, GitStatusResult } from "./types/git";
-import type { DirectoryAccessResult, FileSearchEvent, FileSearchStartResult, ReadDirResult } from "./types/tree";
+import type {
+    DirectoryAccessResult,
+    FileSearchEvent,
+    FileSearchStartResult,
+    LineSearchEvent,
+    LineSearchRequest,
+    ReadDirResult,
+} from "./types/tree";
 import { FEATURES } from "./lib/build-features";
 
 const electronAPI = {
@@ -118,6 +125,17 @@ const electronAPI = {
             const handler = (_event: Electron.IpcRendererEvent, data: FileSearchEvent) => callback(data);
             ipcRenderer.on("fs:file-search", handler);
             return () => ipcRenderer.removeListener("fs:file-search", handler);
+        },
+        startLineSearch: async (request: LineSearchRequest): Promise<FileSearchStartResult> => {
+            return ipcRenderer.invoke("fs:searchLines:start", request);
+        },
+        cancelLineSearch: async (requestId: string): Promise<{ success: true }> => {
+            return ipcRenderer.invoke("fs:searchLines:cancel", requestId);
+        },
+        onLineSearchEvent: (callback: (data: LineSearchEvent) => void) => {
+            const handler = (_event: Electron.IpcRendererEvent, data: LineSearchEvent) => callback(data);
+            ipcRenderer.on("fs:line-search", handler);
+            return () => ipcRenderer.removeListener("fs:line-search", handler);
         },
         readDirRecursive: async (
             dirPath: string,
@@ -387,6 +405,9 @@ declare global {
                 startFileSearch(rootPath: string, query: string, requestId: string): Promise<FileSearchStartResult>;
                 cancelFileSearch(requestId: string): Promise<{ success: true }>;
                 onFileSearchEvent(callback: (data: FileSearchEvent) => void): () => void;
+                startLineSearch(request: LineSearchRequest): Promise<FileSearchStartResult>;
+                cancelLineSearch(requestId: string): Promise<{ success: true }>;
+                onLineSearchEvent(callback: (data: LineSearchEvent) => void): () => void;
                 writeImage(
                     filePath: string,
                     base64Data: string,
