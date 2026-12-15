@@ -10,6 +10,7 @@ export const mobileConfig = {
         "@capacitor/browser",
         "@capacitor/filesystem",
         "@capacitor/keyboard",
+        "@capacitor/local-notifications",
         "@capacitor/share",
         "@capacitor/status-bar",
     ],

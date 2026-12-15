@@ -570,6 +570,10 @@ async function main() {
         ipcMain.handle("fs:watcher:start", (_, directory: string) => {
             if (mainWindow) {FileWatcher.start(directory, mainWindow);}
         });
+        ipcMain.handle("app:show-window", () => {
+            mainWindow?.show();
+            mainWindow?.focus();
+        });
         ipcMain.handle("app:file-closed", (_, requestId: string) => {
             if (FEATURES.cli) {notifyFileClosed(requestId);}
             return true;

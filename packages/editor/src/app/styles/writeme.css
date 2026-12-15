@@ -596,3 +596,14 @@
     vertical-align: text-bottom;
     background: var(--var-color-foreground);
 }
+
+.writeme-reminder {
+    border-radius: 999px;
+    padding: 0 0.4em;
+    background: color-mix(in srgb, var(--var-color-primary) 15%, transparent);
+    cursor: pointer;
+}
+
+.writeme-reminder-overdue {
+    background: color-mix(in srgb, var(--var-color-danger) 20%, transparent);
+}

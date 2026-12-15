@@ -1,4 +1,5 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { TaskReminder } from "./elements/reminder";
 import { NoteEmbed } from "./elements/note-embed";
 import { Column, Columns } from "./elements/columns";
 import { Toggle, ToggleContent, ToggleSummary } from "./elements/toggle";
@@ -350,6 +351,7 @@ export const createExtensions = (getCurrentTheme: () => BundledTheme, manualComp
         ReplacerCommands,
         GlobalDragHandle.configure({ dragHandleWidth: 24, scrollTreshold: 100 }),
         BlockActions,
+        TaskReminder,
         NoteEmbed,
         Toggle,
         ToggleSummary,

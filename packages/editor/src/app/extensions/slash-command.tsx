@@ -1,5 +1,6 @@
 import { Button, Input, Modal } from "@g4rcez/components";
 import {
+    AlarmIcon,
     ArrowRightIcon,
     CaretRightIcon,
     CodeBlockIcon,
@@ -27,6 +28,7 @@ import { ReactRenderer } from "@tiptap/react";
 import Suggestion from "@tiptap/suggestion";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { openReminderDialog } from "@/app/elements/reminder";
 import { insertColumns } from "@/app/elements/columns";
 import { insertToggle } from "@/app/elements/toggle";
 import { updatePosition } from "@/app/extensions/update-position";
@@ -91,6 +93,16 @@ const SLASH_COMMANDS: Array<SlashCommandItem> = [
         icon: ListChecksIcon,
         group: "Lists",
         command: (editor, range) => editor.chain().focus().deleteRange(range).toggleTaskList().run(),
+    },
+    {
+        label: "Reminder",
+        description: "Get a notification about this task",
+        icon: AlarmIcon,
+        group: "Lists",
+        command: (editor, range) => {
+            editor.chain().focus().deleteRange(range).run();
+            openReminderDialog(editor);
+        },
     },
     {
         label: "Blockquote",
