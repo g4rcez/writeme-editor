@@ -3,14 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppCommand, CommandContext } from "./command-types";
 
 const mocks = vi.hoisted(() => ({
-    commander: vi.fn(),
     navigate: vi.fn(),
     note: null as unknown,
 }));
 
 vi.mock("@/store/global.store", () => ({
-    CommanderType: { All: "all", Notes: "Notes", OpenTabs: "OpenTabs" },
-    globalDispatch: { commander: mocks.commander },
+    globalDispatch: {},
     globalState: () => ({ theme: "dark", note: mocks.note, notes: [], directory: null }),
     useGlobalStore: () => [{ tabs: [], activeTabId: null, terminalSessions: [] }, {}],
 }));
@@ -27,6 +25,7 @@ vi.mock("./use-key-settings", () => ({ useKeyOverrides: () => ({}), useSequenceC
 
 const { KEY_HINTS_DELAY_MS, KeyHints, keyHintRows } = await import("./key-hints");
 const { sequenceDispatch, useSequenceStore } = await import("./sequence-store");
+const { pickerDispatch, usePickerStore } = await import("@/app/picker/picker-store");
 
 const command = (id: string, extra: Partial<AppCommand> = {}): AppCommand => ({
     id,
@@ -82,6 +81,7 @@ describe("KeyHints", () => {
         vi.useFakeTimers();
         vi.clearAllMocks();
         mocks.note = null;
+        act(() => pickerDispatch.close());
         act(() => sequenceDispatch.reset());
     });
     afterEach(() => {
@@ -166,7 +166,7 @@ describe("KeyHints", () => {
         pause();
         fireEvent.click(screen.getByRole("button", { name: /Open note/ }));
 
-        expect(mocks.commander).toHaveBeenCalledWith(true, "Notes");
+        expect(usePickerStore.getState()).toMatchObject({ open: true, source: "notes" });
         expect(useSequenceStore.getState().active).toBe(false);
     });
 

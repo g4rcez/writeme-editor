@@ -20,7 +20,8 @@ import { PhoneKeyboardToolbar } from "@/app/components/phone-keyboard-toolbar";
 import { useEditorTextFocus } from "@/app/hooks/use-editor-text-focus";
 import { useKeyboard } from "@/app/hooks/use-keyboard";
 import { goBackOrHome } from "@/lib/navigation-history";
-import { CommanderType, globalDispatch, useGlobalStore } from "@/store/global.store";
+import { pickerDispatch } from "@/app/picker/picker-store";
+import { globalDispatch, useGlobalStore } from "@/store/global.store";
 
 type IconType = ComponentType<{ size?: number; weight?: "regular" | "fill"; "aria-hidden"?: boolean }>;
 type TabId = "notes" | "today" | "more";
@@ -182,9 +183,7 @@ export const PhoneLayout = () => {
                 <nav className="writeme-phone-tabbar" aria-label="Primary">
                     {tab("Notes", NotebookIcon, current === "notes" && !moreOpen, () => navigate("/notes"))}
                     {tab("Today", CalendarCheckIcon, current === "today" && !moreOpen, () => navigate("/today"))}
-                    {tab("Search", MagnifyingGlassIcon, false, () =>
-                        globalDispatch.commander(true, CommanderType.Notes),
-                    )}
+                    {tab("Search", MagnifyingGlassIcon, false, () => pickerDispatch.open("notes"))}
                     {tab("More", DotsThreeIcon, moreOpen || current === "more", () =>
                         setMoreFor(moreOpen ? null : location.pathname),
                     )}

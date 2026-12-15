@@ -16,7 +16,8 @@ import { mapShortcutOS } from "@/app/elements/shortcut-items";
 import { Dates } from "@/lib/dates";
 import { supportsAI } from "@/lib/platform";
 import { tildaDir } from "@/lib/file-utils";
-import { CommanderType, useGlobalStore } from "@/store/global.store";
+import { pickerDispatch } from "@/app/picker/picker-store";
+import { useGlobalStore } from "@/store/global.store";
 import { uiDispatch } from "@/store/ui.store";
 import { NoteTypeGuide } from "@/app/components/note-type-guide";
 import { useNoteContents } from "@/lib/note-contents";
@@ -132,7 +133,7 @@ export default function DashboardPage() {
         }
     }, [state.directory]);
 
-    const onSearch = () => dispatch.commander(true, CommanderType.Notes);
+    const onSearch = () => pickerDispatch.open("notes");
     const createNewNote = () => dispatch.setCreateNoteDialog({ isOpen: true, type: "note" });
     const openAiAssistant = () => navigate("/chat");
     const viewAllFavorites = () => {

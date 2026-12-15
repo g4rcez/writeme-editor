@@ -6,6 +6,9 @@ import { getEditorMarkdown } from "@/lib/editor-storage";
 import { utf8ToBase64 } from "@/lib/encoding";
 import { isElectron } from "@/lib/is-electron";
 import { isMobile } from "@/lib/platform";
+import { useLayoutStore } from "@/app/contexts/layout-context";
+import { openTodayNote } from "@/app/picker/open-note";
+import { isFloatingEditorWindow } from "@/lib/window-mode";
 import { printDocument } from "@/lib/print-document";
 import { globalDispatch, globalState } from "@/store/global.store";
 import type { NoteCreationType } from "@/store/global.store";
@@ -67,6 +70,25 @@ function shareCurrentNote(): void {
 }
 
 export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
+    {
+        id: "notes.open-today",
+        title: "Open today's note",
+        description: "Open the quick note of today, or create it.",
+        group: "Notes",
+        sequence: "g d",
+        run: ({ navigate }) => openTodayNote(navigate),
+    },
+    {
+        id: "notes.search-content",
+        title: "Search note content",
+        description: "Search the text of your notes.",
+        group: "Notes",
+        available: () => !isFloatingEditorWindow,
+        run: () => {
+            useLayoutStore.dispatchers.setActivity("search");
+            uiDispatch.setSidebarOpen(true);
+        },
+    },
     createCommand("note.new", "New note", "Create a blank note.", "note", {
         shortcuts: ["Mod+N"],
         sequence: "n n",

@@ -1,0 +1,67 @@
+import { hasFilterWords, matchesFilterWords, parseFilterWords } from "@/lib/note-filter-words";
+import { noteOpenScore } from "@/lib/note-opens";
+import { fzfScore } from "@/lib/note-search";
+import type { Note } from "@/store/note";
+import { openTodayNote } from "../open-note";
+import type { PickerEnv, PickerItem, PickerSource } from "../types";
+import { isListedNote, noteItem } from "./note-items";
+
+/** Enough rows to scroll for a long time, and few enough to list and rank at every key. */
+export const MAX_NOTE_ITEMS = 500;
+
+/** How much opening a note counts, next to how well the text matches. */
+const OPEN_WEIGHT = 0.4;
+
+/** How well a text matches the title, the folder or the tags of a note. Null when it does not match. */
+export function scoreNote(note: Note, text: string): number | null {
+    const candidates = [
+        [fzfScore(text, note.title), 30],
+        [fzfScore(text, note.tags.join(" ")), 20],
+        [fzfScore(text, note.filePath), 5],
+    ] as const;
+    let best: number | null = null;
+    for (const [score, weight] of candidates) {
+        if (score === null) {continue;}
+        if (best === null || score + weight > best) {best = score + weight;}
+    }
+    return best;
+}
+
+const byUse = (env: Pick<PickerEnv, "opens" | "now">) => (left: Note, right: Note) =>
+    noteOpenScore(env.opens[right.id], env.now) - noteOpenScore(env.opens[left.id], env.now) ||
+    new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime();
+
+export function rankNotes(notes: ReadonlyArray<Note>, text: string, env: Pick<PickerEnv, "opens" | "now">): Array<Note> {
+    const trimmed = text.trim();
+    if (!trimmed) {return notes.toSorted(byUse(env));}
+    const scored: Array<{ note: Note; score: number }> = [];
+    for (const note of notes) {
+        const score = scoreNote(note, trimmed);
+        if (score !== null) {scored.push({ note, score: score + noteOpenScore(env.opens[note.id], env.now) * OPEN_WEIGHT });}
+    }
+    return scored.toSorted((left, right) => right.score - left.score).map(({ note }) => note);
+}
+
+const TODAY = "today";
+
+export const notesSource: PickerSource = {
+    id: "notes",
+    label: "Notes",
+    dialogName: "Find a note",
+    placeholder: "Find a note…  tag:  type:  in:  after:  before:",
+    items(query, env) {
+        const words = parseFilterWords(query);
+        const pool = env.notes.filter((note) => isListedNote(note) && matchesFilterWords(note, words));
+        const ranked = rankNotes(pool, words.text, env).slice(0, MAX_NOTE_ITEMS);
+        const items = ranked.map((note) => noteItem(note, env));
+        const showToday = !hasFilterWords(words) && (!words.text.trim() || TODAY.includes(words.text.trim().toLowerCase()));
+        if (!showToday) {return items;}
+        const today: PickerItem = {
+            id: TODAY,
+            title: "Open today's note",
+            tag: "Today",
+            run: () => openTodayNote(env.commandContext.navigate),
+        };
+        return [today, ...items];
+    },
+};

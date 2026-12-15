@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
     clearAlert: vi.fn(),
     sidebar: vi.fn(),
     createNote: vi.fn(),
-    commander: vi.fn(),
+    picker: vi.fn(),
+    closePicker: vi.fn(),
     minimize: vi.fn(async () => undefined),
     remove: vi.fn(async () => undefined),
     listen: vi.fn(async (_event: string, _callback: () => void) => ({ remove: mocks.remove })),
@@ -35,7 +36,11 @@ vi.mock("@/store/ui.store", () => ({
 }));
 vi.mock("@/store/global.store", () => ({
     globalState: mocks.state,
-    globalDispatch: { setCreateNoteDialog: mocks.createNote, commander: mocks.commander },
+    globalDispatch: { setCreateNoteDialog: mocks.createNote },
+}));
+vi.mock("@/app/picker/picker-store", () => ({
+    usePickerStore: { getState: mocks.picker },
+    pickerDispatch: { close: mocks.closePicker },
 }));
 
 beforeEach(() => {
@@ -43,7 +48,8 @@ beforeEach(() => {
     mocks.native.mockReturnValue(true);
     mocks.platform.mockReturnValue("android");
     mocks.ui.mockReturnValue({ sidebarOpen: false });
-    mocks.state.mockReturnValue({ createNoteDialog: { isOpen: false, type: "note" }, commander: { enabled: false } });
+    mocks.state.mockReturnValue({ createNoteDialog: { isOpen: false, type: "note" } });
+    mocks.picker.mockReturnValue({ open: false });
     window.history.replaceState({ idx: 0 }, "");
 });
 afterEach(cleanup);
@@ -79,15 +85,25 @@ describe("Android system Back", () => {
     });
 
     it("dismisses note creation and the sidebar before navigating", async () => {
-        mocks.state.mockReturnValue({ createNoteDialog: { isOpen: true, type: "pdf" }, commander: { enabled: false } });
+        mocks.state.mockReturnValue({ createNoteDialog: { isOpen: true, type: "pdf" } });
         mocks.ui.mockReturnValue({ sidebarOpen: true });
         renderHook(useMobileNavigation);
         await pressBack();
         expect(mocks.createNote).toHaveBeenCalledWith({ isOpen: false, type: "pdf" });
         expect(mocks.sidebar).not.toHaveBeenCalled();
-        mocks.state.mockReturnValue({ createNoteDialog: { isOpen: false }, commander: { enabled: false } });
+        mocks.state.mockReturnValue({ createNoteDialog: { isOpen: false } });
         await pressBack();
         expect(mocks.sidebar).toHaveBeenCalledWith(false);
+    });
+
+    it("closes the picker before the sidebar", async () => {
+        mocks.picker.mockReturnValue({ open: true });
+        mocks.ui.mockReturnValue({ sidebarOpen: true });
+        renderHook(useMobileNavigation);
+        await pressBack();
+        expect(mocks.closePicker).toHaveBeenCalledOnce();
+        expect(mocks.sidebar).not.toHaveBeenCalled();
+        expect(mocks.navigate).not.toHaveBeenCalled();
     });
 
     it("returns through app history and minimizes at the root", async () => {

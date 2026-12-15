@@ -22,6 +22,13 @@ const DESKTOP_COMMANDS = new Set([
     "Share content",
 ]);
 
+/** Whether a build and a platform have the command with this title. */
+export function isCommandTitleAvailable(title: string): boolean {
+    const feature = COMMAND_FEATURES[title];
+    if (feature && !FEATURES[feature]) {return false;}
+    return !(isMobile() && DESKTOP_COMMANDS.has(title));
+}
+
 export function availableCommands(commands: Array<CommandItemTypes>): Array<CommandItemTypes> {
     return commands.flatMap((command): Array<CommandItemTypes> => {
         if (command.type === "group") {

@@ -87,14 +87,6 @@ export function normalizeWorkspaceTabs(tabs: Array<Tab>, workspaceKey: string): 
   return { tabs: normalizedTabs, duplicateTabs };
 }
 
-export enum CommanderType {
-  All = "all",
-  Notes = "Notes",
-  OpenTabs = "OpenTabs",
-}
-
-export type CommanderState = { enabled: boolean; type: CommanderType };
-
 export type AiContext = {
   context: string;
   selection: string;
@@ -111,9 +103,7 @@ type State = {
   help: boolean;
   notes: Array<Note>;
   note: Note | null;
-  recentNotes: Array<Note>;
   trashOutcome: { deleted: number; failed: number };
-  commander: CommanderState;
   sidebarWidth: number;
   editorFontSize: number;
   homedir: string | null;
@@ -128,7 +118,6 @@ type State = {
   readItLaterDialog: boolean;
   /** A link shared from another app, waiting in the read-it-later dialog. */
   readItLaterShare: SharedLink | null;
-  recentNotesDialog: boolean;
   aiContext: AiContext | null;
   explorerRoot: string | null;
   directoryBrowserDialog: boolean;
@@ -160,9 +149,7 @@ const initialState: State = {
   inspectJsonDialog: false,
   readItLaterDialog: false,
   readItLaterShare: null as SharedLink | null,
-  recentNotesDialog: false,
   note: null as Note | null,
-  recentNotes: [] as Array<Note>,
   trashOutcome: { deleted: 0, failed: 0 },
   directoryBrowserDialog: false,
   noteGroups: [] as Array<NoteGroup>,
@@ -175,7 +162,6 @@ const initialState: State = {
   createVariableDialog: { isOpen: false },
   aiDrawer: { isOpen: false, chatId: null },
   noteGroupMembers: [] as Array<NoteGroupMember>,
-  commander: { enabled: false, type: CommanderType.All } as CommanderState,
   createNoteDialog: { isOpen: false, type: "note" as NoteCreationType },
 };
 
@@ -339,11 +325,7 @@ export const useGlobalStore = createZustandCompatStore(initialState, (get) => {
       const opened = withoutStub(note, true);
       return opened ? { note: opened } : {};
     },
-    recentNotes: (recentNotes: Array<Note>) => ({ recentNotes }),
     activeTabId: (activeTabId: string | null) => ({ activeTabId }),
-    commander: (enabled: boolean, type?: CommanderType) => ({
-      commander: { enabled, type: type || CommanderType.All },
-    }),
     syncNoteState: (note: Note) => {
       const state = get.state();
       const opened = withoutStub(note, false);
@@ -398,9 +380,6 @@ export const useGlobalStore = createZustandCompatStore(initialState, (get) => {
       SettingsService.save({ sidebarWidth });
       return { sidebarWidth };
     },
-    recentNotesDialog: (recentNotesDialog: boolean) => ({
-      recentNotesDialog,
-    }),
     setInspectJsonDialog: (inspectJsonDialog: boolean, content?: string | null) => ({
       inspectJsonDialog,
       inspectJsonInitialContent: content ?? null,
@@ -439,11 +418,6 @@ export const useGlobalStore = createZustandCompatStore(initialState, (get) => {
     },
     setTerminalVisible: (terminalVisible: boolean) => ({ terminalVisible }),
     setAiContext: (aiContext: AiContext | null) => ({ aiContext }),
-    loadRecentNotes: async (limit = 20) => {
-      // the recent-notes dialog only lists titles and paths, so no file has to be read for it
-      const recent = await repositories.notes.getRecentNotes(limit);
-      return { recentNotes: recent };
-    },
     reorderTabs: (tabs: Array<Tab>) => {
       const current = get.state().tabs;
       const byId = new Map(current.map((tab) => [tab.id, tab]));
