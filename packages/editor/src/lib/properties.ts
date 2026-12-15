@@ -132,7 +132,7 @@ function editYaml(yaml: string, edit: (document: Document) => void): string {
     const document = parseDocument(yaml);
     if (document.errors.length > 0 || (document.contents !== null && !isMap(document.contents))) {return yaml;}
     edit(document);
-    if (isMap(document.contents) && document.contents.items.length === 0) {return "";}
+    if (!isMap(document.contents) || document.contents.items.length === 0) {return "";}
     return document.toString({ flowCollectionPadding: false, lineWidth: 0 }).replace(/\n$/, "");
 }
 
@@ -153,7 +153,7 @@ export function setProperty(yaml: string, key: string, value: unknown): string {
 
 export function removeProperty(yaml: string, key: string): string {
     return editYaml(yaml, (document) => {
-        document.delete(key);
+        if (isMap(document.contents)) {document.delete(key);}
     });
 }
 
@@ -165,6 +165,27 @@ export function renameProperty(yaml: string, from: string, to: string): string {
         const pair = document.contents.items.find((item) => String(isScalar(item.key) ? item.key.value : item.key) === from);
         if (pair) {pair.key = document.createNode(next);}
     });
+}
+
+/** The markdown with one frontmatter key set, or removed when `value` is undefined. Adds the frontmatter if needed. */
+export function writeProperty(content: string, key: string, value: unknown): string {
+    const edit = (yaml: string) => (value === undefined ? removeProperty(yaml, key) : setProperty(yaml, key, value));
+    const match = FRONTMATTER.exec(content);
+    if (!match) {
+        const yaml = edit("");
+        return yaml ? `---\n${yaml}\n---\n${content ? `\n${content}` : ""}` : content;
+    }
+    const yaml = match[1]!;
+    const next = edit(yaml);
+    if (next === yaml) {return content;}
+    const start = content.indexOf("\n") + 1;
+    const eol = match[0].includes("\r\n") ? "\r\n" : "\n";
+    return content.slice(0, start) + next.replaceAll(/\r?\n/g, eol) + content.slice(start + yaml.length);
+}
+
+/** Notes as query rows see them: with their frontmatter under `properties`. */
+export function withProperties<T extends { content: string }>(notes: ReadonlyArray<T>) {
+    return notes.map((note) => ({ ...note, properties: noteProperties(note) }));
 }
 
 /** Keys the app keeps in `note.metadata` that do not come from the frontmatter. */

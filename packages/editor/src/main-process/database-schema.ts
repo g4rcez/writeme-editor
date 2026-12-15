@@ -170,7 +170,7 @@ const databaseSchemas = {
                 }),
             )
             .optional(),
-        viewType: z.enum(["table", "kanban", "calendar"]).optional(),
+        viewType: z.enum(["table", "cards", "kanban", "calendar"]).optional(),
         sortField: text,
         sortDirection: z.enum(["ASC", "DESC"]).optional(),
         viewConfig: z.record(z.string(), z.unknown()).optional(),

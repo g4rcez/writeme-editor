@@ -1,7 +1,7 @@
 import type { Token } from "./ast";
 import { TokenType } from "./ast";
 
-const KEYWORDS: Record<string, TokenType> = {
+export const KEYWORDS: Record<string, TokenType> = {
     select: TokenType.Select,
     where: TokenType.Where,
     and: TokenType.And,
@@ -145,10 +145,19 @@ export function tokenize(input: string): Array<Token> {
             continue;
         }
 
+        // A name in backticks is always a name, even with spaces or as a keyword
+        if (ch === "`") {
+            const end = input.indexOf("`", i + 1);
+            if (end < 0) {throw new Error(`Unterminated name at position ${start}`);}
+            tokens.push({ type: TokenType.Identifier, value: input.slice(i + 1, end), position: start });
+            i = end + 1;
+            continue;
+        }
+
         // Identifiers and keywords
-        if (/[a-zA-Z_]/.test(ch)) {
+        if (/[\p{L}_]/u.test(ch)) {
             let value = "";
-            while (i < input.length && /[a-zA-Z0-9_-]/.test(input[i]!)) {
+            while (i < input.length && /[\p{L}\p{M}\p{N}_-]/u.test(input[i]!)) {
                 value += input[i++];
             }
             const lower = value.toLowerCase();

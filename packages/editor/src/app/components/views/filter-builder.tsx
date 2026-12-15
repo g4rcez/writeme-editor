@@ -2,8 +2,10 @@ import { Button, Input, Select } from "@g4rcez/components";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useMemo } from "react";
+import { type PropertyField, usePropertyFields } from "@/app/hooks/use-property-fields";
+import type { PropertyType } from "@/lib/properties";
 import type { ComparisonOp } from "@/lib/views/ast";
-import type { FilterRow, FilterGroup } from "@/lib/views/query-builder";
+import { type FilterRow, type FilterGroup, toFieldPath } from "@/lib/views/query-builder";
 import type { Note } from "@/store/note";
 import { useGlobalStore } from "@/store/global.store";
 
@@ -23,7 +25,17 @@ const BUILTIN_FIELDS: Array<{ value: string; label: string }> = [
 
 type FieldType = "string" | "number" | "date" | "boolean" | "array";
 
-function getFieldType(field: string): FieldType {
+const PROPERTY_FIELD_TYPES: Partial<Record<PropertyType, FieldType>> = {
+    number: "number",
+    date: "date",
+    datetime: "date",
+    checkbox: "boolean",
+    list: "array",
+};
+
+function getFieldType(field: string, properties: ReadonlyMap<string, FieldType>): FieldType {
+    const property = properties.get(field);
+    if (property) {return property;}
     if (field === "favorite") {return "boolean";}
     if (field === "fileSize") {return "number";}
     if (field === "createdAt" || field === "updatedAt") {return "date";}
@@ -63,27 +75,28 @@ type FilterBuilderProps = {
     onChange: (group: FilterGroup) => void;
 };
 
-function useMetadataFields(notes: Array<Note>): Array<{ value: string; label: string }> {
+type Field = { value: string; label: string };
+
+function useMetadataFields(notes: Array<Note>, properties: Array<PropertyField>): Array<Field> {
     return useMemo(() => {
-        const keys = new Set<string>();
-        for (const note of notes) {
-            if (note.metadata) {
-                for (const key of Object.keys(note.metadata)) {
-                    keys.add(key);
-                }
-            }
-        }
-        return Array.from(keys).map((k) => ({
-            value: `metadata.${k}`,
-            label: `metadata.${k}`,
-        }));
-    }, [notes]);
+        // A frontmatter key is offered once, as a property. Saved `metadata.x` filters keep working.
+        const keys = new Set<string>(notes.flatMap((note) => Object.keys(note.metadata ?? {})));
+        for (const property of properties) {keys.delete(property.key);}
+        return Array.from(keys, (key) => ({ value: `metadata.${key}`, label: `metadata.${key}` }));
+    }, [notes, properties]);
 }
 
 export function FilterBuilder({ group, onChange }: FilterBuilderProps) {
     const [state] = useGlobalStore();
-    const metadataFields = useMetadataFields(state.notes);
-    const allFields = [...BUILTIN_FIELDS, ...metadataFields];
+    const properties = usePropertyFields();
+    const metadataFields = useMetadataFields(state.notes, properties);
+    const propertyFields = properties.map((property) => ({
+        value: toFieldPath(["properties", property.key]),
+        label: property.key,
+        type: PROPERTY_FIELD_TYPES[property.type] ?? "string",
+    }));
+    const propertyTypes = new Map(propertyFields.map((field) => [field.value, field.type]));
+    const allFields = [...BUILTIN_FIELDS, ...propertyFields, ...metadataFields];
 
     const updateRow = (id: string, patch: Partial<FilterRow>) => {
         onChange({
@@ -132,7 +145,7 @@ export function FilterBuilder({ group, onChange }: FilterBuilderProps) {
 
             <div className="flex flex-col gap-2">
                 {group.filters.map((row) => {
-                    const fieldType = getFieldType(row.field);
+                    const fieldType = getFieldType(row.field, propertyTypes);
                     const operators = OPERATORS_BY_TYPE[fieldType];
                     const currentOp = operators.some((o) => o.value === row.operator)
                         ? row.operator
@@ -147,7 +160,7 @@ export function FilterBuilder({ group, onChange }: FilterBuilderProps) {
                                 value={row.field}
                                 onChange={(e) => {
                                     const newField = e.target.value;
-                                    const newType = getFieldType(newField);
+                                    const newType = getFieldType(newField, propertyTypes);
                                     const newOps = OPERATORS_BY_TYPE[newType];
                                     updateRow(row.id, {
                                         field: newField,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ParseError, type Query, type SelectItem } from "@/lib/views/ast";
+import { withProperties } from "@/lib/properties";
 import { executeQuery, type DataSources, type Row } from "@/lib/views/engine";
 import { parse } from "@/lib/views/parser";
 import { useGlobalStore } from "@/store/global.store";
@@ -87,7 +88,7 @@ export function useViewQuery(queryString: string, debounceMs = 300): QueryResult
         clearTimeout(timerRef.current);
         if (!queryString.trim()) {
             setResult({
-                results: notes.map((n) => {
+                results: withProperties(notes).map((n) => {
                     const row: Row = {};
                     for (const [k, v] of Object.entries(n)) {row[`notes.${k}`] = v;}
                     return row;
@@ -100,7 +101,7 @@ export function useViewQuery(queryString: string, debounceMs = 300): QueryResult
             return;
         }
         timerRef.current = setTimeout(() => {
-            run(queryString, notes);
+            run(queryString, withProperties(notes));
         }, debounceMs);
         return () => clearTimeout(timerRef.current);
     }, [queryString, notes, debounceMs, run]);

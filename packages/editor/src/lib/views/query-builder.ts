@@ -1,4 +1,8 @@
 import type { ColumnRef, Comparison, ComparisonOp, Expression, LiteralValue } from "./ast";
+import { KEYWORDS } from "./tokenizer";
+
+const PLAIN_NAME = /^[\p{L}_][\p{L}\p{M}\p{N}_-]*$/u;
+const TEXT_OPERATORS: ReadonlyArray<ComparisonOp> = ["CONTAINS", "STARTS_WITH", "LIKE"];
 
 export type FilterRow = {
     id: string;
@@ -14,8 +18,13 @@ export type FilterGroup = {
     filters: Array<FilterRow>;
 };
 
+/** A field path as query text. Names that the tokenizer would not read back go in backticks. */
+export function toFieldPath(path: ReadonlyArray<string>): string {
+    return path.map((name) => (PLAIN_NAME.test(name) && !KEYWORDS[name.toLowerCase()] ? name : `\`${name}\``)).join(".");
+}
+
 function columnRefToString(col: ColumnRef): string {
-    return col.path.join(".");
+    return toFieldPath(col.path);
 }
 
 export function quoteQueryString(value: string): string {
@@ -38,7 +47,8 @@ function decimalLiteral(value: number): string {
 function literalFromFilter(row: FilterRow): string {
     if (
         row.valueType === "String" ||
-        (row.valueType === undefined && (row.field === "tags" || row.field === "notes.tags"))
+        (row.valueType === undefined &&
+            (row.field === "tags" || row.field === "notes.tags" || TEXT_OPERATORS.includes(row.operator)))
     )
         {return quoteQueryString(row.value);}
     const num = Number(row.value);

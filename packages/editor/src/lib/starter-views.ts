@@ -11,6 +11,13 @@ const STARTER_VIEWS = [
         title: "Reading queue",
         query: "WHERE noteType = 'read-it-later' ORDER BY updatedAt DESC",
     },
+    {
+        id: "starter-view-status-board",
+        title: "Status board",
+        query: "WHERE properties.status != null ORDER BY updatedAt DESC",
+        viewType: "kanban",
+        viewConfig: { groupBy: "status" },
+    },
 ] as const;
 
 export function getMissingStarterViews(existing: ReadonlyArray<View>, now: Date): Array<View> {
@@ -29,10 +36,10 @@ export function getMissingStarterViews(existing: ReadonlyArray<View>, now: Date)
                 starter.title,
                 starter.query,
                 [{ field: "title", label: "Title" }],
-                "table",
+                "viewType" in starter ? starter.viewType : "table",
                 "updatedAt",
                 "DESC",
-                {},
+                "viewConfig" in starter ? { ...starter.viewConfig } : {},
                 now,
                 now,
             ),

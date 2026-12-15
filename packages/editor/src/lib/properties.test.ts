@@ -9,6 +9,7 @@ import {
     renameProperty,
     setProperty,
     toPropertyValue,
+    writeProperty,
 } from "./properties";
 
 const YAML = ["# book", "title: Dune # the first one", "tags: [scifi, classic]", "status: reading"].join("\n");
@@ -55,6 +56,14 @@ describe("properties", () => {
         expect(removeProperty("a: 1", "a")).toBe("");
         expect(setProperty("", "a", "[[B]]")).toBe('a: "[[B]]"');
         expect(setProperty('due: ""', "due", "2026-12-20")).toBe("due: 2026-12-20");
+    });
+
+    it("writes a key into the markdown of a note and keeps the body", () => {
+        expect(writeProperty("---\nstatus: new\n---\n\nBody", "status", "done")).toBe("---\nstatus: done\n---\n\nBody");
+        expect(writeProperty("---\r\na: 1\r\nb: 2\r\n---\r\nBody", "b", 3)).toBe("---\r\na: 1\r\nb: 3\r\n---\r\nBody");
+        expect(writeProperty("---\n\n---\nBody", "a", 1)).toBe("---\na: 1\n---\nBody");
+        expect(writeProperty("Body", "a", 1)).toBe("---\na: 1\n---\n\nBody");
+        expect(writeProperty("Body", "a", undefined)).toBe("Body");
     });
 
     it("leaves invalid YAML untouched", () => {

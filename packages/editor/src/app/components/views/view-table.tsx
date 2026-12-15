@@ -3,7 +3,11 @@ import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
+import { PropertyInput } from "@/app/elements/property-input";
+import { usePropertyTypes } from "@/app/hooks/use-property-types";
+import { inferPropertyType } from "@/lib/properties";
 import type { Row } from "@/lib/views/engine";
+import { columnLabel, getRowValue, propertyKeyOf } from "@/lib/views/row";
 import type { ViewColumn } from "@/store/repositories/entities/view";
 import { Dates } from "@/lib/dates";
 
@@ -24,19 +28,35 @@ function formatDate(value: unknown): string {
     return Dates.yearMonthDay(d);
 }
 
-function getRowValue(row: Row, field: string): unknown {
-    if (field in row) {return row[field];}
-    for (const key of Object.keys(row)) {
-        if (key.endsWith(`.${field}`)) {return row[key];}
-    }
-    return undefined;
-}
-
 const isNoteField = (field: string, name: string): boolean => field === name || field === `notes.${name}`;
 
-const CellValue = ({ row, column }: { row: Row; column: ViewColumn }) => {
+type OnWrite = (noteId: string, key: string, value: unknown) => void;
+
+const PropertyCell = ({ noteId, name, value, onWrite }: { noteId: string; name: string; value: unknown; onWrite: OnWrite }) => {
+    const registry = usePropertyTypes();
+    const onChange = (next: unknown) => onWrite(noteId, name, next);
+    return (
+        <div className="min-w-32">
+            <PropertyInput
+                commitOnBlur
+                name={`${name}`}
+                type={inferPropertyType(name, value, registry)}
+                value={value}
+                options={registry[name]?.options ?? []}
+                onChange={onChange}
+            />
+        </div>
+    );
+};
+
+const CellValue = ({ row, column, onWrite }: { row: Row; column: ViewColumn; onWrite: OnWrite }) => {
     const value = getRowValue(row, column.field);
     const field = column.field;
+    const property = propertyKeyOf(field);
+    const id = row["notes.id"] as string | undefined;
+    if (property !== null && id) {
+        return <PropertyCell noteId={id} name={property} value={value} onWrite={onWrite} />;
+    }
     if (isNoteField(field, "title")) {
         const noteId = row["notes.id"] as string | undefined;
         if (noteId) {
@@ -86,13 +106,13 @@ const CellValue = ({ row, column }: { row: Row; column: ViewColumn }) => {
     return <span>{String(value)}</span>;
 };
 
-type ViewTableProps = { rows: Array<Row>; columns: Array<ViewColumn> };
+type ViewTableProps = { rows: Array<Row>; columns: Array<ViewColumn>; onWrite: OnWrite };
 
-export function ViewTable({ rows, columns }: ViewTableProps) {
+export function ViewTable({ rows, columns, onWrite }: ViewTableProps) {
     const cols = createColumns((c) => {
         columns.forEach((x) => {
-            c.add(x.field as never, x.label, {
-                Element: (props) => <CellValue row={props.row as any} column={x} />,
+            c.add(x.field as never, columnLabel(x.label), {
+                Element: (props) => <CellValue row={props.row as any} column={x} onWrite={onWrite} />,
             });
         });
     });
@@ -106,34 +126,6 @@ export function ViewTable({ rows, columns }: ViewTableProps) {
     return (
         <Fragment>
             <Table rows={rows} name="views" useControl={false} cols={cols as Array<any>} />
-            {/* <table className="w-full border-collapse text-sm"> */}
-            {/*   <thead> */}
-            {/*     <tr className="border-b border-border"> */}
-            {/*       {displayColumns.map((col) => ( */}
-            {/*         <th */}
-            {/*           key={col.field} */}
-            {/*           className="px-4 py-2 text-left text-xs font-semibold text-foreground/50 uppercase tracking-wide" */}
-            {/*         > */}
-            {/*           {col.label} */}
-            {/*         </th> */}
-            {/*       ))} */}
-            {/*     </tr> */}
-            {/*   </thead> */}
-            {/*   <tbody> */}
-            {/*     {rows.map((row, i) => ( */}
-            {/*       <tr */}
-            {/*         key={(row["notes.id"] as string) ?? `row-${i}`} */}
-            {/*         className="border-b border-border hover:bg-card-hover transition-colors" */}
-            {/*       > */}
-            {/*         {displayColumns.map((col) => ( */}
-            {/*           <td key={col.field} className="px-4 py-2.5"> */}
-            {/*             <CellValue row={row} column={col} /> */}
-            {/*           </td> */}
-            {/*         ))} */}
-            {/*       </tr> */}
-            {/*     ))} */}
-            {/*   </tbody> */}
-            {/* </table> */}
         </Fragment>
     );
 }

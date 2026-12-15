@@ -2,7 +2,11 @@ import { Button, Input } from "@g4rcez/components";
 import { ArrowLeftIcon, CodeIcon, FunnelIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import type { View, ViewColumn } from "@/store/repositories/entities/view";
+import type { View, ViewColumn, ViewDisplayType } from "@/store/repositories/entities/view";
+import { ViewBoard } from "@/app/components/views/view-board";
+import { ViewCards } from "@/app/components/views/view-cards";
+import { usePropertyFields } from "@/app/hooks/use-property-fields";
+import { writeNoteProperty } from "@/app/hooks/write-note-property";
 import { ColumnPicker } from "@/app/components/views/column-picker";
 import { FilterBuilder } from "@/app/components/views/filter-builder";
 import { QueryEditor } from "@/app/components/views/query-editor";
@@ -16,6 +20,12 @@ import { repositories } from "@/store/repositories";
 type Tab = "sql" | "filters";
 
 const viewColumns = [{ field: "title", label: "Title" }];
+
+const LAYOUTS: Array<{ value: ViewDisplayType; label: string }> = [
+    { value: "table", label: "Table" },
+    { value: "cards", label: "Cards" },
+    { value: "kanban", label: "Board" },
+];
 
 export default function ViewDetailPage() {
     const { viewId } = useParams<{ viewId: string }>();
@@ -38,6 +48,11 @@ export default function ViewDetailPage() {
     const filterModifiers = useRef<Parameters<typeof filterGroupToQueryString>[1]>({});
 
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const pendingPatch = useRef<Partial<View>>({});
+    const [layout, setLayout] = useState<ViewDisplayType>("table");
+    const [groupBy, setGroupBy] = useState<string | undefined>(undefined);
+    const [writeError, setWriteError] = useState<string | null>(null);
+    const propertyFields = usePropertyFields();
 
     const { results, error, timing, query: parsedQuery } = useViewQuery(query);
 
@@ -91,6 +106,9 @@ export default function ViewDetailPage() {
                 setView(v);
                 setTitle(v.title);
                 setQuery(v.query);
+                setLayout(v.viewType);
+                setGroupBy(typeof v.viewConfig?.groupBy === "string" ? v.viewConfig.groupBy : undefined);
+                pendingPatch.current = {};
                 setColumns(v.columns.length > 0 ? v.columns : [{ field: "title", label: "Title" }]);
                 setActiveTab("sql");
             })
@@ -128,10 +146,13 @@ export default function ViewDetailPage() {
 
     const scheduleSave = useCallback(
         (patch: Partial<View>) => {
+            // Edits inside one delay are saved together; the last timer must not drop the earlier ones.
+            pendingPatch.current = { ...pendingPatch.current, ...patch };
             clearTimeout(timer.current);
             timer.current = setTimeout(async () => {
                 if (!view) {return;}
-                const updated = { ...view, ...patch, updatedAt: new Date() };
+                const updated = { ...view, ...pendingPatch.current, updatedAt: new Date() };
+                pendingPatch.current = {};
                 await repositories.views.update(view.id, updated);
                 setView(updated as View);
             }, 600);
@@ -167,6 +188,23 @@ export default function ViewDetailPage() {
             clearTimeout(timer.current);
             setFilterError(error instanceof Error ? error.message : "Enter a valid filter value.");
         }
+    };
+
+    const changeLayout = (next: ViewDisplayType) => {
+        setLayout(next);
+        scheduleSave({ viewType: next });
+    };
+
+    const changeGroupBy = (key: string) => {
+        setGroupBy(key);
+        scheduleSave({ viewConfig: { ...view?.viewConfig, groupBy: key } });
+    };
+
+    const writeValue = (noteId: string, key: string, value: unknown) => {
+        setWriteError(null);
+        writeNoteProperty(noteId, key, value).catch((error_: unknown) => {
+            setWriteError(error_ instanceof Error ? error_.message : "Could not save the property.");
+        });
     };
 
     const metadataKeys = useMemo(() => {
@@ -255,11 +293,25 @@ export default function ViewDetailPage() {
                         <FunnelIcon size={13} />
                         Visual Filters
                     </button>
-                    <div className="ml-auto pb-1">
+                    <div className="ml-auto pb-1 flex items-center gap-2">
+                        <div role="group" aria-label="Layout" className="flex">
+                            {LAYOUTS.map((item) => (
+                                <button
+                                    key={item.value}
+                                    type="button"
+                                    aria-pressed={layout === item.value}
+                                    onClick={() => changeLayout(item.value)}
+                                    className={`px-2 py-1.5 text-sm rounded-md ${layout === item.value ? "bg-muted text-foreground" : "text-foreground/50 hover:text-foreground"}`}
+                                >
+                                    {item.label}
+                                </button>
+                            ))}
+                        </div>
                         <ColumnPicker
                             columns={columns}
                             onChange={handleColumnsChange}
                             metadataKeys={metadataKeys}
+                            propertyKeys={propertyFields.map((field) => field.key)}
                             joinedTables={joinedTables}
                         />
                     </div>
@@ -289,7 +341,25 @@ export default function ViewDetailPage() {
                     )}
                 </div>
             </div>
-            <ViewTable rows={results} columns={displayColumns} />
+            {writeError && (
+                <p role="alert" className="text-sm text-danger">
+                    {writeError}
+                </p>
+            )}
+            {layout === "cards" ? (
+                <ViewCards rows={results} columns={displayColumns} />
+            ) : layout === "kanban" ? (
+                <ViewBoard
+                    rows={results}
+                    columns={displayColumns}
+                    fields={propertyFields}
+                    groupBy={groupBy}
+                    onGroupBy={changeGroupBy}
+                    onMove={writeValue}
+                />
+            ) : (
+                <ViewTable rows={results} columns={displayColumns} onWrite={writeValue} />
+            )}
         </div>
     );
 }
