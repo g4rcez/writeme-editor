@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { registerHotkey, registerHotkeys } from "./hotkeys";
+import { eventMatchesHotkey, registerHotkey, registerHotkeys } from "./hotkeys";
 
 let unregisterHandlers: Array<() => void> = [];
 
@@ -126,5 +126,14 @@ describe("hotkeys", () => {
         window.removeEventListener("keydown", handled, true);
 
         expect(callback).toHaveBeenCalledOnce();
+    });
+
+    it("matches a key event against a hotkey written as text", () => {
+        const base = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, code: "" };
+
+        expect(eventMatchesHotkey({ ...base, key: ";", metaKey: true }, "Mod+;")).toBe(true);
+        expect(eventMatchesHotkey({ ...base, key: ";", ctrlKey: true }, "Mod+;")).toBe(true);
+        expect(eventMatchesHotkey({ ...base, key: ";" }, "Mod+;")).toBe(false);
+        expect(eventMatchesHotkey({ ...base, key: ";", ctrlKey: true, shiftKey: true }, "Mod+;")).toBe(false);
     });
 });

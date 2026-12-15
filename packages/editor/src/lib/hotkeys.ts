@@ -103,6 +103,11 @@ function matchesHotkey(event: HotkeyEvent, hotkey: NormalizedHotkey): boolean {
     return event.ctrlKey === hotkey.ctrlKey && event.metaKey === hotkey.metaKey;
 }
 
+/** True when a key event is the hotkey written in the format of `registerHotkey`, such as `Mod+Shift+P`. */
+export function eventMatchesHotkey(event: HotkeyEvent, hotkey: string): boolean {
+    return matchesHotkey(event, parseHotkey(hotkey));
+}
+
 function getRegistry(target: Window): HotkeyRegistry {
     const existingRegistry = registries.get(target);
     if (existingRegistry) {return existingRegistry;}

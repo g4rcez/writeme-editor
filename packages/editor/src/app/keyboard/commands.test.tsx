@@ -5,6 +5,7 @@ import type { Tab } from "@/store/repositories/entities/tab";
 import { clearRecentlyClosedTabs, rememberClosedTab, takeRecentlyClosedTab } from "@/lib/recently-closed-tabs";
 import { AI_CHAT_TAB_TYPE, TERMINAL_TAB_TYPE } from "@/lib/tab-target";
 import type { CommandContext } from "./command-types";
+import { sequenceEntries, validateSequence } from "./key-bindings";
 
 const mocks = vi.hoisted(() => ({
     openFileOrDirectory: vi.fn(),
@@ -86,6 +87,22 @@ describe("command registry", () => {
                 const key = shortcut.toLowerCase();
                 expect(owners.get(key), `${shortcut} of ${command.id}`).toBeUndefined();
                 owners.set(key, command.id);
+            }
+        }
+    });
+
+    it("gives key sequences that can be typed and that never start another", () => {
+        const entries = sequenceEntries(ALL_COMMANDS, {});
+
+        expect(entries.length).toBeGreaterThan(20);
+        for (const entry of entries) {
+            expect(validateSequence(entry.keys.join(" ")), entry.commandId).toBeNull();
+        }
+        for (const entry of entries) {
+            for (const other of entries) {
+                if (entry === other) {continue;}
+                const startsOther = entry.keys.length <= other.keys.length && entry.keys.every((key, index) => key === other.keys[index]);
+                expect(startsOther, `${entry.commandId} (${entry.keys.join(" ")}) starts ${other.commandId}`).toBe(false);
             }
         }
     });

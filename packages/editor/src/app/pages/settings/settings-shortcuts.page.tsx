@@ -1,8 +1,7 @@
 import { Button } from "@g4rcez/components";
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { KeyBindingsEditor } from "@/app/components/settings/key-bindings-editor";
 import { ShortcutSettingsControls } from "@/app/components/settings/settings-controls";
-import type { AppCommand } from "@/app/keyboard/command-types";
-import { availableAppCommands, commandTitle } from "@/app/keyboard/registry";
 import { registerGlobalShortcuts, saveSettingsPatch } from "@/app/settings/save-settings-section";
 import { useSettingsDraft } from "@/app/settings/use-settings-draft";
 import { isElectron } from "@/lib/is-electron";
@@ -16,7 +15,7 @@ type ReadonlyShortcut = {
     description: string;
 };
 
-/** Shortcuts that no command owns. The editor and the tab bar handle them. */
+/** Shortcuts that no command owns, so they cannot change. The editor and the tab bar handle them. */
 const APP_SHORTCUT_REFERENCE: Array<ReadonlyShortcut> = [
     {
         bind: "mod+s",
@@ -35,29 +34,6 @@ const APP_SHORTCUT_REFERENCE: Array<ReadonlyShortcut> = [
     },
 ];
 
-const isTabNumberCommand = (command: AppCommand): boolean => command.id.startsWith("tabs.go-");
-
-function getReadonlyShortcuts(): Array<ReadonlyShortcut> {
-    const seen = new Set<string>();
-    const commandShortcuts = availableAppCommands()
-        .filter((command) => !isTabNumberCommand(command))
-        .flatMap((command) =>
-            (command.shortcuts ?? []).map((bind) => ({
-                bind,
-                title: commandTitle(command),
-                description: command.description,
-            })),
-        );
-
-    return [...APP_SHORTCUT_REFERENCE, ...commandShortcuts]
-        .filter((shortcut) => {
-            const key = `${shortcut.bind}:${shortcut.title}`;
-            if (seen.has(key)) {return false;}
-            seen.add(key);
-            return true;
-        })
-        .toSorted((a, b) => a.bind.toLocaleLowerCase().localeCompare(b.bind.toLocaleLowerCase()));
-}
 
 function displayShortcut(bind: string): string {
     const isMac = navigator.platform.startsWith("Mac");
@@ -98,10 +74,10 @@ function ReadonlyShortcutList({ shortcuts }: { shortcuts: Array<ReadonlyShortcut
         <section className="mt-8" aria-labelledby="available-shortcuts-heading">
             <div className="mb-2 max-w-2xl">
                 <h2 id="available-shortcuts-heading" className="text-sm font-semibold text-foreground">
-                    Available shortcuts
+                    Fixed shortcuts
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    These built-in shortcuts are available in the app and are shown here for reference only.
+                    These shortcuts cannot be changed. The editor and the tab bar handle them.
                 </p>
             </div>
             <ul>
@@ -115,7 +91,6 @@ function ReadonlyShortcutList({ shortcuts }: { shortcuts: Array<ReadonlyShortcut
 
 export default function SettingsShortcutsPage() {
     const { settings, patchSettings } = useSettingsDraft();
-    const readonlyShortcuts = useMemo(() => getReadonlyShortcuts(), []);
     const [saving, setSaving] = useState(false);
 
     const onSave = async () => {
@@ -150,15 +125,18 @@ export default function SettingsShortcutsPage() {
     return (
         <SettingsPageShell
             title="Shortcuts"
-            description="Edit the global shortcuts that open quick capture and floating editor windows."
+            description="Change the keys of every command. The desktop app also has global shortcuts for quick capture and floating editors."
             actions={
-                <Button size="small" disabled={saving} onClick={onSave}>
-                    {saving ? "Saving..." : "Save Shortcuts"}
-                </Button>
+                isElectron() ? (
+                    <Button size="small" disabled={saving} onClick={onSave}>
+                        {saving ? "Saving..." : "Save global shortcuts"}
+                    </Button>
+                ) : null
             }
         >
             <ShortcutSettingsControls settings={settings} onPatch={patchSettings} />
-            <ReadonlyShortcutList shortcuts={readonlyShortcuts} />
+            <KeyBindingsEditor />
+            <ReadonlyShortcutList shortcuts={APP_SHORTCUT_REFERENCE} />
         </SettingsPageShell>
     );
 }

@@ -79,6 +79,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Commander",
         description: "Open the command palette.",
         group: "Actions",
+        sequence: "p",
         hidden: true,
         shortcuts: ["Mod+Shift+P"],
         run: () => globalDispatch.commander(true),
@@ -98,6 +99,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Open note",
         description: "Search for a note and open it.",
         group: "Actions",
+        sequence: "f f",
         run: () => globalDispatch.commander(true, CommanderType.Notes),
     },
     {
@@ -105,6 +107,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "All notes",
         description: "Open the list of all notes.",
         group: "Actions",
+        sequence: "g n",
         run: ({ navigate }) => navigate("/notes"),
     },
     {
@@ -112,6 +115,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Open Tabs",
         description: "Search and switch between open tabs.",
         group: "Actions",
+        sequence: "f b",
         shortcuts: ["Mod+T"],
         run: () => globalDispatch.commander(true, CommanderType.OpenTabs),
     },
@@ -120,6 +124,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Restore Closed Tab",
         description: "Reopen the tab you closed last.",
         group: "Actions",
+        sequence: "b r",
         shortcuts: ["Mod+Shift+T"],
         run: async ({ navigate }) => {
             const tab = takeRecentlyClosedTab();
@@ -135,6 +140,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Next tab",
         description: "Move to the next open tab.",
         group: "Actions",
+        sequence: "b n",
         hidden: true,
         shortcuts: ["Ctrl+Tab"],
         hotkey: { stopPropagation: true },
@@ -145,6 +151,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Previous tab",
         description: "Move to the previous open tab.",
         group: "Actions",
+        sequence: "b p",
         hidden: true,
         shortcuts: ["Ctrl+Shift+Tab"],
         hotkey: { stopPropagation: true },
@@ -156,6 +163,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Close current tab",
         description: "Close the active tab or hide the app.",
         group: "Actions",
+        sequence: "b d",
         hidden: true,
         shortcuts: ["Mod+W"],
         hotkey: { stopPropagation: true },
@@ -166,6 +174,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Close all tabs",
         description: "Close every open tab.",
         group: "Actions",
+        sequence: "b a",
         run: ({ tabs }) => tabs.closeAll(),
     },
     {
@@ -173,6 +182,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "New Terminal",
         description: "Open a terminal in a new tab.",
         group: "Actions",
+        sequence: "n c",
         run: async ({ navigate }) => {
             const sessionId = uuid();
             await globalDispatch.addTerminalTab(sessionId);
@@ -201,6 +211,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "New AI chat",
         description: "Create and open a new workspace AI chat.",
         group: "Actions",
+        sequence: "n a",
         shortcuts: ["Mod+Shift+N"],
         hotkey: { stopPropagation: true },
         available: supportsAI,
@@ -271,6 +282,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Toggle sidebar",
         description: "Show or hide the sidebar panel.",
         group: "Actions",
+        sequence: "e",
         hidden: true,
         shortcuts: ["Mod+B"],
         // The editor uses this key for bold text.

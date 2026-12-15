@@ -19,8 +19,10 @@ import { repositories } from "@/store/repositories";
 import { uiDispatch } from "@/store/ui.store";
 import type { Note } from "@/store/note";
 import type { AppCommand, CommandGroup } from "./keyboard/command-types";
+import { effectiveShortcuts } from "./keyboard/key-bindings";
 import { commandTitle, findCommand, paletteCommands } from "./keyboard/registry";
 import { useCommandContext } from "./keyboard/use-command-context";
+import { useKeyOverrides } from "./keyboard/use-key-settings";
 import { mapShortcutOS } from "./elements/shortcut-items";
 import { useAiChatTabs } from "./hooks/use-ai-chat-tabs";
 import { useNoteTabs } from "./hooks/use-note-tabs";
@@ -53,6 +55,7 @@ export const Commander = (props: Props) => {
     const { templates } = useTemplates();
     const navigate = useNavigate();
     const commandContext = useCommandContext();
+    const keyOverrides = useKeyOverrides();
 
     const openNoteVersion = useRef(0);
     useEffect(() => () => { openNoteVersion.current += 1; }, []);
@@ -204,7 +207,7 @@ export const Commander = (props: Props) => {
     );
 
     const toItem = (command: AppCommand): CommandItemTypes => {
-        const shortcut = command.shortcuts?.[0] ?? command.displayShortcut;
+        const shortcut = effectiveShortcuts(command, keyOverrides)[0] ?? command.displayShortcut;
         return {
             type: "shortcut",
             title: commandTitle(command),
@@ -290,6 +293,7 @@ export const Commander = (props: Props) => {
         dispatch,
         navigate,
         commandContext,
+        keyOverrides,
         templates,
     ]);
 

@@ -69,16 +69,24 @@ function shareCurrentNote(): void {
 export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
     createCommand("note.new", "New note", "Create a blank note.", "note", {
         shortcuts: ["Mod+N"],
-        hotkey: {},
+        sequence: "n n",
     }),
-    createCommand("note.new-meeting", "New meeting note", "Create a meeting note.", "meeting-note"),
+    createCommand("note.new-meeting", "New meeting note", "Create a meeting note.", "meeting-note", {
+        sequence: "n m",
+    }),
     createCommand("note.new-task-board", "New task board", "Create a task board.", "task", {
+        sequence: "n t",
         afterPaletteCloses: false,
     }),
-    createCommand("note.new-handwritten", "New handwritten note", "Create a handwritten note.", "freehand"),
+    createCommand("note.new-handwritten", "New handwritten note", "Create a handwritten note.", "freehand", {
+        sequence: "n h",
+    }),
     createCommand("note.import-pdf", "Import PDF", "Create a note from a PDF file.", "pdf", { afterPaletteCloses: false }),
-    createCommand("note.new-excalidraw", "New excalidraw", "Create a drawing.", "excalidraw"),
+    createCommand("note.new-excalidraw", "New excalidraw", "Create a drawing.", "excalidraw", {
+        sequence: "n e",
+    }),
     createCommand("note.new-quick", "Quick note", "Open a new quick note.", "quick", {
+        sequence: "n q",
         displayShortcut: "mod+alt+n",
         run: () => {
             if (isElectron()) {
@@ -102,6 +110,7 @@ export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
         title: 'New "read it later" note',
         description: "Save a web page to read later.",
         group: "Notes",
+        sequence: "n r",
         afterPaletteCloses: true,
         run: () => globalDispatch.readItLaterDialog(true),
     },
@@ -110,6 +119,7 @@ export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Add frontmatter",
         description: "Insert or open frontmatter in the current note.",
         group: "Notes",
+        sequence: "m y",
         when: hasNote,
         run: () => addFrontmatterToCurrentEditor(),
     },
@@ -118,6 +128,7 @@ export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Rename current note",
         description: "Rename the current note.",
         group: "Notes",
+        sequence: "m r",
         when: hasNote,
         run: () => {
             const note = globalState().note;
@@ -145,6 +156,7 @@ export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Add current note as favorite",
         description: "Add the current note to the favorites.",
         group: "Notes",
+        sequence: "m f",
         when: () => {
             const note = globalState().note;
             return note !== null && !note.favorite;
@@ -156,6 +168,7 @@ export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Share content",
         description: "Copy a link that holds the content of the current note.",
         group: "Notes",
+        sequence: "m s",
         run: shareCurrentNote,
     },
     {
@@ -163,6 +176,7 @@ export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Print/Export current note",
         description: "Open print or export for the active note.",
         group: "Notes",
+        sequence: "m p",
         shortcuts: ["Mod+P"],
         // The key stays with the browser, unless the current page is a note.
         hotkey: { preventDefault: false },

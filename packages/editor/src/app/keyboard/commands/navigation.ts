@@ -16,10 +16,43 @@ function showTemplates(navigate: (path: string) => void): void {
 
 export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
     {
+        id: "nav.home",
+        title: "Home",
+        description: "Go to the start page.",
+        group: "Navigate",
+        sequence: "g h",
+        run: ({ navigate }) => navigate("/"),
+    },
+    {
+        id: "nav.today",
+        title: "Today",
+        description: "Open today's page.",
+        group: "Navigate",
+        sequence: "g t",
+        run: ({ navigate }) => navigate("/today"),
+    },
+    {
+        id: "nav.tasks",
+        title: "Open tasks",
+        description: "Open the tasks of all notes.",
+        group: "Navigate",
+        sequence: "g o",
+        run: ({ navigate }) => navigate("/tasks"),
+    },
+    {
+        id: "nav.reading-list",
+        title: "Read it later",
+        description: "Open the reading list.",
+        group: "Navigate",
+        sequence: "g r",
+        run: ({ navigate }) => navigate("/read-it-later"),
+    },
+    {
         id: "templates.manage",
         title: "Templates",
         description: "Manage your note templates.",
         group: "Navigate",
+        sequence: "f p",
         run: ({ navigate }) => showTemplates(navigate),
     },
     {
@@ -27,6 +60,7 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Calendar",
         description: "Open the calendar.",
         group: "Navigate",
+        sequence: "g c",
         run: ({ navigate }) => navigate("/calendar"),
     },
     {
@@ -34,6 +68,7 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Views",
         description: "Open your saved views.",
         group: "Navigate",
+        sequence: "f v",
         run: ({ navigate }) => navigate("/views"),
     },
     {
@@ -56,6 +91,7 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Manage groups",
         description: "Manage your note groups.",
         group: "Note Groups",
+        sequence: "f o",
         run: ({ navigate }) => navigate("/groups"),
     },
     {
@@ -86,6 +122,7 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Shortcut/Help menu",
         description: "Show all shortcuts and commands.",
         group: "About",
+        sequence: "?",
         run: () => globalDispatch.help(true),
     },
     {
@@ -93,6 +130,7 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Settings",
         description: "Open the settings page.",
         group: "About",
+        sequence: "g s",
         shortcuts: ["Mod+,"],
         run: ({ navigate }) => navigate("/settings"),
     },

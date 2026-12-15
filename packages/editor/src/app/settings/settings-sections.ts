@@ -62,9 +62,9 @@ const SETTINGS_SECTIONS: Array<SettingsSection> = [
     {
         id: "shortcuts",
         label: "Shortcuts",
-        description: "Global shortcuts for quick capture and floating editors.",
+        description: "Change the keys of every command, and the global shortcuts of the desktop app.",
         path: "/settings/shortcuts",
-        platform: "electron",
+        platform: "all",
         group: "Writing",
     },
     {

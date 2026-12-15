@@ -78,6 +78,16 @@ export const SettingsSchema = z.preprocess(
                 cacheDuration: 60 * 60 * 1000,
                 preferredAPI: "frankfurter",
             }),
+        sequenceChord: z.string().min(1).max(60).default("Mod+;"),
+        keyOverrides: z
+            .record(
+                z.string(),
+                z.object({
+                    shortcuts: z.array(z.string().min(1).max(60)).max(4).optional(),
+                    sequence: z.string().max(60).nullable().optional(),
+                }),
+            )
+            .default({}),
         quickNoteShortcut: z.string().default("CommandOrControl+Alt+N"),
         mathNoteShortcut: z.string().default("CommandOrControl+Alt+M"),
         floatingEditorShortcut: z.string().default("CommandOrControl+Alt+P"),

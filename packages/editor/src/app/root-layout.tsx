@@ -10,6 +10,7 @@ import { usePhoneShell } from "@/app/hooks/use-is-compact";
 import { useMobileNavigation } from "@/app/hooks/use-mobile-navigation";
 import { usePwaUpdate } from "@/app/hooks/use-pwa-update";
 import { useCommandKeys } from "@/app/keyboard/use-command-keys";
+import { useSequenceKeys } from "@/app/keyboard/use-sequence-keys";
 import { LayoutDialogs } from "@/app/layouts/layout-dialogs";
 import { MainLayout } from "@/app/layouts/main.layout";
 import { PhoneLayout } from "@/app/layouts/phone.layout";
@@ -262,6 +263,7 @@ export const RootLayout = () => {
     }, [location.pathname, state.note?.id]);
 
     useCommandKeys();
+    useSequenceKeys();
 
     useEffect(() => {
         if (!isFloatingPanel) {return;}

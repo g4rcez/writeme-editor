@@ -1,6 +1,12 @@
 import type { AppSettings } from "@/store/settings";
 import { TEXT_COMMAND_REFERENCE } from "@/app/commands/commands";
 import { SLASH_COMMAND_REFERENCE } from "@/app/extensions/slash-command";
+import {
+    DEFAULT_SEQUENCE_CHORD,
+    effectiveSequence,
+    effectiveShortcuts,
+    type KeyOverrides,
+} from "@/app/keyboard/key-bindings";
 import { ALL_COMMANDS } from "@/app/keyboard/registry";
 
 type CommandReferenceCategory = "Keyboard" | "Text command" | "Slash command";
@@ -14,7 +20,8 @@ export type CommandReferenceItem = {
 
 type CommandReferenceOptions = {
     isDesktopApp: boolean;
-    settings: Pick<AppSettings, "quickNoteShortcut" | "mathNoteShortcut" | "floatingEditorShortcut">;
+    settings: Pick<AppSettings, "quickNoteShortcut" | "mathNoteShortcut" | "floatingEditorShortcut"> &
+        Partial<Pick<AppSettings, "sequenceChord" | "keyOverrides">>;
 };
 
 const keyboard = (trigger: string, description: string, context = "App"): CommandReferenceItem => ({
@@ -32,11 +39,17 @@ const COMMAND_CONTEXTS: Record<string, string> = {
     "note.print": "Note editor",
 };
 
-const commandShortcuts = (): Array<CommandReferenceItem> =>
-    ALL_COMMANDS.filter(
-        (command) => command.shortcuts && !command.id.startsWith("tabs.go-") && !HAND_LISTED_COMMANDS.has(command.id),
-    ).flatMap((command) =>
-        (command.shortcuts ?? []).map((trigger) => keyboard(trigger, command.description, COMMAND_CONTEXTS[command.id])),
+const commandShortcuts = (overrides: KeyOverrides, chord: string): Array<CommandReferenceItem> =>
+    ALL_COMMANDS.filter((command) => !command.id.startsWith("tabs.go-") && !HAND_LISTED_COMMANDS.has(command.id)).flatMap(
+        (command) => {
+            const sequence = effectiveSequence(command, overrides);
+            return [
+                ...effectiveShortcuts(command, overrides).map((trigger) =>
+                    keyboard(trigger, command.description, COMMAND_CONTEXTS[command.id]),
+                ),
+                ...(sequence ? [keyboard(`${chord} ${sequence}`, command.description, "Key sequence")] : []),
+            ];
+        },
     );
 
 const APP_KEYBOARD_SHORTCUTS: Array<CommandReferenceItem> = [
@@ -287,7 +300,7 @@ export function getCommandReference({ isDesktopApp, settings }: CommandReference
     return [
         ...desktopGlobalShortcuts,
         ...APP_KEYBOARD_SHORTCUTS,
-        ...commandShortcuts(),
+        ...commandShortcuts(settings.keyOverrides ?? {}, settings.sequenceChord ?? DEFAULT_SEQUENCE_CHORD),
         ...tabShortcuts,
         ...EDITOR_KEYBOARD_SHORTCUTS,
         ...CONTEXTUAL_KEYBOARD_SHORTCUTS,
