@@ -57,13 +57,13 @@ describe("useSequenceKeys", () => {
         const { result } = render();
 
         act(() => void chordKey());
-        expect(typed()).toEqual({ active: true, keys: [] });
+        expect(typed()).toEqual({ active: true, keys: [], hinting: false });
         act(() => void press({ key: "f" }));
         expect(typed().keys).toEqual(["f"]);
         act(() => void press({ key: "b" }));
 
         expect(mocks.dispatch.commander).toHaveBeenCalledWith(true, "OpenTabs");
-        expect(typed()).toEqual({ active: false, keys: [] });
+        expect(typed()).toEqual({ active: false, keys: [], hinting: false });
         expect(result.current.pathname).toBe("/");
     });
 
@@ -122,7 +122,7 @@ describe("useSequenceKeys", () => {
         act(() => void chordKey());
         act(() => void press({ key: "f" }));
         act(() => void press({ key: "Backspace" }));
-        expect(typed()).toEqual({ active: true, keys: [] });
+        expect(typed()).toEqual({ active: true, keys: [], hinting: false });
         act(() => void press({ key: "Backspace" }));
         expect(typed().active).toBe(false);
     });
@@ -156,6 +156,37 @@ describe("useSequenceKeys", () => {
         act(() => void vi.advanceTimersByTime(SEQUENCE_TIMEOUT_MS + 1));
 
         expect(typed().active).toBe(false);
+    });
+
+    it("waits for as long as it takes while the key hints show", () => {
+        vi.useFakeTimers();
+        render();
+
+        act(() => void chordKey());
+        act(() => useSequenceStore.dispatchers.setHinting(true));
+        act(() => void vi.advanceTimersByTime(SEQUENCE_TIMEOUT_MS * 3));
+        expect(typed().active).toBe(true);
+
+        act(() => useSequenceStore.dispatchers.setHinting(false));
+        act(() => void vi.advanceTimersByTime(SEQUENCE_TIMEOUT_MS + 1));
+        expect(typed().active).toBe(false);
+    });
+
+    it("lets a click on the key hints through, and ends the sequence for any other click", () => {
+        const hints = document.createElement("div");
+        hints.setAttribute("data-key-hints", "");
+        const inside = document.createElement("button");
+        hints.append(inside);
+        document.body.append(hints);
+        render();
+
+        act(() => void chordKey());
+        act(() => void inside.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+        expect(typed().active).toBe(true);
+
+        act(() => void document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+        expect(typed().active).toBe(false);
+        hints.remove();
     });
 
     it("ignores keys of an input method editor", () => {

@@ -1,4 +1,5 @@
-import { Modal } from "@g4rcez/components";
+import { Input, Modal } from "@g4rcez/components";
+import { type ChangeEvent, useMemo, useState } from "react";
 import { mapShortcutOS } from "@/app/elements/shortcut-items";
 import { isElectron } from "@/lib/is-electron";
 import { useGlobalStore } from "@/store/global.store";
@@ -26,12 +27,27 @@ function CommandReferenceRow({ item }: { item: CommandReferenceItem }) {
     );
 }
 
+/** The items that have every word of the query in their keys, description, category or context. */
+export function filterCommandReference(
+    items: ReadonlyArray<CommandReferenceItem>,
+    query: string,
+): Array<CommandReferenceItem> {
+    const words = query.toLowerCase().split(/\s+/u).filter(Boolean);
+    if (words.length === 0) {return [...items];}
+    return items.filter((item) => {
+        const text = `${item.trigger} ${item.description} ${item.category} ${item.context}`.toLowerCase();
+        return words.every((word) => text.includes(word));
+    });
+}
+
 export function ShortcutsCommands() {
     const [state, dispatch] = useGlobalStore();
-    const commands = getCommandReference({
-        isDesktopApp: isElectron(),
-        settings: SettingsService.load(),
-    });
+    const [query, setQuery] = useState("");
+    const commands = useMemo(
+        () => getCommandReference({ isDesktopApp: isElectron(), settings: SettingsService.load() }),
+        [state.help],
+    );
+    const shown = useMemo(() => filterCommandReference(commands, query), [commands, query]);
 
     return (
         <Modal
@@ -41,8 +57,17 @@ export function ShortcutsCommands() {
             open={state.help}
             onChange={dispatch.help}
         >
+            <Input
+                autoFocus
+                hiddenLabel
+                value={query}
+                title="Search shortcuts and commands"
+                placeholder="Search shortcuts and commands…"
+                onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value)}
+            />
+            {shown.length === 0 ? <p className="py-6 text-sm text-muted-foreground">Nothing matches.</p> : null}
             <ul aria-label="Shortcuts and commands" className="flex flex-col">
-                {commands.map((item, index) => (
+                {shown.map((item, index) => (
                     <CommandReferenceRow
                         key={`${item.category}-${item.context}-${item.trigger}-${index}`}
                         item={item}
