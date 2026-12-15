@@ -1,4 +1,7 @@
-import { Excalidraw, restore, serializeAsJSON } from "@excalidraw/excalidraw";
+import { Excalidraw, restore, restoreElements, serializeAsJSON } from "@excalidraw/excalidraw";
+import { useNavigate } from "react-router-dom";
+import { NoteCanvasTools } from "./note-canvas-tools";
+import { NoteCard } from "./note-card";
 import { Button } from "@g4rcez/components";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
@@ -10,9 +13,13 @@ import {
     replaceExcalidrawNotePayload,
     type ExcalidrawNotePayload,
 } from "@/lib/excalidraw-note";
+import { noteIdOfCard } from "@/lib/note-cards";
 import { useGlobalStore } from "@/store/global.store";
 
 type ExcalidrawProps = ComponentProps<typeof Excalidraw>;
+type ExcalidrawApi = Parameters<NonNullable<ExcalidrawProps["excalidrawAPI"]>>[0];
+
+const isNoteCardLink = (link: string): true | undefined => (noteIdOfCard(link) ? true : undefined);
 
 type ParsedState =
     | {
@@ -52,6 +59,8 @@ export function ExcalidrawNoteView(props: { note: Note }) {
     const lastSerializedPayloadRef = useRef<string>("");
     const [resetKey, setResetKey] = useState(0);
     const [localContent, setLocalContent] = useState(props.note.content || "");
+    const [api, setApi] = useState<ExcalidrawApi | null>(null);
+    const navigate = useNavigate();
 
     useEffect(() => {
         setLocalContent(props.note.content || "");
@@ -100,6 +109,26 @@ export function ExcalidrawNoteView(props: { note: Note }) {
         [dispatch, props.note.id, localContent],
     );
 
+    const openNote = async (noteId: string) => {
+        await dispatch.selectNoteById(noteId);
+        navigate(`/note/${noteId}`);
+    };
+    const renderEmbeddable: NonNullable<ExcalidrawProps["renderEmbeddable"]> = (element) => {
+        const noteId = noteIdOfCard(element.link);
+        return noteId ? <NoteCard noteId={noteId} onOpen={openNote} /> : null;
+    };
+    const onLinkOpen: NonNullable<ExcalidrawProps["onLinkOpen"]> = (element, event) => {
+        const noteId = noteIdOfCard(element.link);
+        if (!noteId) {return;}
+        event.preventDefault();
+        void openNote(noteId);
+    };
+    const addElements = (added: ReadonlyArray<unknown>) => {
+        if (!api) {return;}
+        const elements = restoreElements([...api.getSceneElementsIncludingDeleted(), ...added] as never, null);
+        api.updateScene({ elements });
+    };
+
     const resetDrawing = () => {
         if (saveTimerRef.current !== null) {clearTimeout(saveTimerRef.current);}
         const nextContent = replaceExcalidrawNotePayload(localContent, EMPTY_EXCALIDRAW_PAYLOAD);
@@ -127,8 +156,12 @@ export function ExcalidrawNoteView(props: { note: Note }) {
     }
 
     return (
-        <div className="h-full min-h-0 w-full bg-background">
+        <NoteCanvasTools api={api} note={props.note} onAdd={addElements}>
             <Excalidraw
+                excalidrawAPI={setApi}
+                validateEmbeddable={isNoteCardLink}
+                renderEmbeddable={renderEmbeddable}
+                onLinkOpen={onLinkOpen}
                 autoFocus
                 detectScroll
                 gridModeEnabled
@@ -138,6 +171,6 @@ export function ExcalidrawNoteView(props: { note: Note }) {
                 key={`${props.note.id}-${resetKey}`}
                 theme={state.theme === "light" ? "light" : "dark"}
             />
-        </div>
+        </NoteCanvasTools>
     );
 }
