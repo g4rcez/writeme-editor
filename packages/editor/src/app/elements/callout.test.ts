@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { Editor } from "@tiptap/core";
+import { createExtensions } from "../extensions";
 import { parseDocusaurusAdmonitions, Callout, ADMONITION_MAP } from "./callout";
 
 function makeRoot(html: string): HTMLDivElement {
@@ -179,5 +181,15 @@ describe("callout serialize", () => {
         const state = makeSerializeState();
         serialize(state, { attrs: { type: "completely-unknown" } });
         expect(state.out).toContain("[!NOTE]");
+    });
+});
+
+describe("loading a saved callout", () => {
+    it.each([":::note\nRight\n:::", ":::tip\nOne\n\nTwo\n:::"])("reads %j back as a callout and writes it unchanged", (markdown) => {
+        const editor = new Editor({ content: "", extensions: createExtensions(() => "github-dark") });
+        editor.commands.setContent(markdown);
+        expect(editor.state.doc.firstChild?.type.name).toBe("callout");
+        expect(editor.getMarkdown().trim()).toBe(markdown);
+        editor.destroy();
     });
 });
