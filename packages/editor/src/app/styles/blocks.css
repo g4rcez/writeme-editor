@@ -8,7 +8,7 @@
     width: 1.5rem;
     height: 1.75rem;
     flex: none;
-    color: var(--color-muted-foreground);
+    color: var(--var-color-muted-foreground);
     transition: transform 0.15s;
 }
 
@@ -46,7 +46,7 @@
 }
 
 .ProseMirror-focused div[data-columns]:hover > div[data-column] {
-    outline-color: var(--color-card-border);
+    outline-color: var(--var-card-border);
 }
 
 @media (max-width: 40rem) {
