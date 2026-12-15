@@ -46,6 +46,7 @@ test.describe("note content search", () => {
             await expect(picker(page)).toBeVisible();
             await expect(field(page)).toBeFocused();
             await expect(picker(page).getByRole("option", { name: /Harbour notes/ })).toBeVisible();
+            await expect(picker(page).getByText("Esc", { exact: true })).toBeInViewport();
 
             await page.keyboard.press("Escape");
             await expect(picker(page)).toBeHidden();

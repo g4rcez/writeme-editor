@@ -170,13 +170,14 @@ export function Picker(): JSX.Element {
             closable={false}
             initialFocus={inputRef}
             className="max-w-5xl focus-visible:!outline-none focus-visible:!ring-0"
-            bodyClassName="overflow-hidden bg-background p-0"
+            bodyClassName="overflow-hidden bg-background !p-0"
             onChange={(next) => {
                 if (!next) {pickerDispatch.close();}
             }}
         >
-            <div className="flex h-[70vh] min-h-96 flex-col">
-                <div className="border-b border-floating-border p-3">
+            {/* The dialog stops at 560px or 75vh, whichever is less, and has its own padding: the picker must be shorter. */}
+            <div className="flex h-[min(64vh,31rem)] min-h-72 flex-col">
+                <div className="shrink-0 border-b border-floating-border p-3">
                     <div role="group" aria-label="Search in" className="mb-2 flex flex-wrap gap-1">
                         {PICKER_SOURCE_ORDER.map((id) => (
                             <button
@@ -280,7 +281,7 @@ export function Picker(): JSX.Element {
                         </aside>
                     ) : null}
                 </div>
-                <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-floating-border px-4 py-2 text-xs text-muted-foreground">
+                <footer className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-floating-border px-4 py-2 text-xs text-muted-foreground">
                     <span>
                         <Key>↑</Key> <Key>↓</Key> move
                     </span>
