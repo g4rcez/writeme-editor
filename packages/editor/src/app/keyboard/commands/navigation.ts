@@ -1,4 +1,6 @@
 import { isElectron } from "@/lib/is-electron";
+import { showIntroAgain } from "@/lib/start-intro";
+import { isFloatingEditorWindow } from "@/lib/window-mode";
 import { globalDispatch, globalState } from "@/store/global.store";
 import type { AppCommand } from "../command-types";
 
@@ -113,6 +115,17 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         group: "About",
         sequence: "?",
         run: () => globalDispatch.help(true),
+    },
+    {
+        id: "about.intro",
+        title: "Show the introduction",
+        description: "Show the five keys that matter most on the start screen again.",
+        group: "About",
+        available: () => !isFloatingEditorWindow,
+        run: ({ navigate }) => {
+            showIntroAgain();
+            navigate("/");
+        },
     },
     {
         id: "settings.open",
