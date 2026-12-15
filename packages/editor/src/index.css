@@ -33,6 +33,7 @@
 @import "./app/styles/code.css";
 @import "./app/styles/typography.css";
 @import "./app/styles/callout.css";
+@import "./app/styles/blocks.css";
 @import "./app/styles/mermaid.css";
 @import "./app/styles/native.css";
 @import "./app/styles/writeme.css";

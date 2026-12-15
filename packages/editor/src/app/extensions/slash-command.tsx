@@ -2,6 +2,7 @@ import { Button, Input, Modal } from "@g4rcez/components";
 import {
     AlarmIcon,
     ArrowRightIcon,
+    CaretRightIcon,
     CodeBlockIcon,
     ColumnsIcon,
     FlowArrowIcon,
@@ -14,6 +15,7 @@ import {
     QuotesIcon,
     ScribbleLoopIcon,
     SparkleIcon,
+    SquareSplitHorizontalIcon,
     TableIcon,
     TextHOneIcon,
     TextHThreeIcon,
@@ -26,6 +28,8 @@ import Suggestion from "@tiptap/suggestion";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { openReminderDialog } from "@/app/elements/reminder";
+import { insertColumns } from "@/app/elements/columns";
+import { insertToggle } from "@/app/elements/toggle";
 import { updatePosition } from "@/app/extensions/update-position";
 import type { WritingScope } from "../writing-assistant/types";
 import { hasWritingReviewHandler, requestWritingReview } from "../writing-assistant/review-requests";
@@ -112,6 +116,36 @@ const SLASH_COMMANDS: Array<SlashCommandItem> = [
         icon: ArrowRightIcon,
         group: "Blocks",
         command: (editor, range) => editor.chain().focus().deleteRange(range).wrapIn("callout", { type: "note" }).run(),
+    },
+    {
+        label: "Toggle",
+        description: "A title that hides or shows content",
+        icon: CaretRightIcon,
+        group: "Blocks",
+        command: (editor, range) => {
+            editor.chain().focus().deleteRange(range).run();
+            insertToggle(editor);
+        },
+    },
+    {
+        label: "2 columns",
+        description: "Blocks side by side",
+        icon: SquareSplitHorizontalIcon,
+        group: "Blocks",
+        command: (editor, range) => {
+            editor.chain().focus().deleteRange(range).run();
+            insertColumns(editor, 2);
+        },
+    },
+    {
+        label: "3 columns",
+        description: "Blocks side by side",
+        icon: SquareSplitHorizontalIcon,
+        group: "Blocks",
+        command: (editor, range) => {
+            editor.chain().focus().deleteRange(range).run();
+            insertColumns(editor, 3);
+        },
     },
     {
         label: "Code Block",
