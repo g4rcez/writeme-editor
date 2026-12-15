@@ -4,6 +4,7 @@ import {
     CaretRightIcon,
     CodeBlockIcon,
     ColumnsIcon,
+    FileTextIcon,
     FlowArrowIcon,
     ListBulletsIcon,
     ListChecksIcon,
@@ -104,6 +105,13 @@ const SLASH_COMMANDS: Array<SlashCommandItem> = [
         icon: ArrowRightIcon,
         group: "Blocks",
         command: (editor, range) => editor.chain().focus().deleteRange(range).wrapIn("callout", { type: "note" }).run(),
+    },
+    {
+        label: "Embed note",
+        description: "Show another note, heading or block here",
+        icon: FileTextIcon,
+        group: "Inserts",
+        command: (editor, range) => editor.chain().focus().deleteRange(range).insertContent({ type: "noteEmbed" }).run(),
     },
     {
         label: "Toggle",

@@ -1,3 +1,4 @@
+import { NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 import { createFrameTask } from "@/lib/animation-frame";
@@ -49,7 +50,8 @@ export function FormattingToolbar({ editor, onComment }: FormattingToolbarProps)
         activeEditor && selection && !selection.empty
             ? activeEditor.state.doc.textBetween(selection.from, selection.to, "\n", "\n")
             : "";
-    const hasSelectedText = Boolean(selection && !selection.empty && selectedText.length > 0);
+    // A selected block such as an image or an embed is not text that could be formatted.
+    const hasSelectedText = Boolean(selection && !(selection instanceof NodeSelection) && selectedText.length > 0);
     const showToolbar = hasSelectedText && dismissedEditor !== activeEditor;
     const editorDocument = activeEditor?.state.doc ?? null;
     const selectionFrom = selection?.from ?? null;

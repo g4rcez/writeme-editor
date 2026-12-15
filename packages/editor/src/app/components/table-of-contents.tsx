@@ -1,4 +1,5 @@
 import { Button, css } from "@g4rcez/components";
+import { isOwnHeading, scrollToElement } from "@/lib/editor-scroll";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -12,21 +13,6 @@ type Heading = {
     level: number;
     element: HTMLHeadingElement;
 };
-
-function scrollToHeading(element: HTMLElement, reduceMotion: boolean): void {
-    const container = document.getElementById("main-scroll-container");
-    const behavior = reduceMotion ? "auto" : "smooth";
-
-    if (!container) {
-        element.scrollIntoView({ behavior, block: "start" });
-        return;
-    }
-
-    const containerRect = container.getBoundingClientRect();
-    const targetRect = element.getBoundingClientRect();
-    const targetScrollTop = container.scrollTop + targetRect.top - containerRect.top - 48;
-    container.scrollTo({ top: Math.max(0, targetScrollTop), behavior });
-}
 
 export const TableOfContents = () => {
     const [headings, setHeadings] = useState<Array<Heading>>([]);
@@ -61,11 +47,11 @@ export const TableOfContents = () => {
                 document.querySelectorAll<HTMLHeadingElement>(
                     ".ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6",
                 ),
-            );
+            ).filter(isOwnHeading);
             const elements =
                 renderedHeadings.length > 0
                     ? renderedHeadings
-                    : Array.from(container.querySelectorAll<HTMLHeadingElement>("h1, h2, h3, h4, h5, h6"));
+                    : Array.from(container.querySelectorAll<HTMLHeadingElement>("h1, h2, h3, h4, h5, h6")).filter(isOwnHeading);
             setHeadingState(
                 elements.map((element, index) => ({
                     element,
@@ -203,7 +189,7 @@ export const TableOfContents = () => {
                                                     ? heading.element
                                                     : null);
                                             if (el) {
-                                                scrollToHeading(el, shouldReduceMotion === true);
+                                                scrollToElement(el, shouldReduceMotion === true ? "auto" : "smooth");
                                                 setIsOpen(false);
                                             }
                                         }}

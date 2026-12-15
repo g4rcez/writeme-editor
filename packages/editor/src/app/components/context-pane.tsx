@@ -1,3 +1,4 @@
+import { isOwnHeading } from "@/lib/editor-scroll";
 import { Modal } from "@g4rcez/components/modal";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -71,6 +72,7 @@ function readOutline(): Array<OutlineHeading> {
   return Array.from(
     container.querySelectorAll<HTMLHeadingElement>(".ProseMirror h1, .ProseMirror h2, .ProseMirror h3"),
   )
+    .filter(isOwnHeading)
     .map((element, index) => ({
       element,
       id: element.id || element.dataset.id || `context-heading-${index}`,
