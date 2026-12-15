@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
     toggleSidebar: vi.fn(),
     supportsAI: vi.fn(() => true),
     dispatch: {
-        commander: vi.fn(),
         directoryBrowserDialog: vi.fn(),
         setAiDrawer: vi.fn(),
         switchWorkspace: vi.fn(),
@@ -25,7 +24,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/store/global.store", () => ({
-    CommanderType: { All: "all", Notes: "Notes", OpenTabs: "OpenTabs" },
     globalDispatch: mocks.dispatch,
     globalState: () => ({ theme: "dark", note: null, notes: [], directory: null }),
     useGlobalStore: () => [{ tabs: [], activeTabId: null, terminalSessions: [] }, mocks.dispatch],
@@ -44,6 +42,7 @@ vi.mock("@/app/lib/open-directory-as-workspace", () => ({
 
 const { ALL_COMMANDS, availableAppCommands, commandTitle, findCommand } = await import("./registry");
 const { useCommandKeys } = await import("./use-command-keys");
+const { pickerDispatch, usePickerStore } = await import("@/app/picker/picker-store");
 
 const context = (navigate = vi.fn()): CommandContext => ({
     navigate,
@@ -147,10 +146,22 @@ describe("command registry", () => {
         expect(commandTitle(findCommand("theme.toggle")!)).toBe("Light Mode");
     });
 
-    it("opens the commander in opened-tabs mode", () => {
-        findCommand("tabs.open")!.run(context());
+    it("opens the picker on the list each command is for, and closes it when asked again", () => {
+        const picker = () => usePickerStore.getState();
+        pickerDispatch.close();
 
-        expect(mocks.dispatch.commander).toHaveBeenCalledWith(true, "OpenTabs");
+        findCommand("tabs.open")!.run(context());
+        expect(picker()).toMatchObject({ open: true, source: "tabs" });
+        findCommand("tabs.open")!.run(context());
+        expect(picker().open).toBe(false);
+
+        findCommand("notes.find")!.run(context());
+        expect(picker()).toMatchObject({ open: true, source: "notes" });
+        findCommand("notes.recent")!.run(context());
+        expect(picker()).toMatchObject({ open: true, source: "recent" });
+        findCommand("palette.open")!.run(context());
+        expect(picker()).toMatchObject({ open: true, source: "commands" });
+        pickerDispatch.close();
     });
 
     it.each([
@@ -244,9 +255,9 @@ describe("useCommandKeys", () => {
         expect(result.current.pathname).toBe("/note/note-1");
 
         unmount();
-        mocks.dispatch.commander.mockClear();
+        pickerDispatch.close();
         press({ key: "P", ctrlKey: true, shiftKey: true });
-        expect(mocks.dispatch.commander).not.toHaveBeenCalled();
+        expect(usePickerStore.getState().open).toBe(false);
     });
 
     it("toggles the sidebar with Ctrl+B only when nothing else handled the key", () => {

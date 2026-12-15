@@ -3,7 +3,8 @@ import { expect, goHome, test } from "./fixtures";
 test("restores a terminal tab on startup with a fresh shell", async ({ cleanPage: page }) => {
     await goHome(page);
     await page.keyboard.press("Control+Shift+P");
-    await page.getByText("New Terminal", { exact: true }).click();
+    await page.getByRole("combobox").fill("New Terminal");
+    await page.getByRole("option", { name: /New Terminal/ }).click();
     await expect(page).toHaveURL(/\/terminal\/[^/]+$/);
     const terminalUrl = page.url();
     const terminal = page.getByRole("group", { name: "Terminal" }).first();

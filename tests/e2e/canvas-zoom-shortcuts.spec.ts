@@ -48,7 +48,7 @@ test("plus/minus zooms only the Excalidraw canvas", async ({ page }) => {
     await openHome(page);
     await page.keyboard.press("ControlOrMeta+Shift+P");
     const palette = page.getByRole("dialog", { name: "Command palette" });
-    await palette.getByPlaceholder("Search for...").fill("New excalidraw");
+    await palette.getByRole("combobox").fill("New excalidraw");
     await palette.getByText("New excalidraw", { exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Create Excalidraw note" });
     await dialog.getByTitle("Note title").fill("Zoom drawing");

@@ -91,6 +91,38 @@ const scoreNormalized = (normalizedQuery: string, normalizedCandidate: string): 
     return totalScore - candidateCharacters.length * 0.001;
 };
 
+const foldCharacter = (character: string): string => character.normalize("NFKD").replaceAll(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * Where a query matches in a text, as indexes of the code points of the text, for highlighting. A run of the query
+ * wins over scattered letters; letters are matched in order, from the start. Accents and case do not matter.
+ */
+export function matchPositions(query: string, text: string): Array<number> {
+    const wanted = Array.from(foldCharacter(query)).filter((character) => /\S/u.test(character));
+    if (wanted.length === 0) {return [];}
+    const folded: Array<{ character: string; index: number }> = [];
+    for (const [index, character] of Array.from(text).entries()) {
+        for (const part of Array.from(foldCharacter(character))) {folded.push({ character: part, index });}
+    }
+    const wantedText = wanted.join("");
+    const start = folded.map((item) => item.character).join("").indexOf(wantedText);
+    // `indexOf` counts UTF-16 units, so find the run again in terms of folded characters
+    const run = start === -1 ? -1 : Array.from(folded.map((item) => item.character).join("").slice(0, start)).length;
+    const picked: Array<number> = [];
+    if (run !== -1) {
+        for (let offset = 0; offset < wanted.length; offset++) {picked.push(folded[run + offset]!.index);}
+    } else {
+        let from = 0;
+        for (const character of wanted) {
+            const found = folded.findIndex((item, position) => position >= from && item.character === character);
+            if (found === -1) {return [];}
+            picked.push(folded[found]!.index);
+            from = found + 1;
+        }
+    }
+    return Array.from(new Set(picked));
+}
+
 export function fzfScore(query: string, candidate: SearchValue): number | null {
     return getFzfRawScore(query, candidate);
 }

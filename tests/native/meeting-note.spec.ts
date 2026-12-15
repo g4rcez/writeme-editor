@@ -39,7 +39,7 @@ async function createMeetingPage(application: ElectronApplication, directory: st
     expect(userData.startsWith(directory)).toBe(true);
     await page.keyboard.press("ControlOrMeta+Shift+P");
     const palette = page.getByRole("dialog", { name: "Command palette" });
-    await palette.getByPlaceholder("Search for...").fill("New meeting note");
+    await palette.getByRole("combobox").fill("New meeting note");
     await palette.getByText("New meeting note", { exact: true }).click();
     const create = page.getByRole("dialog", { name: "Create meeting note" });
     await create.getByTitle("Note title").fill("Native meeting");

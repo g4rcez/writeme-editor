@@ -2,6 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { canGoBack } from "@/lib/navigation-history";
+import { usePickerStore, pickerDispatch } from "@/app/picker/picker-store";
 import { globalState, globalDispatch } from "@/store/global.store";
 import { useUIStore } from "@/store/ui.store";
 
@@ -25,7 +26,7 @@ export function useMobileNavigation(): void {
                     } else if (ui.alert) {useUIStore.dispatchers.clearAlert();}
                     else if (state.createNoteDialog.isOpen)
                         {globalDispatch.setCreateNoteDialog({ isOpen: false, type: state.createNoteDialog.type });}
-                    else if (state.commander.enabled) {globalDispatch.commander(false);}
+                    else if (usePickerStore.getState().open) {pickerDispatch.close();}
                     else if (ui.sidebarOpen) {useUIStore.dispatchers.setSidebarOpen(false);}
                     else if (canGoBack()) {navigate(-1);}
                     else {void App.minimizeApp();}

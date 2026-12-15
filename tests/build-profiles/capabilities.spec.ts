@@ -151,7 +151,9 @@ test("distribution controls routes, commands and runnable code while preserving 
     await page.keyboard.press("Control+Shift+P");
     const command = page.getByRole("dialog").filter({ has: page.getByRole("combobox") });
     await expect(command).toBeVisible();
+    await command.getByRole("combobox").fill("New meeting note");
     await expect(command.getByText("New meeting note", { exact: true })).toHaveCount(store ? 0 : 1);
+    await command.getByRole("combobox").fill("New Terminal");
     await expect(command.getByText("New Terminal", { exact: true })).toHaveCount(store ? 0 : 1);
     await page.keyboard.press("Escape");
 

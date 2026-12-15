@@ -30,7 +30,7 @@ test.describe("production meeting notes", { tag: ["@production", "@production-on
         await goHome(page);
         await page.keyboard.press("ControlOrMeta+Shift+P");
         const palette = page.getByRole("dialog", { name: "Command palette" });
-        await palette.getByPlaceholder("Search for...").fill("New meeting note");
+        await palette.getByRole("combobox").fill("New meeting note");
         await palette.getByText("New meeting note", { exact: true }).click();
         const dialog = page.getByRole("dialog", { name: "Create meeting note" });
         await dialog.getByTitle("Note title").fill("Weekly meeting");

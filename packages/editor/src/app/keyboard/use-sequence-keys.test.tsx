@@ -5,12 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
     chord: "Mod+;",
     overrides: {} as Record<string, unknown>,
-    dispatch: { commander: vi.fn(), setCreateNoteDialog: vi.fn() },
+    dispatch: { setCreateNoteDialog: vi.fn() },
     note: null as unknown,
 }));
 
 vi.mock("@/store/global.store", () => ({
-    CommanderType: { All: "all", Notes: "Notes", OpenTabs: "OpenTabs" },
     globalDispatch: mocks.dispatch,
     globalState: () => ({ theme: "dark", note: mocks.note, notes: [], directory: null }),
     useGlobalStore: () => [{ tabs: [], activeTabId: null, terminalSessions: [] }, mocks.dispatch],
@@ -24,6 +23,8 @@ vi.mock("./use-key-settings", () => ({
 
 const { useSequenceKeys, SEQUENCE_TIMEOUT_MS } = await import("./use-sequence-keys");
 const { useSequenceStore } = await import("./sequence-store");
+const { pickerDispatch, usePickerStore } = await import("@/app/picker/picker-store");
+const picker = () => usePickerStore.getState();
 
 const press = (init: KeyboardEventInit & { key: string }, target: EventTarget = window): KeyboardEvent => {
     const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
@@ -39,6 +40,7 @@ describe("useSequenceKeys", () => {
         mocks.chord = "Mod+;";
         mocks.overrides = {};
         mocks.note = null;
+        pickerDispatch.close();
     });
     afterEach(() => {
         vi.useRealTimers();
@@ -62,7 +64,7 @@ describe("useSequenceKeys", () => {
         expect(typed().keys).toEqual(["f"]);
         act(() => void press({ key: "b" }));
 
-        expect(mocks.dispatch.commander).toHaveBeenCalledWith(true, "OpenTabs");
+        expect(picker()).toMatchObject({ open: true, source: "tabs" });
         expect(typed()).toEqual({ active: false, keys: [], hinting: false });
         expect(result.current.pathname).toBe("/");
     });
@@ -113,7 +115,7 @@ describe("useSequenceKeys", () => {
         act(() => void chordKey());
         act(() => void press({ key: "z" }));
         expect(typed().active).toBe(false);
-        expect(mocks.dispatch.commander).not.toHaveBeenCalled();
+        expect(picker().open).toBe(false);
     });
 
     it("goes back a key with Backspace", () => {
@@ -213,13 +215,13 @@ describe("useSequenceKeys", () => {
         act(() => void chordKey());
         act(() => void press({ key: "x" }));
         act(() => void press({ key: "y" }));
-        expect(mocks.dispatch.commander).toHaveBeenCalledWith(true, "OpenTabs");
+        expect(picker()).toMatchObject({ open: true, source: "tabs" });
 
-        mocks.dispatch.commander.mockClear();
+        pickerDispatch.close();
         act(() => void chordKey());
         act(() => void press({ key: "f" }));
         act(() => void press({ key: "f" }));
-        expect(mocks.dispatch.commander).not.toHaveBeenCalled();
+        expect(picker().open).toBe(false);
     });
 
     it("starts with another chord when the user chose one", () => {

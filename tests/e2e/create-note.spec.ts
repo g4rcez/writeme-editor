@@ -208,7 +208,7 @@ test.describe("Create note flow", () => {
 
     await page.keyboard.press("ControlOrMeta+Shift+P");
     const commandPalette = page.getByRole("dialog", { name: "Command palette" });
-    await commandPalette.getByPlaceholder("Search for...").fill("New excalidraw");
+    await commandPalette.getByRole("combobox").fill("New excalidraw");
     await commandPalette.getByText("New excalidraw", { exact: true }).click();
 
     const dialog = page.getByRole("dialog", { name: "Create Excalidraw note" });
@@ -277,7 +277,7 @@ test.describe("Create note flow", () => {
 
     await page.keyboard.press("ControlOrMeta+Shift+P");
     const commandPalette = page.getByRole("dialog", { name: "Command palette" });
-    await commandPalette.getByPlaceholder("Search for...").fill("Rename current note");
+    await commandPalette.getByRole("combobox").fill("Rename current note");
     await commandPalette.getByText("Rename current note", { exact: true }).click();
 
     const renameDialog = page.getByRole("dialog", { name: "Rename note" });

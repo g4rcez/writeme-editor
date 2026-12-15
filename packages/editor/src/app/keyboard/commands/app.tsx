@@ -8,7 +8,8 @@ import { getTabNavigationHotkey } from "@/lib/keyboard-shortcuts";
 import { supportsAI } from "@/lib/platform";
 import { takeRecentlyClosedTab } from "@/lib/recently-closed-tabs";
 import { getRouteForTab, isAiChatTab, isTerminalTab } from "@/lib/tab-target";
-import { CommanderType, globalDispatch, globalState } from "@/store/global.store";
+import { pickerDispatch } from "@/app/picker/picker-store";
+import { globalDispatch, globalState } from "@/store/global.store";
 import { Note } from "@/store/note";
 import { repositories } from "@/store/repositories";
 import { SettingsService } from "@/store/settings";
@@ -82,17 +83,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         sequence: "p",
         hidden: true,
         shortcuts: ["Mod+Shift+P"],
-        run: () => globalDispatch.commander(true),
-    },
-    {
-        id: "palette.open-floating",
-        title: "Commander",
-        description: "Open the command palette.",
-        group: "Actions",
-        hidden: true,
-        shortcuts: ["Mod+K"],
-        available: () => isFloatingEditorWindow,
-        run: () => globalDispatch.commander(true),
+        run: () => pickerDispatch.toggle("commands"),
     },
     {
         id: "notes.find",
@@ -100,7 +91,25 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         description: "Search for a note and open it.",
         group: "Actions",
         sequence: "f f",
-        run: () => globalDispatch.commander(true, CommanderType.Notes),
+        shortcuts: ["Mod+K"],
+        // The floating editor has no notes list, so its Mod+K has always opened the commands.
+        run: () => pickerDispatch.toggle(isFloatingEditorWindow ? "commands" : "notes"),
+    },
+    {
+        id: "notes.recent",
+        title: "Recent notes",
+        description: "Open one of the notes you opened or changed last.",
+        group: "Actions",
+        sequence: "f r",
+        run: () => pickerDispatch.toggle("recent"),
+    },
+    {
+        id: "picker.resume",
+        title: "Resume last search",
+        description: "Open the picker again, with the search you left.",
+        group: "Actions",
+        sequence: "f .",
+        run: () => pickerDispatch.resume(),
     },
     {
         id: "notes.all",
@@ -117,7 +126,7 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         group: "Actions",
         sequence: "f b",
         shortcuts: ["Mod+T"],
-        run: () => globalDispatch.commander(true, CommanderType.OpenTabs),
+        run: () => pickerDispatch.toggle("tabs"),
     },
     {
         id: "tabs.restore",

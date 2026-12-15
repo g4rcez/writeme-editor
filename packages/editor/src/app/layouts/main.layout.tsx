@@ -11,7 +11,8 @@ import { mapShortcutOS } from "@/app/elements/shortcut-items";
 import { FEATURES } from "@/lib/build-features";
 import { isMobile } from "@/lib/platform";
 import { getCurrentRouteTabTarget, isTerminalTab } from "@/lib/tab-target";
-import { CommanderType, useGlobalStore } from "@/store/global.store";
+import { pickerDispatch } from "@/app/picker/picker-store";
+import { useGlobalStore } from "@/store/global.store";
 import { uiDispatch, useUIStore } from "@/store/ui.store";
 import { useJsonDrop } from "../hooks/use-json-drop";
 import { Sidebar } from "./sidebar";
@@ -135,7 +136,7 @@ export const MainLayout = () => {
                                 className="writeme-header-action"
                                 aria-label="Open note"
                                 title={`Open note (${mapShortcutOS("mod+k")})`}
-                                onClick={() => dispatch.commander(true, CommanderType.Notes)}
+                                onClick={() => pickerDispatch.open("notes")}
                             >
                                 <MagnifyingGlassIcon size={17} aria-hidden="true" />
                             </button>

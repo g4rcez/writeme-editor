@@ -238,7 +238,8 @@ test.describe("note context layout", () => {
 
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.keyboard.press("Control+Shift+P");
-        await page.getByText("New Terminal", { exact: true }).click();
+        await page.getByRole("combobox").fill("New Terminal");
+        await page.getByRole("option", { name: /New Terminal/ }).click();
         await expect(page).toHaveURL(/\/terminal\/[^/]+$/);
         await expect(page.getByRole("group", { name: "Terminal" }).first()).toBeVisible();
         await page.screenshot({ path: testInfo.outputPath("terminal-tab-1280.png") });
@@ -248,7 +249,8 @@ test.describe("note context layout", () => {
         await page.setViewportSize({ width: 375, height: 900 });
         await goHome(page);
         await page.keyboard.press("Control+Shift+P");
-        await page.getByText("New Terminal", { exact: true }).click();
+        await page.getByRole("combobox").fill("New Terminal");
+        await page.getByRole("option", { name: /New Terminal/ }).click();
         await expect(page).toHaveURL(/\/terminal\/[^/]+$/);
         await expect(page.getByText("New Terminal", { exact: true })).toHaveCount(0);
         await expect(page.getByRole("group", { name: "Terminal" }).first()).toBeVisible();
@@ -258,7 +260,8 @@ test.describe("note context layout", () => {
     test("runs Bash commands in the browser's virtual workspace", async ({ cleanPage: page }) => {
         await goHome(page);
         await page.keyboard.press("Control+Shift+P");
-        await page.getByText("New Terminal", { exact: true }).click();
+        await page.getByRole("combobox").fill("New Terminal");
+        await page.getByRole("option", { name: /New Terminal/ }).click();
         await expect(page).toHaveURL(/\/terminal\/[^/]+$/);
 
         const terminal = page.getByRole("group", { name: "Terminal" }).first();

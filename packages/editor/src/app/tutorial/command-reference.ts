@@ -32,7 +32,7 @@ const keyboard = (trigger: string, description: string, context = "App"): Comman
 });
 
 /** Commands whose keys are listed by hand below, because they depend on the window or the platform. */
-const HAND_LISTED_COMMANDS = new Set(["files.browse", "files.open", "palette.open-floating"]);
+const HAND_LISTED_COMMANDS = new Set(["files.browse", "files.open", "notes.find"]);
 
 const COMMAND_CONTEXTS: Record<string, string> = {
     "view.find-in-note": "Note editor",

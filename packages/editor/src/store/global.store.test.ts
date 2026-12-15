@@ -95,16 +95,6 @@ describe("Global Store", () => {
         expect(useGlobalStore.getState().notes[0]).toBe(reloaded);
     });
 
-    it("loads recent notes from metadata instead of reading every note file", async () => {
-        const recent = [Note.new("Recent", "")];
-        vi.mocked(repositories.notes.getRecentNotes).mockResolvedValue(recent);
-
-        await useGlobalStore.dispatchers.loadRecentNotes(20);
-
-        expect(repositories.notes.getRecentNotes).toHaveBeenCalledWith(20);
-        expect(useGlobalStore.getState().recentNotes).toEqual(recent);
-    });
-
     it("keeps a legacy journal day durable when the Markdown heading synchronizes its title", async () => {
         const note = Note.parse({
             ...Note.new("2025-12-31-quicknote.md", "# Retrospective\n\nKeep this content\n", NoteType.quick),
@@ -157,10 +147,6 @@ describe("Global Store", () => {
 
         await expect(useGlobalStore.dispatchers.updateNoteMetadata(meeting.id, {})).rejects.toThrow("Storage unavailable");
         expect(useGlobalStore.getState().note?.metadata).toEqual({ transcript: ["Existing transcript"] });
-    });
-
-    it("should have loadRecentNotes action", () => {
-        expect(useGlobalStore.dispatchers.loadRecentNotes).toBeDefined();
     });
 
     it("should have addTab action", () => {

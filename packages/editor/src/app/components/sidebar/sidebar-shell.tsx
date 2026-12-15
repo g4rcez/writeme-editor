@@ -9,7 +9,8 @@ import { useLayoutStore } from "@/app/contexts/layout-context";
 import { mapShortcutOS } from "@/app/elements/shortcut-items";
 import { fishify } from "@/lib/fmt";
 import { supportsAI } from "@/lib/platform";
-import { CommanderType, useGlobalStore } from "@/store/global.store";
+import { pickerDispatch } from "@/app/picker/picker-store";
+import { useGlobalStore } from "@/store/global.store";
 import { uiDispatch, useUIStore } from "@/store/ui.store";
 import { WritemeLogo } from "../logo";
 import { SidebarContent } from "./sidebar-content";
@@ -85,7 +86,7 @@ export const SidebarShell = () => {
     }, [dispatch]);
 
     const createNewNote = () => dispatch.setCreateNoteDialog({ isOpen: true, type: "note" });
-    const openSearch = () => dispatch.commander(true, CommanderType.Notes);
+    const openSearch = () => pickerDispatch.open("notes");
 
     return (
         <div className="writeme-sidebar-shell flex h-full min-h-0 flex-col overflow-hidden px-3">
