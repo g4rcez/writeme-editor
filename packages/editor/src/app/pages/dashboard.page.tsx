@@ -14,6 +14,8 @@ import { openNote, openTodayNote } from "@/app/picker/open-note";
 import { dismissIntro, useIntroSeen } from "@/lib/start-intro";
 import type { StartKeyAction } from "@/lib/start-keys";
 import { useNoteContents } from "@/lib/note-contents";
+import { isElectron } from "@/lib/is-electron";
+import { tildaDir } from "@/lib/file-utils";
 
 const FEW_RECENT_NOTES = 5;
 const MAX_RECENT_NOTES = 9;
@@ -40,6 +42,16 @@ const INTRO_KEYS = [
     { keys: "Mod+B", short: "explorer", label: "Show or hide the explorer" },
     { keys: "Mod+;", short: "sequences", label: "Start a key sequence: a list shows what comes next" },
 ] as const;
+
+const LOGO_PATH =
+    "m527.912 458.028 33.346 20.489 -33.346 20.494v39.3l33.346 20.494 -33.346 20.489v39.199l62.897 -35.637v-48.107l-28.394 -16.085 28.394 -16.091v-48.107l-62.897 -35.637zm152.624 41.084v-0.102l-33.346 -20.494 33.346 -20.489v-39.199l-62.897 35.637v48.107l28.394 16.091 -28.394 16.085v48.107l62.897 35.637v-39.199l-33.346 -20.489 33.346 -20.494z";
+
+/** The Writeme mark, drawn in the text colour so it follows the theme. */
+const Logo = () => (
+    <svg viewBox="522 413 163 210" className="h-10 w-auto text-foreground" fill="currentColor" aria-hidden="true">
+        <path d={LOGO_PATH} />
+    </svg>
+);
 
 const Kbd = ({ children }: { children: ReactNode }) => (
     <kbd className="shrink-0 whitespace-nowrap rounded-[5px] border border-border bg-card-background px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
@@ -109,6 +121,18 @@ export default function DashboardPage() {
     const navigate = useNavigate();
     const [greeting, setGreeting] = useState("");
     const [showAll, setShowAll] = useState(false);
+    const [workspacePath, setWorkspacePath] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!isElectron()) {return;}
+        let current = true;
+        void window.electronAPI.env.getHome().then((home) => {
+            if (current) {setWorkspacePath(tildaDir(home, state.directory ?? home));}
+        });
+        return () => {
+            current = false;
+        };
+    }, [state.directory]);
 
     useEffect(() => {
         const hour = new Date().getHours();
@@ -147,6 +171,17 @@ export default function DashboardPage() {
     return (
         <div className="writeme-home-shell flex min-h-full flex-col bg-background selection:bg-primary/20">
             <section className="mx-auto my-auto flex w-full max-w-[640px] flex-col gap-7 px-4 pt-8 pb-8 sm:pb-[12vh]">
+                <header className="flex flex-col items-center gap-2 text-center">
+                    <Logo />
+                    <p
+                        className="max-w-full truncate font-mono text-xs text-muted-foreground"
+                        title={state.directory ?? undefined}
+                        aria-label="Current workspace"
+                    >
+                        {workspacePath ?? "Local notes"}
+                    </p>
+                </header>
+
                 {!introSeen && !phone ? <Intro onDismiss={dismissIntro} /> : null}
 
                 <div className="flex flex-col gap-2.5">

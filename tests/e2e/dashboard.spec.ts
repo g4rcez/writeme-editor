@@ -14,6 +14,11 @@ test.describe("Dashboard", () => {
         await expect(page.getByRole("link", { name: "All notes" })).toBeVisible();
     });
 
+    test("shows the Writeme mark and where the notes live", async ({ cleanPage: page }) => {
+        await expect(page.locator(".writeme-home-shell header svg")).toBeVisible();
+        await expect(page.getByLabel("Current workspace")).toHaveText("Local notes");
+    });
+
     test("the prompt opens the notes picker", async ({ cleanPage: page }) => {
         await page.getByRole("button", { name: "Find a note", exact: true }).click();
         await expect(page.getByRole("dialog", { name: "Find a note" })).toBeVisible();
