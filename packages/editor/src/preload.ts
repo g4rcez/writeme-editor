@@ -103,6 +103,8 @@ const electronAPI = {
         statFile: async (filePath: string) => {
             return ipcRenderer.invoke("fs:statFile", filePath);
         },
+        recentWorkspaceExists: async (dirPath: string): Promise<boolean> =>
+            ipcRenderer.invoke("fs:recentWorkspaceExists", dirPath),
         mkdir: async (dirPath: string) => {
             return ipcRenderer.invoke("fs:mkdir", dirPath);
         },
@@ -398,6 +400,7 @@ declare global {
                 readBinaryFile(filePath: string): Promise<{ success: boolean; data?: Uint8Array; error?: string }>;
                 writeBinaryFile(filePath: string, data: Uint8Array): Promise<{ success: boolean; error?: string }>;
                 statFile(filePath: string): Promise<any>;
+                recentWorkspaceExists(dirPath: string): Promise<boolean>;
                 mkdir(dirPath: string): Promise<any>;
                 deleteFile(filePath: string): Promise<any>;
                 moveFile(oldPath: string, newPath: string): Promise<any>;

@@ -594,6 +594,19 @@ export const notesIpcHandler = async () => {
         }
     });
 
+    /** Says whether a folder from the recent workspaces is still there. It answers for no other path. */
+    ipcMain.handle("fs:recentWorkspaceExists", async (_, dirPath: unknown): Promise<boolean> => {
+        if (typeof dirPath !== "string") {return false;}
+        const row = dbManager().getAll<{ name: string; value: string }>("settings").find((item) => item.name === "recentWorkspaces");
+        try {
+            const recent: unknown = JSON.parse(row?.value ?? "[]");
+            if (!Array.isArray(recent) || !recent.includes(dirPath)) {return false;}
+            return (await fs.stat(dirPath)).isDirectory();
+        } catch {
+            return false;
+        }
+    });
+
     ipcMain.handle("fs:statFile", async (_, filePath: string) => {
         const access = validatePaths(filePath);
         if (!access.success) {

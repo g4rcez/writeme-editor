@@ -12,7 +12,7 @@ vi.mock("./repositories", () => ({
         terminalSessions: { getOne: vi.fn(), save: vi.fn(), delete: vi.fn() },
     },
 }));
-vi.mock("./settings", () => ({ SettingsService: { save: vi.fn() } }));
+vi.mock("./settings", () => ({ SettingsService: { save: vi.fn(), load: () => ({ recentWorkspaces: [] }) } }));
 vi.mock("./ui.store", () => ({ uiDispatch: { setConfirm: vi.fn(), clearConfirm: vi.fn(), setError: vi.fn() } }));
 vi.mock("@/lib/is-electron", () => ({ isElectron: () => false }));
 
@@ -231,7 +231,11 @@ describe("background tab persistence", () => {
         pending.resolve();
         await checked;
         expect(saved.size).toBe(1);
-        expect(SettingsService.save).toHaveBeenCalledWith({ directory: "/next", explorerRoot: "/next" });
+        expect(SettingsService.save).toHaveBeenCalledWith({
+            directory: "/next",
+            explorerRoot: "/next",
+            recentWorkspaces: ["/next"],
+        });
     });
 
     it("serializes terminal session creation and tab deletion", async () => {

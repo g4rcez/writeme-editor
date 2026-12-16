@@ -1,3 +1,4 @@
+import { rememberWorkspaces } from "@/lib/recent-workspaces";
 import { v7 as uuid } from "uuid";
 import { Dates } from "@/lib/dates";
 import type { SharedLink } from "@/lib/incoming-share";
@@ -459,6 +460,7 @@ export const useGlobalStore = createZustandCompatStore(initialState, (get) => {
       await SettingsService.save({
         directory,
         explorerRoot: directory,
+        recentWorkspaces: rememberWorkspaces(SettingsService.load().recentWorkspaces, get.state().directory, directory),
       });
       if (isElectron()) {
         await window.electronAPI.app.setLaunchWorkspace(directory);

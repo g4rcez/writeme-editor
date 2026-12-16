@@ -30,6 +30,7 @@ export type PickerSourceId =
     | "templates"
     | "later"
     | "chats"
+    | "workspaces"
     | "trash";
 
 /** A list inside a list: the notes of a tag or of a group. */

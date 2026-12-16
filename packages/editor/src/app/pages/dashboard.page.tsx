@@ -1,4 +1,4 @@
-import { Button } from "@g4rcez/components";
+import { Button, css } from "@g4rcez/components";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -15,8 +15,14 @@ import { dismissIntro, useIntroSeen } from "@/lib/start-intro";
 import type { StartKeyAction } from "@/lib/start-keys";
 import { useNoteContents } from "@/lib/note-contents";
 import { useWorkspacePath } from "@/app/hooks/use-workspace-path";
+import { isElectron } from "@/lib/is-electron";
+import { tildaDir } from "@/lib/file-utils";
+import { openRecentWorkspace } from "@/lib/open-recent-workspace";
+import { otherWorkspaces, workspaceName } from "@/lib/recent-workspaces";
+import { SettingsService } from "@/store/settings";
 
 const FEW_RECENT_NOTES = 5;
+const SHOWN_WORKSPACES = 3;
 const MAX_RECENT_NOTES = 9;
 
 /** The notes the start screen offers: the ones that are written text, not templates, drawings or deleted notes. */
@@ -51,6 +57,8 @@ const Logo = () => (
         <path d={LOGO_PATH} />
     </svg>
 );
+
+const homeShortPath = (home: string | null, directory: string): string => (home ? tildaDir(home, directory) : directory);
 
 const Kbd = ({ children }: { children: ReactNode }) => (
     <kbd className="shrink-0 whitespace-nowrap rounded-[5px] border border-border bg-card-background px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
@@ -121,6 +129,13 @@ export default function DashboardPage() {
     const [greeting, setGreeting] = useState("");
     const [showAll, setShowAll] = useState(false);
     const workspacePath = useWorkspacePath(state.directory);
+    const recentWorkspaces = useMemo(
+        () => (isElectron() ? otherWorkspaces(SettingsService.load().recentWorkspaces, state.directory) : []),
+        [state.directory],
+    );
+    const openWorkspace = useCallback(async (directory: string): Promise<void> => {
+        if ((await openRecentWorkspace(directory)) === "missing") {pickerDispatch.open("workspaces");}
+    }, []);
 
     useEffect(() => {
         const hour = new Date().getHours();
@@ -257,6 +272,30 @@ export default function DashboardPage() {
                         </Button>
                         <NoteTypeGuide theme="ghost-muted" className="min-h-11! text-[13px]!" />
                     </div>
+
+                    {recentWorkspaces.length > 0 ? (
+                        <nav aria-label="Recent workspaces" className="flex flex-wrap items-center gap-x-1 text-[13px]">
+                            <span className="mr-1 text-muted-foreground">Workspaces</span>
+                            {recentWorkspaces.slice(0, SHOWN_WORKSPACES).map((directory) => (
+                                <button
+                                    key={directory}
+                                    type="button"
+                                    className={css(quietButton, "px-2 font-mono")}
+                                    title={homeShortPath(state.homedir, directory)}
+                                    onClick={() => void openWorkspace(directory)}
+                                >
+                                    {workspaceName(directory)}
+                                </button>
+                            ))}
+                            <button
+                                type="button"
+                                className={css(quietButton, "px-2")}
+                                onClick={() => pickerDispatch.open("workspaces")}
+                            >
+                                {recentWorkspaces.length > SHOWN_WORKSPACES ? "More…" : "Open a folder…"}
+                            </button>
+                        </nav>
+                    ) : null}
 
                     <section aria-labelledby="start-keys-heading">
                         <h2 id="start-keys-heading" className="sr-only">

@@ -14,6 +14,7 @@ import { templatesSource } from "./templates";
 import { textSource } from "./text";
 import { trashSource } from "./trash";
 import { viewsSource } from "./views";
+import { workspacesSource } from "./workspaces";
 
 export const PICKER_SOURCES: Readonly<Record<PickerSourceId, PickerSource>> = {
     notes: notesSource,
@@ -30,6 +31,7 @@ export const PICKER_SOURCES: Readonly<Record<PickerSourceId, PickerSource>> = {
     templates: templatesSource,
     later: readLaterSource,
     chats: chatsSource,
+    workspaces: workspacesSource,
     trash: trashSource,
 };
 
@@ -49,6 +51,7 @@ export const PICKER_SOURCE_ORDER: ReadonlyArray<PickerSourceId> = [
     "templates",
     "later",
     "chats",
+    "workspaces",
     "trash",
 ];
 

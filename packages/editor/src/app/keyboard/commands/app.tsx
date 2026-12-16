@@ -188,6 +188,15 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
         run: () => pickerDispatch.toggle("chats"),
     },
     {
+        id: "workspaces.pick",
+        title: "Open a recent workspace",
+        description: "Switch to a folder that you used before, or open another one.",
+        group: "Actions",
+        sequence: "f w",
+        available: isElectron,
+        run: () => pickerDispatch.toggle("workspaces"),
+    },
+    {
         id: "trash.pick",
         title: "Trash",
         description: "Restore a note from the Trash.",
