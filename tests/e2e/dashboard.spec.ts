@@ -17,6 +17,7 @@ test.describe("Dashboard", () => {
     test("shows the Writeme mark and where the notes live", async ({ cleanPage: page }) => {
         await expect(page.locator(".writeme-home-shell header svg")).toBeVisible();
         await expect(page.getByLabel("Current workspace")).toHaveText("Local notes");
+        await expect(page.getByRole("contentinfo", { name: "Status" }).getByLabel("Workspace folder")).toHaveText("Local notes");
     });
 
     test("the prompt opens the notes picker", async ({ cleanPage: page }) => {

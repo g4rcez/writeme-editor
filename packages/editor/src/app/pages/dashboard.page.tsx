@@ -14,8 +14,7 @@ import { openNote, openTodayNote } from "@/app/picker/open-note";
 import { dismissIntro, useIntroSeen } from "@/lib/start-intro";
 import type { StartKeyAction } from "@/lib/start-keys";
 import { useNoteContents } from "@/lib/note-contents";
-import { isElectron } from "@/lib/is-electron";
-import { tildaDir } from "@/lib/file-utils";
+import { useWorkspacePath } from "@/app/hooks/use-workspace-path";
 
 const FEW_RECENT_NOTES = 5;
 const MAX_RECENT_NOTES = 9;
@@ -48,7 +47,7 @@ const LOGO_PATH =
 
 /** The Writeme mark, drawn in the text colour so it follows the theme. */
 const Logo = () => (
-    <svg viewBox="522 413 163 210" className="h-10 w-auto text-foreground" fill="currentColor" aria-hidden="true">
+    <svg viewBox="522 413 163 210" className="h-20 w-auto text-foreground" fill="currentColor" aria-hidden="true">
         <path d={LOGO_PATH} />
     </svg>
 );
@@ -121,18 +120,7 @@ export default function DashboardPage() {
     const navigate = useNavigate();
     const [greeting, setGreeting] = useState("");
     const [showAll, setShowAll] = useState(false);
-    const [workspacePath, setWorkspacePath] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (!isElectron()) {return;}
-        let current = true;
-        void window.electronAPI.env.getHome().then((home) => {
-            if (current) {setWorkspacePath(tildaDir(home, state.directory ?? home));}
-        });
-        return () => {
-            current = false;
-        };
-    }, [state.directory]);
+    const workspacePath = useWorkspacePath(state.directory);
 
     useEffect(() => {
         const hour = new Date().getHours();
@@ -178,7 +166,7 @@ export default function DashboardPage() {
                         title={state.directory ?? undefined}
                         aria-label="Current workspace"
                     >
-                        {workspacePath ?? "Local notes"}
+                        {workspacePath}
                     </p>
                 </header>
 

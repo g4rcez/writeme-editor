@@ -10,6 +10,7 @@ import { findCommand } from "@/app/keyboard/registry";
 import { useSequenceChord } from "@/app/keyboard/use-key-settings";
 import { useSequenceStore } from "@/app/keyboard/sequence-store";
 import { pickerDispatch } from "@/app/picker/picker-store";
+import { useWorkspacePath } from "@/app/hooks/use-workspace-path";
 import { getRelativePath } from "@/lib/file-utils";
 import { useGlobalStore } from "@/store/global.store";
 import { uiDispatch, useUIStore } from "@/store/ui.store";
@@ -66,12 +67,23 @@ export function StatusLine(): JSX.Element {
     const [ui] = useUIStore((current) => ({ explorerOpen: current.explorerOpen }));
     const [sequence] = useSequenceStore((current) => ({ active: current.active, keys: current.keys }));
     const chord = useSequenceChord();
+    const workspacePath = useWorkspacePath(state.directory);
     const onNote = isNotePath(pathname) && state.note !== null;
     const place = placeLabel(pathname, state.note?.filePath ?? null, state.directory, state.note?.title ?? "");
     const explorerKey = findCommand("view.toggle-explorer")?.shortcuts?.[0];
 
     return (
         <footer role="contentinfo" className="writeme-editor-status-bar writeme-status-line print:hidden" aria-label="Status">
+            <span
+                className="hidden max-w-[40%] shrink-0 truncate font-mono text-xs text-muted-foreground sm:inline"
+                title={state.directory ?? undefined}
+                aria-label="Workspace folder"
+            >
+                {workspacePath}
+            </span>
+            <span aria-hidden="true" className="-mx-1 hidden text-muted-foreground/50 sm:inline">
+                ·
+            </span>
             <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={state.note?.filePath ?? place}>
                 {place}
             </span>

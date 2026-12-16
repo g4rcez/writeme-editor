@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Note } from "@/store/note";
 
 const mocks = vi.hoisted(() => ({
+    electron: false,
     note: null as Note | null,
     directory: null as string | null,
     explorerOpen: false,
@@ -20,6 +21,7 @@ vi.mock("@/store/ui.store", () => ({
 vi.mock("./note-footer", () => ({ useEditorCounts: () => ({ counts: { chars: 10, words: 42, lines: 3 }, activeEditor: null }) }));
 vi.mock("./note-save-status", () => ({ NoteSaveStatus: ({ noteId }: { noteId: string }) => <output>saved {noteId}</output> }));
 vi.mock("@/app/extensions/neovim/status", () => ({ NeovimStatus: () => null }));
+vi.mock("@/lib/is-electron", () => ({ isElectron: () => mocks.electron }));
 vi.mock("@/app/keyboard/use-key-settings", () => ({ useSequenceChord: () => "Mod+;" }));
 
 const { StatusLine } = await import("./status-line");
@@ -36,13 +38,33 @@ const renderAt = (path: string) =>
 describe("StatusLine", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mocks.electron = false;
         mocks.note = null;
         mocks.directory = null;
         mocks.explorerOpen = false;
         pickerDispatch.close();
         act(() => sequenceDispatch.reset());
     });
-    afterEach(cleanup);
+    afterEach(() => {
+        cleanup();
+        Reflect.deleteProperty(window, "electronAPI");
+    });
+
+    it("shows the workspace folder with ~ for the home folder, and Local notes where there is no folder", async () => {
+        renderAt("/");
+        expect(screen.getByLabelText("Workspace folder")).toHaveTextContent("Local notes");
+        cleanup();
+
+        mocks.electron = true;
+        mocks.directory = "/Users/ana/Documents/notes";
+        Object.defineProperty(window, "electronAPI", {
+            configurable: true,
+            value: { env: { getHome: vi.fn().mockResolvedValue("/Users/ana") } },
+        });
+        renderAt("/");
+
+        expect(await screen.findByText("~/Documents/notes")).toBeInTheDocument();
+    });
 
     it("shows the path of the open note relative to the workspace, its save status and its words", () => {
         mocks.note = Note.parse({ id: "n1", title: "Plan", content: "x", filePath: "/workspace/docs/plan.md" });
