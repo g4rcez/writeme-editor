@@ -9,7 +9,6 @@ test.describe("Dashboard", () => {
         await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
         await expect(page.getByRole("button", { name: "Find a note", exact: true })).toBeVisible();
         await expect(page.getByText("Find or create a note…")).toBeVisible();
-        await expect(page.getByRole("button", { name: /^New note/ }).first()).toBeVisible();
         await expect(page.getByRole("heading", { name: "Pick up where you left off" })).toBeVisible();
         await expect(page.getByText("Start with one small thought.")).toBeVisible();
         await expect(page.getByRole("link", { name: "All notes" })).toBeVisible();
@@ -25,14 +24,50 @@ test.describe("Dashboard", () => {
 
         await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
         await expect(page.getByRole("button", { name: "Find a note", exact: true })).toBeVisible();
-        await expect(page.getByRole("button", { name: /^New note/ }).last()).toBeVisible();
+        await expect(page.getByRole("button", { name: "Task board" })).toBeVisible();
 
         const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(documentWidth).toBeLessThanOrEqual(375);
     });
 
-    test("the new note button of the start screen opens the create note dialog", async ({ cleanPage: page }) => {
-        await page.getByRole("main").getByRole("button", { name: /^New note/ }).last().click();
+    test("the start screen offers the other note types in one quiet row under the recent notes", async ({
+        cleanPage: page,
+    }) => {
+        for (const name of ["Handwritten note", "Task board", "Import PDF", "Explore note types"]) {
+            await expect(page.getByRole("main").getByRole("button", { name })).toBeVisible();
+        }
+        await page.getByRole("main").getByRole("button", { name: "Task board" }).click();
+        await expect(page.getByRole("dialog", { name: "Create task note" })).toBeVisible();
+    });
+
+    test("the intro is one line, the block is centered and the keys are one line at a desktop size", async ({
+        cleanPage: page,
+    }) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        const intro = page.getByRole("region", { name: "Five keys to start" });
+        await expect(intro).toBeVisible();
+        expect((await intro.boundingBox())?.height ?? 999).toBeLessThan(48);
+
+        const block = page.locator(".writeme-home-shell > section");
+        const shell = page.locator(".writeme-home-shell");
+        const [blockBox, shellBox] = [await block.boundingBox(), await shell.boundingBox()];
+        if (!blockBox || !shellBox) {throw new Error("Expected the start screen to be laid out");}
+        const above = blockBox.y - shellBox.y;
+        const below = shellBox.y + shellBox.height - (blockBox.y + blockBox.height);
+        expect(above).toBeGreaterThan(24);
+        expect(Math.abs(above - below)).toBeLessThan(Math.max(above, below) * 0.7);
+
+        const keys = page.getByRole("region", { name: "Start with one key" });
+        const boxes = await Promise.all((await keys.getByRole("button").all()).map((button) => button.boundingBox()));
+        expect(new Set(boxes.map((box) => Math.round(box?.y ?? 0))).size).toBe(1);
+        await expect(page.getByRole("link", { name: "All notes" })).toBeVisible();
+        const heading = await page.getByRole("heading", { name: "Pick up where you left off" }).boundingBox();
+        const allNotes = await page.getByRole("link", { name: "All notes" }).boundingBox();
+        expect(Math.abs((heading?.y ?? 0) - (allNotes?.y ?? 999))).toBeLessThan(30);
+    });
+
+    test("the new note key and the prompt are the ways to start a note", async ({ cleanPage: page }) => {
+        await page.keyboard.press("n");
         await expect(page.getByRole("dialog", { name: /Create new note/i })).toBeVisible();
     });
 
@@ -152,13 +187,13 @@ test.describe("Dashboard", () => {
 
         test("the introduction shows once, can be dismissed, and comes back from the commands", async ({ cleanPage: page }) => {
             await expect(intro(page)).toBeVisible();
-            for (const text of ["Find a note", "Search the text of every note", "Run a command", "Show or hide the explorer", "Start a key sequence"]) {
-                await expect(intro(page).getByText(text)).toBeVisible();
+            for (const text of ["notes", "text", "commands", "explorer", "sequences"]) {
+                await expect(intro(page).getByText(text, { exact: true })).toBeVisible();
             }
             await expect(intro(page).locator("kbd")).toHaveCount(5);
             await expect(intro(page)).toBeInViewport();
 
-            await intro(page).getByRole("button", { name: "Got it" }).click();
+            await intro(page).getByRole("button", { name: "Dismiss" }).click();
             await expect(intro(page)).toHaveCount(0);
             await page.reload({ waitUntil: "domcontentloaded" });
             await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();

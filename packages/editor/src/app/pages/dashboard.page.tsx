@@ -1,11 +1,9 @@
 import { Button } from "@g4rcez/components";
-import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { Note } from "@/store/note";
-import { mapShortcutOS } from "@/app/elements/shortcut-items";
+import { compactShortcut } from "@/app/elements/shortcut-items";
 import { Dates } from "@/lib/dates";
 import { pickerDispatch } from "@/app/picker/picker-store";
 import { useGlobalStore } from "@/store/global.store";
@@ -28,51 +26,54 @@ const byRecentEdit = (left: Note, right: Note): number =>
     new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime();
 
 const START_ACTIONS = [
-    { key: "n", label: "Write a note", action: "new-note" },
-    { key: "f", label: "Find a note by title", action: "find" },
-    { key: "g", label: "Search the text of notes", action: "search-text" },
-    { key: "t", label: "Today's note", action: "today" },
-    { key: "s", label: "Open Settings", action: "settings" },
-] as const satisfies ReadonlyArray<{ key: string; label: string; action: StartKeyAction["kind"] }>;
+    { key: "n", short: "new", label: "Write a note", action: "new-note" },
+    { key: "f", short: "find", label: "Find a note by title", action: "find" },
+    { key: "g", short: "text", label: "Search the text of notes", action: "search-text" },
+    { key: "t", short: "today", label: "Today's note", action: "today" },
+    { key: "s", short: "settings", label: "Open Settings", action: "settings" },
+] as const satisfies ReadonlyArray<{ key: string; short: string; label: string; action: StartKeyAction["kind"] }>;
 
 const INTRO_KEYS = [
-    { keys: "Mod+K", label: "Find a note" },
-    { keys: "Mod+Shift+F", label: "Search the text of every note" },
-    { keys: "Mod+Shift+P", label: "Run a command" },
-    { keys: "Mod+B", label: "Show or hide the explorer" },
-    { keys: "Mod+;", label: "Start a key sequence: a list shows what comes next" },
+    { keys: "Mod+K", short: "notes", label: "Find a note" },
+    { keys: "Mod+Shift+F", short: "text", label: "Search the text of every note" },
+    { keys: "Mod+Shift+P", short: "commands", label: "Run a command" },
+    { keys: "Mod+B", short: "explorer", label: "Show or hide the explorer" },
+    { keys: "Mod+;", short: "sequences", label: "Start a key sequence: a list shows what comes next" },
 ] as const;
 
 const Kbd = ({ children }: { children: ReactNode }) => (
-    <kbd className="shrink-0 rounded-[5px] border border-border bg-card-background px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+    <kbd className="shrink-0 whitespace-nowrap rounded-[5px] border border-border bg-card-background px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
         {children}
     </kbd>
 );
+
+const quietButton =
+    "flex min-h-11 items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** One line that teaches the keys that matter most, once. */
 function Intro({ onDismiss }: { onDismiss: () => void }) {
     return (
         <section
             aria-labelledby="start-intro-heading"
-            className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-primary/10 px-4 py-2 text-sm text-muted-foreground"
+            className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-0 rounded-xl bg-primary/10 py-0 pr-2 pl-3.5 text-[13px] text-muted-foreground"
         >
             <h2 id="start-intro-heading" className="sr-only">
                 Five keys to start
             </h2>
             <ul className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
-                {INTRO_KEYS.map(({ keys, label }) => (
-                    <li key={keys} className="flex items-center gap-2" title={label}>
-                        <Kbd>{mapShortcutOS(keys)}</Kbd>
-                        <span>{label}</span>
+                {INTRO_KEYS.map(({ keys, short, label }) => (
+                    <li key={keys} className="flex items-center gap-1.5 whitespace-nowrap" title={label}>
+                        <Kbd>{compactShortcut(keys)}</Kbd>
+                        <span>{short}</span>
                     </li>
                 ))}
             </ul>
             <button
                 type="button"
                 onClick={onDismiss}
-                className="min-h-11 rounded-md px-2 text-sm font-medium text-foreground hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-11 rounded-md px-2 text-[13px] font-medium text-foreground hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-                Got it
+                Dismiss
             </button>
         </section>
     );
@@ -116,7 +117,6 @@ export default function DashboardPage() {
         else {setGreeting("Good evening");}
     }, []);
 
-    const createNewNote = () => dispatch.setCreateNoteDialog({ isOpen: true, type: "note" });
     const onSearch = () => pickerDispatch.open("notes");
 
     const allRecent = useMemo(
@@ -145,15 +145,13 @@ export default function DashboardPage() {
     useStartScreenKeys(recent.length, runStartKey);
 
     return (
-        <div className="writeme-home-shell min-h-full bg-background selection:bg-primary/20">
-            <section className="mx-auto flex w-full max-w-[640px] flex-col gap-7 px-4 pt-8 pb-16 sm:pt-12">
+        <div className="writeme-home-shell flex min-h-full flex-col bg-background selection:bg-primary/20">
+            <section className="mx-auto my-auto flex w-full max-w-[640px] flex-col gap-7 px-4 pt-8 pb-8 sm:pb-[12vh]">
                 {!introSeen && !phone ? <Intro onDismiss={dismissIntro} /> : null}
 
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-2.5">
                     <p className="text-sm text-muted-foreground">{greeting || "Your private workspace"}</p>
-                    <h1 className="text-balance text-2xl font-medium leading-tight tracking-tight text-muted-foreground">
-                        Your notes, <span className="text-foreground">ready when you are.</span>
-                    </h1>
+                    <h1 className="sr-only">Your notes, ready when you are.</h1>
                     <button
                         type="button"
                         onClick={onSearch}
@@ -162,53 +160,34 @@ export default function DashboardPage() {
                     >
                         <MagnifyingGlassIcon size={18} aria-hidden="true" />
                         <span className="flex-1">Find or create a note…</span>
-                        <Kbd>{mapShortcutOS("Mod+K")}</Kbd>
+                        <Kbd>{compactShortcut("Mod+K")}</Kbd>
                     </button>
-                    <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">
-                        <Button type="button" theme="ghost-muted" size="small" className="min-h-11" onClick={createNewNote}>
-                            New note
-                            <Kbd>{mapShortcutOS("Mod+N")}</Kbd>
-                        </Button>
-                        <Button
-                            type="button"
-                            theme="ghost-muted"
-                            size="small"
-                            className="min-h-11"
-                            onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "freehand" })}
-                        >
-                            <PencilSimpleIcon size={15} aria-hidden="true" />
-                            <span>Handwritten note</span>
-                        </Button>
-                        <Button
-                            type="button"
-                            theme="ghost-muted"
-                            size="small"
-                            className="min-h-11"
-                            onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "task" })}
-                        >
-                            <span>Task board</span>
-                        </Button>
-                        <Button
-                            type="button"
-                            theme="ghost-muted"
-                            size="small"
-                            className="min-h-11"
-                            onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "pdf" })}
-                        >
-                            <FilePdfIcon size={15} aria-hidden="true" />
-                            <span>Import PDF</span>
-                        </Button>
-                        <NoteTypeGuide />
-                    </div>
                 </div>
 
                 <section aria-labelledby="recent-notes-heading" className="min-w-0">
-                    <h2
-                        id="recent-notes-heading"
-                        className="mb-1 text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground"
-                    >
-                        Pick up where you left off
-                    </h2>
+                    <div className="flex items-center justify-between gap-3">
+                        <h2
+                            id="recent-notes-heading"
+                            className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground"
+                        >
+                            Pick up where you left off
+                        </h2>
+                        <div className="flex items-center gap-4">
+                            {allRecent.length > FEW_RECENT_NOTES ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAll((current) => !current)}
+                                    aria-expanded={showAll}
+                                    className={quietButton}
+                                >
+                                    {showAll ? "Show fewer" : `More notes (${allRecent.length - FEW_RECENT_NOTES})`}
+                                </button>
+                            ) : null}
+                            <Link to="/notes" className={quietButton}>
+                                All notes
+                            </Link>
+                        </div>
+                    </div>
                     {recent.length > 0 ? (
                         <ul>
                             {recent.map((note: Note, index) => (
@@ -216,55 +195,72 @@ export default function DashboardPage() {
                             ))}
                         </ul>
                     ) : (
-                        <div className="flex flex-col gap-1 py-4">
+                        <div className="flex flex-col gap-1 py-3">
                             <p className="text-sm font-medium text-foreground">Start with one small thought.</p>
                             <p className="text-sm text-muted-foreground">Create a note to get started.</p>
                         </div>
                     )}
-                    <div className="mt-1 flex flex-wrap items-center gap-x-4">
-                        {allRecent.length > FEW_RECENT_NOTES ? (
-                            <button
-                                type="button"
-                                onClick={() => setShowAll((current) => !current)}
-                                aria-expanded={showAll}
-                                className="min-h-11 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                                {showAll ? "Show fewer" : `More notes (${allRecent.length - FEW_RECENT_NOTES})`}
-                            </button>
-                        ) : null}
-                        <Link
-                            to="/notes"
-                            className="flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                            All notes
-                        </Link>
-                    </div>
                 </section>
 
-                <section aria-labelledby="start-keys-heading">
-                    <h2 id="start-keys-heading" className="sr-only">
-                        Start with one key
-                    </h2>
-                    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
-                        {START_ACTIONS.map(({ key, label, action }) => (
-                            <li key={key}>
-                                <button
-                                    type="button"
-                                    aria-keyshortcuts={key}
-                                    onClick={() => runStartKey({ kind: action } as StartKeyAction)}
-                                    className="flex min-h-11 items-center gap-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                >
-                                    <Kbd>{key}</Kbd>
-                                    <span>{label}</span>
-                                </button>
+                <div className="flex flex-col gap-1">
+                    <div className="-ml-3 flex flex-wrap items-center gap-x-1 text-[13px]">
+                        <span className="sr-only">Start something else</span>
+                        <Button
+                            type="button"
+                            theme="ghost-muted"
+                            size="small"
+                            className="min-h-11! text-[13px]!"
+                            onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "freehand" })}
+                        >
+                            Handwritten note
+                        </Button>
+                        <Button
+                            type="button"
+                            theme="ghost-muted"
+                            size="small"
+                            className="min-h-11! text-[13px]!"
+                            onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "task" })}
+                        >
+                            Task board
+                        </Button>
+                        <Button
+                            type="button"
+                            theme="ghost-muted"
+                            size="small"
+                            className="min-h-11! text-[13px]!"
+                            onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "pdf" })}
+                        >
+                            Import PDF
+                        </Button>
+                        <NoteTypeGuide theme="ghost-muted" className="min-h-11! text-[13px]!" />
+                    </div>
+
+                    <section aria-labelledby="start-keys-heading">
+                        <h2 id="start-keys-heading" className="sr-only">
+                            Start with one key
+                        </h2>
+                        <ul className="flex flex-wrap items-center gap-x-5 gap-y-0">
+                            {START_ACTIONS.map(({ key, short, label, action }) => (
+                                <li key={key}>
+                                    <button
+                                        type="button"
+                                        aria-label={label}
+                                        aria-keyshortcuts={key}
+                                        onClick={() => runStartKey({ kind: action } as StartKeyAction)}
+                                        className={quietButton}
+                                    >
+                                        <Kbd>{key}</Kbd>
+                                        <span aria-hidden="true">{short}</span>
+                                    </button>
+                                </li>
+                            ))}
+                            <li className="flex min-h-11 items-center gap-1.5 text-[13px] text-muted-foreground">
+                                <Kbd>{compactShortcut("Mod+W")}</Kbd>
+                                <span>close</span>
                             </li>
-                        ))}
-                    </ul>
-                    <p className="text-xs text-muted-foreground">
-                        Close the note you are in with <kbd className="font-mono">{mapShortcutOS("Mod+W")}</kbd>. The keys
-                        above work while nothing is selected.
-                    </p>
-                </section>
+                        </ul>
+                    </section>
+                </div>
             </section>
         </div>
     );

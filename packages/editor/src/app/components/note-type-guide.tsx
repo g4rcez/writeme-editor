@@ -51,7 +51,9 @@ const noteTypes = [
     },
 ] satisfies Array<{ type: NoteCreationType; name: string; description: string; example: string }>;
 
-export function NoteTypeGuide(): React.JSX.Element {
+type NoteTypeGuideProps = { className?: string; theme?: "ghost-neutral" | "ghost-muted" };
+
+export function NoteTypeGuide({ className = "min-h-11!", theme = "ghost-neutral" }: NoteTypeGuideProps = {}): React.JSX.Element {
     const [, dispatch] = useGlobalStore();
     const [open, setOpen] = useState(false);
     const [selectedType, setSelectedType] = useState<NoteCreationType>("note");
@@ -77,8 +79,8 @@ export function NoteTypeGuide(): React.JSX.Element {
             <Button
                 ref={trigger}
                 type="button"
-                theme="ghost-neutral"
-                className="min-h-11!"
+                theme={theme}
+                className={className}
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 onClick={() => {

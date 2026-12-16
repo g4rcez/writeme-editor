@@ -15,3 +15,10 @@ const getShortcutKeyLabel = (key: string): string => {
 };
 
 export const mapShortcutOS = (s: string) => s.split("+").map(getShortcutKeyLabel).join(" + ");
+
+/** A short form for small spaces: `⌘⇧F` on a Mac, `Ctrl+Shift+F` elsewhere. */
+export function compactShortcut(s: string): string {
+    const mac = usesCommandKey();
+    const keys = s.split("+").map((key) => (mac && key.toLocaleLowerCase() === "shift" ? "⇧" : getShortcutKeyLabel(key)));
+    return keys.join(mac ? "" : "+");
+}
