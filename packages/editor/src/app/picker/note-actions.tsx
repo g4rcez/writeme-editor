@@ -13,15 +13,18 @@ async function fullNote(listed: Note): Promise<Note | null> {
     return isNoteStub(listed) ? ((await repositories.notes.getOne(listed.id)) ?? null) : listed;
 }
 
-export async function toggleNoteFavorite(listed: Note): Promise<void> {
+/** Returns whether the note was saved. */
+export async function toggleNoteFavorite(listed: Note): Promise<boolean> {
     try {
         const note = await fullNote(listed);
-        if (!note) {return;}
+        if (!note) {return false;}
         const updated = Note.parse({ ...note, favorite: !note.favorite });
         await repositories.notes.update(updated.id, updated);
-        globalDispatch.syncNoteState(updated);
+        globalDispatch.syncNoteFromRepository(updated);
+        return true;
     } catch (error) {
         reportError(error, "Failed to update favorites");
+        return false;
     }
 }
 

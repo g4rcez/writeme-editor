@@ -1,4 +1,4 @@
-import { createNote, expect, goHome, openExplorer, test } from "./fixtures";
+import { createNote, expect, goHome, openExplorer, runCommand, test } from "./fixtures";
 
 const chord = "ControlOrMeta+;";
 
@@ -49,6 +49,23 @@ test.describe("key sequences", () => {
 
         await expect(page).toHaveURL(/\/today/);
         await expect(dialog.getByTitle("Note title")).toHaveValue("");
+    });
+
+    test("run a command from a terminal, and type nothing in it", async ({ cleanPage: page }) => {
+        await goHome(page);
+        await runCommand(page, "New Terminal");
+        await expect(page).toHaveURL(/\/terminal\//);
+        const terminal = page.getByRole("group", { name: "Terminal" }).first();
+        await expect(terminal).toContainText("/workspace");
+        await page.getByRole("textbox", { name: "Terminal" }).first().focus();
+        const before = await terminal.textContent();
+
+        await page.keyboard.press(chord);
+        await page.keyboard.press("f");
+        await page.keyboard.press("f");
+        await expect(page.getByRole("dialog", { name: "Find a note" })).toBeVisible();
+        await page.keyboard.press("Escape");
+        expect(await terminal.textContent()).toBe(before);
     });
 
     test("end with Escape or an unknown key, and leave later keys to the page", async ({ cleanPage: page }) => {

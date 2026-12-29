@@ -90,6 +90,7 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Add current note to group",
         description: "Add the current note to a group.",
         group: "Note Groups",
+        sequence: "m g",
         afterPaletteCloses: true,
         when: () => globalState().note !== null,
         run: () => globalDispatch.setAddToGroupDialog(true),

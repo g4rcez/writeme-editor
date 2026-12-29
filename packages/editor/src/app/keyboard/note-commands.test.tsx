@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
         updateNoteContent: vi.fn(),
         updateNoteTitle: vi.fn(),
         readItLaterDialog: vi.fn(),
+        syncNoteFromRepository: vi.fn(),
     },
     ui: { setPrompt: vi.fn(), setSidebarOpen: vi.fn(), setError: vi.fn(), openTasksDialog: vi.fn() },
     addFrontmatter: vi.fn(),
@@ -39,7 +40,9 @@ vi.mock("@/store/repositories", () => ({
 }));
 vi.mock("@/lib/window-mode", () => ({ isFloatingEditorWindow: false }));
 
-const { findCommand } = await import("./registry");
+const { commandTitle, findCommand } = await import("./registry");
+const { Note } = await import("@/store/note");
+const { repositories } = await import("@/store/repositories");
 
 const context = (): CommandContext => ({
     navigate: mocks.navigate,
@@ -98,6 +101,20 @@ describe("note commands", () => {
 
         await waitFor(() => expect(mocks.dispatch.updateNoteTitle).toHaveBeenCalledWith("note-1", "Updated paper title"));
         expect(mocks.dispatch.updateNoteContent).not.toHaveBeenCalled();
+    });
+
+    it("adds the current note to the favorites, and removes it when it is one", async () => {
+        const favorite = findCommand("note.add-favorite")!;
+        mocks.state.note = Note.parse({ id: "n", title: "N", content: "x", favorite: false });
+        expect(commandTitle(favorite)).toBe("Add current note as favorite");
+        await run("note.add-favorite");
+        expect(repositories.notes.update).toHaveBeenLastCalledWith("n", expect.objectContaining({ favorite: true }));
+
+        mocks.state.note = Note.parse({ id: "n", title: "N", content: "x", favorite: true });
+        expect(favorite.when?.(context())).toBe(true);
+        expect(commandTitle(favorite)).toBe("Remove current note from favorites");
+        await run("note.add-favorite");
+        expect(repositories.notes.update).toHaveBeenLastCalledWith("n", expect.objectContaining({ favorite: false }));
     });
 
     it("is only offered when there is a note to change", () => {

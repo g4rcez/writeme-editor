@@ -348,3 +348,44 @@ test("sharing something without a link explains what to share", async ({ page })
     await expect(page.getByText("Share a link to save it for later.")).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Title" })).toHaveCount(0);
 });
+
+test("a tablet without a keyboard imports, finds, creates and exports a note, and reaches the settings", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    await page.goto("/");
+    const status = page.getByRole("contentinfo", { name: "Status" });
+    const runCommand = async (title: string): Promise<void> => {
+        await status.getByRole("button", { name: "Commands", exact: true }).tap();
+        const palette = page.getByRole("dialog", { name: "Command palette" });
+        await palette.getByRole("combobox").fill(title);
+        await palette.getByRole("option", { name: new RegExp(`^${title}`) }).first().tap();
+    };
+
+    const chooser = page.waitForEvent("filechooser");
+    await runCommand("Import Markdown");
+    await (await chooser).setFiles({
+        name: "Tablet note.md",
+        mimeType: "text/markdown",
+        buffer: Buffer.from("Written on a tablet"),
+    });
+    await expect(page.locator(".ProseMirror").first()).toContainText("Written on a tablet");
+    const imported = page.url();
+
+    const download = page.waitForEvent("download");
+    await runCommand("Export note");
+    expect((await download).suggestedFilename()).toBe("Tablet note.md");
+
+    await page.getByRole("main").getByRole("button", { name: /^New note/ }).first().tap();
+    const dialog = page.getByRole("dialog", { name: /Create new note/i });
+    await dialog.getByTitle("Note title").fill("Second tablet note");
+    await dialog.getByRole("button", { name: /^Create/ }).tap();
+    await expect(page).not.toHaveURL(imported);
+
+    await status.getByRole("button", { name: "Notes", exact: true }).tap();
+    const notes = page.getByRole("dialog", { name: "Find a note" });
+    await notes.getByRole("combobox").fill("Tablet note");
+    await notes.getByRole("option", { name: /^Tablet note/ }).first().tap();
+    await expect(page).toHaveURL(imported);
+
+    await page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: "Settings", exact: true }).tap();
+    await expect(page).toHaveURL(/\/settings/);
+});
