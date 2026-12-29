@@ -10,7 +10,6 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { NoteWithTags } from "@/app/hooks/use-note-list";
 import { useLayoutStore } from "@/app/contexts/layout-context";
-import { useKeyboardNavigation } from "@/app/hooks/use-keyboard-navigation";
 import { useSidebarNotes } from "@/app/hooks/use-sidebar-notes";
 import { notificationRef } from "@/app/notification-ref";
 import { renameNoteWithPrompt, trashNoteWithConfirm } from "@/app/picker/note-actions";
@@ -140,6 +139,16 @@ const NoteItem = ({
     );
 };
 
+/** The arrows move between the notes without opening them, so F2 and Delete keep acting on the list. Enter opens one. */
+function moveRowFocus(event: React.KeyboardEvent<HTMLUListElement>): void {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {return;}
+    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-note-row]"));
+    const index = rows.indexOf(event.target as HTMLElement);
+    if (index === -1) {return;}
+    event.preventDefault();
+    rows[index + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+}
+
 const NoteListItems = (props: {
     notes: Array<NoteWithTags>;
     onCreateNewNote: () => void;
@@ -217,7 +226,7 @@ const NoteListItems = (props: {
                     <span>New note</span>
                 </button>
             </div>
-            <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-hide" aria-label="Notes">
+            <ul onKeyDown={moveRowFocus} className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-hide" aria-label="Notes">
                 {props.notes.map((note) => (
                     <NoteItem
                         note={note}
@@ -247,8 +256,6 @@ export const NoteListSidebar = () => {
     const { notes, loading } = useSidebarNotes({ sortBy });
     const params = useParams();
     const activeNoteId = params.noteId;
-    const containerRef = useRef<HTMLDivElement>(null);
-    useKeyboardNavigation(notes, activeNoteId, containerRef as any);
 
     const onSearch = (e: React.ChangeEvent<HTMLInputElement>) => layoutDispatch.setSearch(e.target.value);
 
@@ -270,7 +277,6 @@ export const NoteListSidebar = () => {
 
     return (
         <div
-            ref={containerRef}
             className="flex h-full min-h-0 flex-col bg-background"
             onKeyDown={(event) => handleListFilterKeys(event, () => layoutDispatch.setSearch(""))}
         >

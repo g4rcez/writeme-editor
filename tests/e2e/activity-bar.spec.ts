@@ -164,6 +164,7 @@ test("the notes of the explorer are filtered, renamed and moved to the Trash fro
     await expect(beta).toHaveCount(0);
     await page.keyboard.press("ArrowDown");
     await expect(alpha).toBeFocused();
+    await expect(page.getByRole("textbox", { name: "Note title" })).toHaveValue("Beta plan");
 
     await page.keyboard.press("F2");
     const rename = page.getByRole("dialog", { name: "Rename note" });
@@ -177,7 +178,12 @@ test("the notes of the explorer are filtered, renamed and moved to the Trash fro
     await expect(filter).toHaveValue("");
     await expect(beta).toBeVisible();
 
-    await renamed.focus();
+    await beta.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(renamed).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(beta).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Delete");
     await page.getByRole("button", { name: "Move to Trash", exact: true }).click();
     await expect(renamed).toHaveCount(0);

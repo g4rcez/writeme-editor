@@ -123,7 +123,7 @@ const CONTEXTUAL_KEYBOARD_SHORTCUTS: Array<CommandReferenceItem> = [
     keyboard("Shift+Enter", "Insert a new line without sending.", "AI chat"),
     keyboard("Mod+Enter", "Submit the AI selection prompt.", "AI prompt"),
     keyboard("F2", "Rename the focused open file tab.", "Open tabs"),
-    keyboard("ArrowUp / ArrowDown", "Move between notes.", "Note list"),
+    keyboard("ArrowUp / ArrowDown", "Move between notes. Enter opens one.", "Note list"),
     keyboard("Arrow keys", "Move through the file tree and expand or collapse folders.", "File tree"),
     keyboard("Enter / Space", "Open the focused file or folder.", "File tree"),
     keyboard("Delete / Backspace", "Ask to delete the focused file or folder.", "File tree"),
