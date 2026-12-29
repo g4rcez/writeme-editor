@@ -1,4 +1,4 @@
-import { createNote, expect, goHome, runCommand, setEditorMode, test } from "./fixtures";
+import { closeExplorer, createNote, expect, goHome, openExplorer, setEditorMode, test } from "./fixtures";
 
 const WIDTHS = [375, 640, 768, 960, 1280, 1440] as const;
 
@@ -41,10 +41,12 @@ test.describe("editor layout", () => {
     test("the explorer fits at every width and gives focus back to the note on Escape", async ({ cleanPage: page }, testInfo) => {
         await goHome(page);
         await createNote(page, "Explorer layout note", "Paragraph one. Paragraph two.");
+        await closeExplorer(page);
         const editor = page.locator(".ProseMirror").first();
 
         for (const width of WIDTHS) {
             await page.setViewportSize({ width, height: 900 });
+            await closeExplorer(page);
             await editor.click();
             await page.keyboard.press("ControlOrMeta+;");
             await page.keyboard.press("e");
@@ -59,9 +61,10 @@ test.describe("editor layout", () => {
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
             await page.screenshot({ path: testInfo.outputPath(`explorer-${width}.png`) });
 
+            // A drawer in a narrow window closes on Escape. A sidebar beside the editor stays and the editor gets the focus.
             await page.keyboard.press("Escape");
-            await expect(page.locator(".writeme-explorer-panel--closed")).toHaveCount(1);
             await expect(editor).toBeFocused();
+            await expect(page.locator(".writeme-explorer-panel--open")).toHaveCount(width <= 767 ? 0 : 1);
         }
     });
 
@@ -115,11 +118,13 @@ test.describe("editor layout", () => {
 
         for (const width of WIDTHS) {
             await page.setViewportSize({ width, height: 900 });
-            await runCommand(page, "Toggle explorer");
+            // A window that gets narrow closes the explorer a moment later, so opening it before that would close it.
+            if (width < 768) {await expect(page.locator(".writeme-explorer-panel--open")).toHaveCount(0);}
+            await openExplorer(page);
             await expect(page.getByRole("complementary", { name: "Explorer" })).toBeVisible();
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
             await page.screenshot({ path: testInfo.outputPath(`long-note-explorer-${width}.png`) });
-            await page.keyboard.press("Escape");
+            await closeExplorer(page);
         }
 
         await page.setViewportSize({ width: 1280, height: 900 });
@@ -133,6 +138,7 @@ test.describe("editor layout", () => {
 
     test("keyboard splits fit at every width and stack in a narrow window", async ({ cleanPage: page }, testInfo) => {
         await goHome(page);
+        await closeExplorer(page);
         await createNote(page, "Split layout note", "Some text to split.");
 
         for (const width of WIDTHS) {

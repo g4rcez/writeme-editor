@@ -4,16 +4,19 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react
 import { Link, useNavigate } from "react-router-dom";
 import type { Note } from "@/store/note";
 import { compactShortcut } from "@/app/elements/shortcut-items";
+import { useCompactKeyHint } from "@/app/keyboard/use-key-hint";
+import { useSequenceChord } from "@/app/keyboard/use-key-settings";
 import { Dates } from "@/lib/dates";
 import { pickerDispatch } from "@/app/picker/picker-store";
 import { useGlobalStore } from "@/store/global.store";
 import { NoteTypeGuide } from "@/app/components/note-type-guide";
+import { WritemeMark } from "@/app/components/writeme-mark";
 import { useStartScreenKeys } from "@/app/hooks/use-start-screen-keys";
 import { usePhoneShell } from "@/app/hooks/use-is-compact";
 import { openNote, openTodayNote } from "@/app/picker/open-note";
 import { dismissIntro, useIntroSeen } from "@/lib/start-intro";
 import type { StartKeyAction } from "@/lib/start-keys";
-import { useNoteContents } from "@/lib/note-contents";
+import { byRecentEdit, isStartNote } from "@/lib/recent-notes";
 import { useWorkspacePath } from "@/app/hooks/use-workspace-path";
 import { isElectron } from "@/lib/is-electron";
 import { tildaDir } from "@/lib/file-utils";
@@ -25,13 +28,6 @@ const FEW_RECENT_NOTES = 5;
 const SHOWN_WORKSPACES = 3;
 const MAX_RECENT_NOTES = 9;
 
-/** The notes the start screen offers: the ones that are written text, not templates, drawings or deleted notes. */
-const isStartNote = (note: Note): boolean =>
-    note.deletedAt === null && (note.noteType === "note" || note.noteType === "meeting-note" || note.noteType === "task");
-
-const byRecentEdit = (left: Note, right: Note): number =>
-    new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime();
-
 const START_ACTIONS = [
     { key: "n", short: "new", label: "Write a note", action: "new-note" },
     { key: "f", short: "find", label: "Find a note by title", action: "find" },
@@ -41,22 +37,11 @@ const START_ACTIONS = [
 ] as const satisfies ReadonlyArray<{ key: string; short: string; label: string; action: StartKeyAction["kind"] }>;
 
 const INTRO_KEYS = [
-    { keys: "Mod+K", short: "notes", label: "Find a note" },
-    { keys: "Mod+Shift+F", short: "text", label: "Search the text of every note" },
-    { keys: "Mod+Shift+P", short: "commands", label: "Run a command" },
-    { keys: "Mod+B", short: "explorer", label: "Show or hide the explorer" },
-    { keys: "Mod+;", short: "sequences", label: "Start a key sequence: a list shows what comes next" },
+    { command: "notes.find", short: "notes", label: "Find a note" },
+    { command: "notes.search-text", short: "text", label: "Search the text of every note" },
+    { command: "palette.open", short: "commands", label: "Run a command" },
+    { command: "view.toggle-explorer", short: "explorer", label: "Show or hide the explorer" },
 ] as const;
-
-const LOGO_PATH =
-    "m527.912 458.028 33.346 20.489 -33.346 20.494v39.3l33.346 20.494 -33.346 20.489v39.199l62.897 -35.637v-48.107l-28.394 -16.085 28.394 -16.091v-48.107l-62.897 -35.637zm152.624 41.084v-0.102l-33.346 -20.494 33.346 -20.489v-39.199l-62.897 35.637v48.107l28.394 16.091 -28.394 16.085v48.107l62.897 35.637v-39.199l-33.346 -20.489 33.346 -20.494z";
-
-/** The Writeme mark, drawn in the text colour so it follows the theme. */
-const Logo = () => (
-    <svg viewBox="522 413 163 210" className="h-20 w-auto text-foreground" fill="currentColor" aria-hidden="true">
-        <path d={LOGO_PATH} />
-    </svg>
-);
 
 const homeShortPath = (home: string | null, directory: string): string => (home ? tildaDir(home, directory) : directory);
 
@@ -69,8 +54,15 @@ const Kbd = ({ children }: { children: ReactNode }) => (
 const quietButton =
     "flex min-h-11 items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+/** The key of a command as the user set it, or nothing when it has none. */
+function CommandKbd({ command }: { command: string }) {
+    const hint = useCompactKeyHint(command);
+    return hint ? <Kbd>{hint}</Kbd> : null;
+}
+
 /** One line that teaches the keys that matter most, once. */
 function Intro({ onDismiss }: { onDismiss: () => void }) {
+    const chord = useSequenceChord();
     return (
         <section
             aria-labelledby="start-intro-heading"
@@ -80,12 +72,19 @@ function Intro({ onDismiss }: { onDismiss: () => void }) {
                 Five keys to start
             </h2>
             <ul className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
-                {INTRO_KEYS.map(({ keys, short, label }) => (
-                    <li key={keys} className="flex items-center gap-1.5 whitespace-nowrap" title={label}>
-                        <Kbd>{compactShortcut(keys)}</Kbd>
+                {INTRO_KEYS.map(({ command, short, label }) => (
+                    <li key={command} className="flex items-center gap-1.5 whitespace-nowrap" title={label}>
+                        <CommandKbd command={command} />
                         <span>{short}</span>
                     </li>
                 ))}
+                <li
+                    className="flex items-center gap-1.5 whitespace-nowrap"
+                    title="Start a key sequence: a list shows what comes next"
+                >
+                    <Kbd>{compactShortcut(chord)}</Kbd>
+                    <span>sequences</span>
+                </li>
             </ul>
             <button
                 type="button"
@@ -151,7 +150,6 @@ export default function DashboardPage() {
         [state.notes],
     );
     const recent = showAll ? allRecent : allRecent.slice(0, FEW_RECENT_NOTES);
-    useNoteContents(recent.map((note) => note.id));
 
     const phone = usePhoneShell();
     const introSeen = useIntroSeen();
@@ -175,7 +173,7 @@ export default function DashboardPage() {
         <div className="writeme-home-shell flex min-h-full flex-col bg-background selection:bg-primary/20">
             <section className="mx-auto my-auto flex w-full max-w-[640px] flex-col gap-7 px-4 pt-8 pb-8 sm:pb-[12vh]">
                 <header className="flex flex-col items-center gap-2 text-center">
-                    <Logo />
+                    <WritemeMark className="h-20 w-auto text-foreground" />
                     <p
                         className="max-w-full truncate font-mono text-xs text-muted-foreground"
                         title={state.directory ?? undefined}
@@ -198,7 +196,7 @@ export default function DashboardPage() {
                     >
                         <MagnifyingGlassIcon size={18} aria-hidden="true" />
                         <span className="flex-1">Find or create a note…</span>
-                        <Kbd>{compactShortcut("Mod+K")}</Kbd>
+                        <CommandKbd command="notes.find" />
                     </button>
                 </div>
 
@@ -317,7 +315,7 @@ export default function DashboardPage() {
                                 </li>
                             ))}
                             <li className="flex min-h-11 items-center gap-1.5 text-[13px] text-muted-foreground">
-                                <Kbd>{compactShortcut("Mod+W")}</Kbd>
+                                <CommandKbd command="tabs.close" />
                                 <span>close</span>
                             </li>
                         </ul>

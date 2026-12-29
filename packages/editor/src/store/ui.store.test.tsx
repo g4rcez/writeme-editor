@@ -34,12 +34,30 @@ describe("UI store update isolation", () => {
         expect(write).toHaveBeenCalledWith(storageKey, JSON.stringify({
             contentWidth: "wide",
             explorerOpen: true,
+            sidebarSections: { workspace: true, recent: true, files: true },
         }));
         uiDispatch.setExplorerOpen(false);
         expect(JSON.parse(localStorage.getItem(storageKey) ?? "{}")).toEqual({
             contentWidth: "wide",
             explorerOpen: false,
+            sidebarSections: { workspace: true, recent: true, files: true },
         });
+    });
+
+    it("remembers which sidebar sections are folded", async () => {
+        uiDispatch.toggleSidebarSection("recent");
+        expect(JSON.parse(localStorage.getItem(storageKey) ?? "{}").sidebarSections).toEqual({
+            workspace: true,
+            recent: false,
+            files: true,
+        });
+        vi.resetModules();
+
+        const { useUIStore: fresh } = await import("./ui.store");
+
+        expect(fresh.getState().sidebarSections.recent).toBe(false);
+        expect(fresh.getState().sidebarSections.files).toBe(true);
+        uiDispatch.toggleSidebarSection("recent");
     });
 
     it("keeps the state and status map unchanged for repeated save statuses", () => {
@@ -81,5 +99,30 @@ describe("UI store update isolation", () => {
         expect(selectedRender).not.toHaveBeenCalled();
         act(() => uiDispatch.setExplorerOpen(false));
         expect(selectedRender).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("UI store first run", () => {
+    afterEach(() => {
+        localStorage.clear();
+        vi.resetModules();
+    });
+
+    it("starts with the sidebar open", async () => {
+        localStorage.clear();
+        vi.resetModules();
+
+        const { useUIStore: fresh } = await import("./ui.store");
+
+        expect(fresh.getState().explorerOpen).toBe(true);
+    });
+
+    it("keeps the sidebar closed for someone who closed it", async () => {
+        localStorage.setItem(storageKey, JSON.stringify({ contentWidth: "medium", explorerOpen: false }));
+        vi.resetModules();
+
+        const { useUIStore: fresh } = await import("./ui.store");
+
+        expect(fresh.getState().explorerOpen).toBe(false);
     });
 });

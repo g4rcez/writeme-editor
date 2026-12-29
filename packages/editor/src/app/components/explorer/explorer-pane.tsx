@@ -1,9 +1,9 @@
-import { Button, Input } from "@g4rcez/components";
+import { Button, css, Input } from "@g4rcez/components";
 import { FilePlusIcon } from "@phosphor-icons/react/dist/csr/FilePlus";
 import { FolderOpenIcon } from "@phosphor-icons/react/dist/csr/FolderOpen";
 import { FolderPlusIcon } from "@phosphor-icons/react/dist/csr/FolderPlus";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { useCallback, useState } from "react";
+import { type KeyboardEvent, useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { TreeNode } from "@/types/tree";
 import { useLayoutStore } from "@/app/contexts/layout-context";
@@ -14,10 +14,19 @@ import { globalDispatch, repositories, useGlobalStore } from "@/store/global.sto
 import { Note, NoteType } from "@/store/note";
 import { useUIStore } from "@/store/ui.store";
 import { getWorkspaceDocumentTitle, isWorkspaceDocumentFile } from "@/types/workspace-files";
+import { handleListFilterKeys, LIST_FILTER_PROPS } from "../list-filter-keys";
 import { NoteListSidebar } from "../note-list/note-list-sidebar";
 import { TreeView, type TreeCreateRequest } from "../tree-view";
 
-export const ExplorerPane = () => {
+type ExplorerPaneProps = {
+    /** Inside the sidebar column: no title row, and the column scrolls instead of the tree. */
+    embedded?: boolean;
+};
+
+const createActionClass =
+    "writeme-sidebar-create-action flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+export const ExplorerPane = ({ embedded = false }: ExplorerPaneProps = {}) => {
     const [state] = useGlobalStore();
     const [{ searchQuery }, layoutDispatch] = useLayoutStore((currentState) => ({
         searchQuery: currentState.searchQuery,
@@ -203,7 +212,12 @@ export const ExplorerPane = () => {
 
     if (!state.explorerRoot) {
         return (
-            <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+            <div
+                className={css(
+                    "flex flex-col items-center justify-center gap-4 px-6 text-center",
+                    embedded ? "py-6" : "h-full",
+                )}
+            >
                 <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
                     <FolderOpenIcon size={23} aria-hidden="true" />
                 </div>
@@ -220,58 +234,88 @@ export const ExplorerPane = () => {
         );
     }
 
+    const createButtons = (
+        <div className="flex items-center gap-0.5">
+            <button
+                type="button"
+                className={createActionClass}
+                title="Create file"
+                aria-label="Create file"
+                onClick={() => requestRootCreate("file")}
+            >
+                <FilePlusIcon size={15} aria-hidden="true" />
+            </button>
+            <button
+                type="button"
+                className={createActionClass}
+                title="Create folder"
+                aria-label="Create folder"
+                onClick={() => requestRootCreate("directory")}
+            >
+                <FolderPlusIcon size={15} aria-hidden="true" />
+            </button>
+        </div>
+    );
+    const onListKeyDown = (event: KeyboardEvent<HTMLElement>): void =>
+        handleListFilterKeys(event, () => layoutDispatch.setSearch(""));
+    const filter = (
+        <Input
+            {...LIST_FILTER_PROPS}
+            optionalText=" "
+            size={embedded ? "small" : undefined}
+            value={searchQuery}
+            placeholder="Filter files…"
+            onChange={(event) => layoutDispatch.setSearch(event.target.value)}
+            right={<MagnifyingGlassIcon className="size-4 text-muted-foreground" aria-hidden="true" />}
+        />
+    );
+    const tree = (
+        <TreeView
+            map={map}
+            onMove={handleMove}
+            onDelete={handleDelete}
+            onNewFile={handleNewFile}
+            searchQuery={searchQuery}
+            onFileSelect={onFileSelect}
+            createRequest={createRequest}
+            onNewFolder={handleNewFolder}
+            rootPath={state.explorerRoot}
+        />
+    );
+
+    if (embedded) {
+        return (
+            <div className="flex flex-col" onKeyDown={onListKeyDown}>
+                <div className="flex shrink-0 items-center gap-1 px-1 pb-1">
+                    <div className="min-w-0 flex-1">{filter}</div>
+                    {createButtons}
+                </div>
+                <div
+                    data-treeroot="true"
+                    onContextMenu={handleTreeRootContextMenu}
+                    className="writeme-sidebar-v2-tree pb-2"
+                >
+                    {tree}
+                </div>
+            </div>
+        );
+    }
+
     return (
-        <div className="flex h-full min-h-0 flex-col">
+        <div className="flex h-full min-h-0 flex-col" onKeyDown={onListKeyDown}>
             <div className="flex items-center justify-between border-b border-border/40 px-1 py-2">
                 <div className="flex min-w-0 items-center gap-2">
                     <h2 className="truncate text-xs font-medium text-foreground">Files</h2>
                 </div>
-                <div className="flex items-center gap-0.5">
-                    <button
-                        type="button"
-                        className="writeme-sidebar-create-action flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        title="Create file"
-                        aria-label="Create file"
-                        onClick={() => requestRootCreate("file")}
-                    >
-                        <FilePlusIcon size={15} aria-hidden="true" />
-                    </button>
-                    <button
-                        type="button"
-                        className="writeme-sidebar-create-action flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        title="Create folder"
-                        aria-label="Create folder"
-                        onClick={() => requestRootCreate("directory")}
-                    >
-                        <FolderPlusIcon size={15} aria-hidden="true" />
-                    </button>
-                </div>
+                {createButtons}
             </div>
-            <div className="shrink-0 px-1 py-2">
-                <Input
-                    optionalText=" "
-                    value={searchQuery}
-                    placeholder="Filter files…"
-                    onChange={(event) => layoutDispatch.setSearch(event.target.value)}
-                    right={<MagnifyingGlassIcon className="size-4 text-muted-foreground" aria-hidden="true" />}
-                />
-            </div>
+            <div className="shrink-0 px-1 py-2">{filter}</div>
             <div
                 data-treeroot="true"
                 onContextMenu={handleTreeRootContextMenu}
                 className="writeme-sidebar-v2-tree min-h-0 flex-1 overflow-auto pb-2 scrollbar-hide"
             >
-                <TreeView
-                    map={map}
-                    onMove={handleMove}
-                    onDelete={handleDelete}
-                    onNewFile={handleNewFile}
-                    searchQuery={searchQuery}
-                    onFileSelect={onFileSelect}
-                    createRequest={createRequest}
-                    onNewFolder={handleNewFolder}
-                    rootPath={state.explorerRoot}
-                />
+                {tree}
             </div>
         </div>
     );

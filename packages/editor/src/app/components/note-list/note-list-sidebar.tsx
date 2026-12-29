@@ -13,12 +13,14 @@ import { useLayoutStore } from "@/app/contexts/layout-context";
 import { useKeyboardNavigation } from "@/app/hooks/use-keyboard-navigation";
 import { useSidebarNotes } from "@/app/hooks/use-sidebar-notes";
 import { notificationRef } from "@/app/notification-ref";
+import { renameNoteWithPrompt, trashNoteWithConfirm } from "@/app/picker/note-actions";
 import { Dates } from "@/lib/dates";
 import { globalDispatch, useGlobalStore } from "@/store/global.store";
 import { Note } from "@/store/note";
 import { repositories } from "@/store/repositories";
 import { useNoteContents } from "@/lib/note-contents";
 import { isNoteStub } from "@/store/note";
+import { handleListFilterKeys, LIST_FILTER_PROPS } from "../list-filter-keys";
 
 type NoteItemProps = {
     note: NoteWithTags;
@@ -46,6 +48,13 @@ const NoteItem = ({
         }
     }, [isActive]);
 
+    const onRowKeyDown = (event: React.KeyboardEvent): void => {
+        if (event.key === "F2") {renameNoteWithPrompt(note);}
+        else if (event.key === "Delete" || event.key === "Backspace") {trashNoteWithConfirm(note);}
+        else {return;}
+        event.preventDefault();
+    };
+
     const createdTime = note.createdAt.getTime();
     const updatedTime = note.updatedAt.getTime();
     const wasEdited = Math.abs(updatedTime - createdTime) > 60_000;
@@ -60,6 +69,8 @@ const NoteItem = ({
             <div className="flex items-start gap-2 px-3 py-3">
                 <button
                     type="button"
+                    data-note-row={note.id}
+                    onKeyDown={onRowKeyDown}
                     aria-current={isActive ? "page" : undefined}
                     onClick={onClick}
                     className="min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
@@ -145,11 +156,11 @@ const NoteListItems = (props: {
         const originalNote = Note.parse(note);
         const updatedNote = Note.parse(note);
         updatedNote.favorite = !note.favorite;
-        globalDispatch.syncNoteState(updatedNote);
+        globalDispatch.syncNoteFromRepository(updatedNote);
         try {
             await repositories.notes.update(note.id, updatedNote);
         } catch (error) {
-            globalDispatch.syncNoteState(originalNote);
+            globalDispatch.syncNoteFromRepository(originalNote);
             notificationRef.current?.(
                 <span>{error instanceof Error ? error.message : "Failed to update favorites"}</span>,
                 { theme: "danger", closable: true, timeout: 4000 },
@@ -258,7 +269,11 @@ export const NoteListSidebar = () => {
     const hasNotes = globalState.notes.some((note) => note.noteType === "note");
 
     return (
-        <div ref={containerRef} className="flex h-full min-h-0 flex-col bg-background">
+        <div
+            ref={containerRef}
+            className="flex h-full min-h-0 flex-col bg-background"
+            onKeyDown={(event) => handleListFilterKeys(event, () => layoutDispatch.setSearch(""))}
+        >
             <div className="flex h-10 items-center justify-between gap-2 border-b border-border/40 px-3">
                 <span
                     className="min-w-0 truncate text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground"
@@ -331,6 +346,7 @@ export const NoteListSidebar = () => {
             </div>
             <div className="px-1 py-2">
                 <Input
+                    {...LIST_FILTER_PROPS}
                     optionalText=" "
                     onChange={onSearch}
                     placeholder="Search notes…"

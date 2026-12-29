@@ -151,6 +151,39 @@ export const getFileConfig = (node: TreeNode, note: Note | null): FileExtensionC
     return FILE_NAME_CONFIGS[node.name.toLowerCase()] ?? FILE_EXTENSION_CONFIGS[node.extension?.toLowerCase() ?? ""];
 };
 
+/** The left padding of the first level, and how far each deeper level moves in. */
+export const TREE_BASE_PADDING = 10;
+export const TREE_INDENT = 20;
+/** Where the line of a level runs: under the middle of the caret of the folder that holds it. */
+export const treeGuideLeft = (level: number): number => TREE_BASE_PADDING + 8 + (level - 1) * TREE_INDENT;
+export const treeRowPadding = (depth: number): number => TREE_BASE_PADDING + depth * TREE_INDENT;
+
+export type TreeGuides = {
+    /** For each level above the row's own, from the first: whether the line goes on past this row. */
+    ancestors: Array<boolean>;
+    /** The row is the last of its folder, so its own line stops at the tick. */
+    last: boolean;
+};
+
+/**
+ * The lines that join the rows of a tree: one per level, going on while the folder at that level has more rows
+ * below, like the branches of `tree`. One pass from the end, so a long list costs no more than its length.
+ */
+export function computeTreeGuides(nodes: ReadonlyArray<Pick<FlattenedNode, "depth">>): Array<TreeGuides> {
+    const goesOn: Array<boolean> = [];
+    const guides: Array<TreeGuides> = new Array(nodes.length);
+    for (let index = nodes.length - 1; index >= 0; index -= 1) {
+        const depth = nodes[index]?.depth ?? 0;
+        guides[index] = {
+            ancestors: Array.from({ length: Math.max(depth - 1, 0) }, (_, offset) => goesOn[offset + 1] === true),
+            last: goesOn[depth] !== true,
+        };
+        goesOn[depth] = true;
+        goesOn.length = depth + 1;
+    }
+    return guides;
+}
+
 export const TREE_NODE_DRAG_TYPE = "application/x-writeme-tree-node-path";
 
 export const getPathBaseName = (path: string): string => path.substring(path.lastIndexOf("/") + 1);

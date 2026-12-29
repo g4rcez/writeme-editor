@@ -3,17 +3,10 @@ import { readFile } from "node:fs/promises";
 import type { FreehandNotebook } from "../../packages/editor/src/lib/freehand-note";
 import { expectCanvasZoomShortcuts, expectCanvasZoomWheel } from "../helpers/canvas-zoom";
 import { navigateHome } from "../helpers/handwriting";
-import { expect, goHome, runCommand, test } from "./fixtures";
+import { closeExplorer, expect, goHome, runCommand, test } from "./fixtures";
 
 // iPadOS reports a fingertip as a contact about 64px wide.
 const FINGERTIP = { radiusX: 32, radiusY: 32 };
-
-async function closeExplorer(page: Page): Promise<void> {
-    if ((await page.locator(".writeme-explorer-panel--open").count()) > 0) {
-        await page.keyboard.press("Escape");
-        await expect(page.locator(".writeme-explorer-panel--open")).toHaveCount(0);
-    }
-}
 
 async function createHandwrittenNote(page: Page): Promise<void> {
     await goHome(page);

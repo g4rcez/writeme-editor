@@ -16,6 +16,7 @@ vi.mock("@g4rcez/components", () => ({
         </button>
     ),
     Input: () => null,
+    css: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
 }));
 
 vi.mock("@/app/contexts/layout-context", () => ({

@@ -380,8 +380,8 @@ export const APP_COMMANDS: ReadonlyArray<AppCommand> = [
     },
     {
         id: "view.toggle-explorer",
-        title: "Toggle explorer",
-        description: "Show or hide the file explorer on the right.",
+        title: "Show or hide the sidebar",
+        description: "Show or hide the sidebar with the pages and the files.",
         group: "Actions",
         sequence: "e",
         shortcuts: ["Mod+B"],

@@ -70,13 +70,24 @@ export const openHome = async (page: Page): Promise<void> => {
     await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
 };
 
-/** Opens the explorer on the right, with the status line button, if it is not open yet. */
+const explorerButton = (page: Page) =>
+    page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: "Explorer", exact: true });
+
+/** Opens the sidebar with the file tree, with the status line button that every width has, if it is not open yet. A first run starts open. */
 export const openExplorer = async (page: Page): Promise<void> => {
     const panel = page.locator(".writeme-explorer-panel--open");
-    if ((await panel.count()) === 0) {
-        await page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: "Explorer", exact: true }).click();
-    }
+    if ((await panel.count()) === 0) {await explorerButton(page).click();}
     await expect(panel).toBeVisible();
+};
+
+/** Hides the sidebar with the file tree, if it is open: Escape for a drawer that covers the page, else the status line button. */
+export const closeExplorer = async (page: Page): Promise<void> => {
+    const panel = page.locator(".writeme-explorer-panel--open");
+    if ((await panel.count()) > 0) {
+        if ((await page.locator(".writeme-explorer-backdrop").count()) > 0) {await page.keyboard.press("Escape");}
+        else {await explorerButton(page).click();}
+    }
+    await expect(panel).toHaveCount(0);
 };
 
 /** Shows the open note as Markdown or as formatted text. */

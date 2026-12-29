@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => {
         setOpen: vi.fn(),
         setWidth: vi.fn(),
         focusEditor: vi.fn(),
+        escapeLayer: vi.fn(),
     };
 });
 
@@ -39,10 +40,10 @@ vi.mock("@/store/ui.store", async () => {
     };
 });
 vi.mock("@/app/hooks/use-is-compact", () => ({ useIsCompact: () => mocks.compact }));
-vi.mock("@/app/hooks/use-escape-layer", () => ({ EscapeLevel: { sidebar: 10 }, useEscapeLayer: vi.fn() }));
+vi.mock("@/app/hooks/use-escape-layer", () => ({ EscapeLevel: { sidebar: 10 }, useEscapeLayer: mocks.escapeLayer }));
 vi.mock("@/lib/focus-editor", () => ({ focusActiveEditor: mocks.focusEditor }));
-vi.mock("@/app/components/explorer/explorer-pane", () => ({
-    ExplorerPane: () => (
+vi.mock("@/app/components/sidebar/app-sidebar", () => ({
+    AppSidebar: () => (
         <div>
             <input aria-label="Filter files" />
             <div role="treeitem" tabIndex={0} aria-selected="false">first</div>
@@ -54,6 +55,12 @@ vi.mock("@/app/components/explorer/explorer-pane", () => ({
 const { ExplorerPanel } = await import("./explorer-panel");
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+/** What the browser does when the window gets wider: the component reads the width again. */
+const widenWindow = (): void => {
+    window.innerWidth += 1;
+    window.dispatchEvent(new Event("resize"));
+};
 
 describe("ExplorerPanel", () => {
     beforeEach(() => {
@@ -78,17 +85,50 @@ describe("ExplorerPanel", () => {
         expect(screen.getByRole("complementary", { name: "Explorer" })).toBeInTheDocument();
     });
 
-    it("moves focus to the current file when it opens", async () => {
+    it("leaves focus alone when it is open as the app starts", async () => {
+        const editor = document.createElement("div");
+        editor.tabIndex = 0;
+        document.body.append(editor);
+        editor.focus();
+
+        render(<ExplorerPanel />);
+        await act(frame);
+
+        expect(editor).toHaveFocus();
+        editor.remove();
+    });
+
+    it("moves focus to the current file when it is opened", async () => {
+        mocks.open = false;
         render(<ExplorerPanel />);
 
+        act(() => mocks.setStoreOpen(true));
         await act(frame);
 
         expect(screen.getByText("current")).toHaveFocus();
     });
 
+    it("gives focus back to the editor on Escape without closing, beside the editor", () => {
+        render(<ExplorerPanel />);
+
+        fireEvent.keyDown(screen.getByText("current"), { key: "Escape" });
+
+        expect(mocks.focusEditor).toHaveBeenCalledOnce();
+        expect(mocks.setOpen).not.toHaveBeenCalledWith(false);
+        expect(mocks.escapeLayer).toHaveBeenLastCalledWith(10, false, expect.any(Function));
+    });
+
+    it("closes on Escape when it covers the editor", () => {
+        mocks.compact = true;
+        mocks.open = true;
+        render(<ExplorerPanel />);
+
+        expect(mocks.escapeLayer).toHaveBeenLastCalledWith(10, true, expect.any(Function));
+    });
+
     it("gives focus back to the editor when it closes with the focus inside", async () => {
         render(<ExplorerPanel />);
-        await act(frame);
+        screen.getByText("current").focus();
 
         act(() => mocks.setStoreOpen(false));
 
@@ -100,7 +140,6 @@ describe("ExplorerPanel", () => {
         editor.tabIndex = 0;
         document.body.append(editor);
         render(<ExplorerPanel />);
-        await act(frame);
         editor.focus();
 
         act(() => mocks.setStoreOpen(false));
@@ -109,18 +148,25 @@ describe("ExplorerPanel", () => {
         editor.remove();
     });
 
-    it("resizes with the arrow keys from its left edge, within its limits", () => {
+    it("resizes with the arrow keys from its right edge, within its limits", () => {
         render(<ExplorerPanel />);
         const handle = screen.getByRole("separator", { name: "Resize the explorer" });
 
-        fireEvent.keyDown(handle, { key: "ArrowLeft" });
+        fireEvent.keyDown(handle, { key: "ArrowRight" });
         expect(mocks.setWidth).toHaveBeenLastCalledWith(336);
-        fireEvent.keyDown(handle, { key: "ArrowRight", shiftKey: true });
+        fireEvent.keyDown(handle, { key: "ArrowLeft", shiftKey: true });
         expect(mocks.setWidth).toHaveBeenLastCalledWith(288);
         expect(handle).toHaveAttribute("aria-valuemin", "240");
     });
 
-    it("closes when its backdrop is clicked", () => {
+    it("has no backdrop beside the editor", () => {
+        render(<ExplorerPanel />);
+
+        expect(screen.queryByRole("button", { name: "Close the explorer" })).toBeNull();
+    });
+
+    it("closes when its backdrop is clicked, where it covers the editor", () => {
+        mocks.compact = true;
         render(<ExplorerPanel />);
 
         fireEvent.click(screen.getByRole("button", { name: "Close the explorer" }));
@@ -134,5 +180,41 @@ describe("ExplorerPanel", () => {
         render(<ExplorerPanel />);
 
         expect(mocks.setOpen).toHaveBeenCalledWith(false);
+    });
+
+    it("opens again when the window is wide again after it closed the sidebar", () => {
+        mocks.compact = true;
+        render(<ExplorerPanel />);
+        act(() => mocks.setStoreOpen(false));
+        mocks.compact = false;
+
+        act(widenWindow);
+
+        expect(mocks.setOpen).toHaveBeenLastCalledWith(true);
+    });
+
+    it("does not open a sidebar again when the user had opened and closed it in the narrow window", () => {
+        mocks.compact = true;
+        render(<ExplorerPanel />);
+        act(() => mocks.setStoreOpen(false));
+        act(() => mocks.setStoreOpen(true));
+        act(() => mocks.setStoreOpen(false));
+        mocks.compact = false;
+        mocks.setOpen.mockClear();
+
+        act(widenWindow);
+
+        expect(mocks.setOpen).not.toHaveBeenCalled();
+    });
+
+    it("does not open a sidebar that the user closed when the window gets wide", () => {
+        mocks.open = false;
+        mocks.compact = true;
+        render(<ExplorerPanel />);
+        mocks.compact = false;
+
+        act(widenWindow);
+
+        expect(mocks.setOpen).not.toHaveBeenCalled();
     });
 });

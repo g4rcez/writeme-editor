@@ -6,7 +6,7 @@ import type { JSX } from "react";
 import { useLocation } from "react-router-dom";
 import { mapShortcutOS } from "@/app/elements/shortcut-items";
 import { NeovimStatus } from "@/app/extensions/neovim/status";
-import { findCommand } from "@/app/keyboard/registry";
+import { useKeyHint, withKeyHint } from "@/app/keyboard/use-key-hint";
 import { useSequenceChord } from "@/app/keyboard/use-key-settings";
 import { useSequenceStore } from "@/app/keyboard/sequence-store";
 import { pickerDispatch } from "@/app/picker/picker-store";
@@ -70,7 +70,9 @@ export function StatusLine(): JSX.Element {
     const workspacePath = useWorkspacePath(state.directory);
     const onNote = isNotePath(pathname) && state.note !== null;
     const place = placeLabel(pathname, state.note?.filePath ?? null, state.directory, state.note?.title ?? "");
-    const explorerKey = findCommand("view.toggle-explorer")?.shortcuts?.[0];
+    const notesKey = useKeyHint("notes.find");
+    const commandsKey = useKeyHint("palette.open");
+    const explorerKey = useKeyHint("view.toggle-explorer");
 
     return (
         <footer role="contentinfo" className="writeme-editor-status-bar writeme-status-line print:hidden" aria-label="Status">
@@ -98,7 +100,7 @@ export function StatusLine(): JSX.Element {
                 <button
                     type="button"
                     className={statusButton}
-                    title={`Find notes (${mapShortcutOS("Mod+K")})`}
+                    title={withKeyHint("Find notes", notesKey)}
                     aria-label="Notes"
                     onClick={() => pickerDispatch.open("notes")}
                 >
@@ -107,7 +109,7 @@ export function StatusLine(): JSX.Element {
                 <button
                     type="button"
                     className={statusButton}
-                    title={`Commands (${mapShortcutOS("Mod+Shift+P")})`}
+                    title={withKeyHint("Commands", commandsKey)}
                     aria-label="Commands"
                     onClick={() => pickerDispatch.open("commands")}
                 >
@@ -116,7 +118,7 @@ export function StatusLine(): JSX.Element {
                 <button
                     type="button"
                     className={css(statusButton, ui.explorerOpen && "bg-primary/10 text-primary")}
-                    title={`Explorer${explorerKey ? ` (${mapShortcutOS(explorerKey)})` : ""}`}
+                    title={withKeyHint("Explorer", explorerKey)}
                     aria-label="Explorer"
                     aria-pressed={ui.explorerOpen}
                     onClick={() => uiDispatch.toggleExplorer()}

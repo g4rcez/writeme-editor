@@ -37,7 +37,7 @@
     box-shadow: inset 2px 0 0 color-mix(in srgb, var(--var-color-primary) 75%, transparent);
 }
 .writeme-sidebar-v2-tree [role="tree"] {
-    @apply px-2 py-2;
+    @apply px-0 py-1;
 }
 
 .writeme-sidebar-v2-tree [role="treeitem"] {
@@ -358,7 +358,83 @@
     background: color-mix(in srgb, var(--var-color-danger) 20%, transparent);
 }
 
-/* writeme-explorer: the file tree on the right, closed until it is asked for */
+/* writeme-sidebar: one column at the left edge, with the pages, the recent notes and the files */
+.writeme-sidebar {
+    @apply flex h-full min-h-0 w-full flex-col text-[13px] print:hidden;
+    background-color: var(--wm-rail);
+}
+
+.writeme-sidebar-header {
+    @apply flex shrink-0 items-center gap-1 px-3 pt-3 pb-2;
+}
+
+.writeme-sidebar-workspace {
+    @apply flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none;
+}
+
+.writeme-sidebar-workspace--static {
+    @apply hover:bg-transparent;
+}
+
+.writeme-sidebar-badge {
+    @apply flex size-5 shrink-0 items-center justify-center rounded-md bg-primary text-[11px] font-semibold text-background;
+}
+
+.writeme-sidebar-icon-button {
+    @apply flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none;
+}
+
+.writeme-sidebar-icon-button--raised {
+    @apply border bg-card-background text-foreground;
+    border-color: color-mix(in srgb, var(--var-color-border) 70%, transparent);
+}
+
+.writeme-sidebar-body {
+    @apply min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-2;
+    scrollbar-width: none;
+}
+
+.writeme-sidebar-body::-webkit-scrollbar {
+    display: none;
+}
+
+.writeme-sidebar-group {
+    @apply flex flex-col gap-px;
+}
+
+.writeme-sidebar-section {
+    @apply mt-4 flex flex-col gap-px;
+}
+
+.writeme-sidebar-section-title {
+    @apply flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none;
+}
+
+.writeme-sidebar-row {
+    @apply flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] text-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset;
+}
+
+.writeme-sidebar-row--active {
+    @apply bg-muted/80 font-medium text-foreground;
+}
+
+.writeme-sidebar-row-icon {
+    @apply flex shrink-0 items-center text-foreground/60;
+}
+
+.writeme-sidebar-row--active .writeme-sidebar-row-icon {
+    @apply text-foreground;
+}
+
+.writeme-sidebar-footer {
+    @apply flex shrink-0 items-center gap-1 px-2 py-2;
+}
+
+.writeme-sidebar-footer > .writeme-sidebar-row {
+    @apply flex-1;
+}
+
+/* writeme-explorer: the sidebar panel, open on a first run */
 .writeme-explorer-panel {
     @apply flex-shrink-0 overflow-hidden print:hidden;
     background-color: var(--wm-surface-1);
@@ -372,13 +448,13 @@
 }
 
 .writeme-explorer-panel--open {
-    @apply border-l opacity-100;
+    @apply border-r opacity-100;
     width: var(--panel-w);
     border-color: color-mix(in srgb, var(--var-color-border) 55%, transparent);
 }
 
 .writeme-explorer-panel--closed {
-    @apply w-0 border-l-0 opacity-0;
+    @apply w-0 border-r-0 opacity-0;
 }
 
 .writeme-explorer-panel-inner {
@@ -387,12 +463,7 @@
 }
 
 .writeme-explorer-resize {
-    @apply z-10 -mr-px w-1 flex-shrink-0 cursor-col-resize transition-colors focus-visible:bg-primary/50 focus-visible:outline-none print:hidden;
-    order: 1;
-}
-
-.writeme-explorer-panel {
-    order: 2;
+    @apply z-10 -ml-px w-1 flex-shrink-0 cursor-col-resize transition-colors focus-visible:bg-primary/50 focus-visible:outline-none print:hidden;
 }
 
 .writeme-explorer-resize:hover {
@@ -433,6 +504,14 @@
 
 /* On a touch screen the buttons are big enough to hit with a finger. */
 @media (pointer: coarse) {
+    .writeme-sidebar-row {
+        @apply h-11;
+    }
+
+    .writeme-sidebar-icon-button {
+        @apply size-11;
+    }
+
     .writeme-status-line {
         @apply min-h-11;
     }
@@ -442,15 +521,16 @@
     }
 }
 
-@media (max-width: 959px) {
+/* In a narrow window the sidebar covers the editor like a drawer. */
+@media (max-width: 767px) {
     .writeme-explorer-panel {
         position: absolute;
         z-index: 40;
         top: 0;
         bottom: 0;
-        right: 0;
+        left: 0;
         width: 0;
-        box-shadow: -1rem 0 2rem color-mix(in srgb, var(--var-color-background) 20%, transparent);
+        box-shadow: 1rem 0 2rem color-mix(in srgb, var(--var-color-background) 20%, transparent);
     }
 
     .writeme-explorer-panel--open,
@@ -468,6 +548,7 @@
 }
 
 @media print {
+    .writeme-sidebar,
     .writeme-explorer-panel,
     .writeme-explorer-resize,
     .writeme-explorer-backdrop,

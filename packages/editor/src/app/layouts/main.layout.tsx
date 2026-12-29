@@ -80,6 +80,7 @@ export const MainLayout = () => {
     return (
         <div className="writeme-layout">
             <div className="writeme-layout-body">
+                <ExplorerPanel />
                 <main
                     className="writeme-layout-main"
                     aria-label={routeLabel === "Note" ? "Editor workspace" : routeLabel}
@@ -132,7 +133,6 @@ export const MainLayout = () => {
                     </Group>
                     <StatusLine />
                 </main>
-                <ExplorerPanel />
             </div>
         </div>
     );

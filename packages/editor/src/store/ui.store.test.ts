@@ -36,6 +36,7 @@ describe("uiStore — parsingContent", () => {
         expect(JSON.parse(raw ?? "{}")).toEqual({
             contentWidth: width,
             explorerOpen: useUIStore.getState().explorerOpen,
+            sidebarSections: useUIStore.getState().sidebarSections,
         });
 
         uiDispatch.setParsingContent(false);

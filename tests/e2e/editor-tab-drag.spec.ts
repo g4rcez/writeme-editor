@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, goHome, test } from "./fixtures";
+import { closeExplorer, expect, goHome, test } from "./fixtures";
 
 test.setTimeout(90_000);
 
@@ -23,6 +23,7 @@ test("reorders group tabs, nests splits, and collapses an emptied source group",
     cleanPage: page,
 }, testInfo) => {
     await goHome(page);
+    await closeExplorer(page);
     await createNote(page, "Reference tab");
     await createNote(page, "Extra tab");
     await createNote(page, "Working tab");

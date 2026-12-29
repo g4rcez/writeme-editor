@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, openExplorer, test } from "./fixtures";
 
 const webDestinations = [
     { title: "Editor", path: "/settings/editor" },
@@ -96,7 +96,7 @@ test.describe("Settings", () => {
         await expect(navigation.getByRole("link", { name: "AI", exact: true })).toHaveAttribute("aria-current", "page");
         await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
 
-        await page.getByRole("button", { name: "Explorer", exact: true }).click();
+        await openExplorer(page);
         await expect(page.getByRole("complementary", { name: "Explorer" })).toBeVisible();
         await expect(navigation).toBeVisible();
     });

@@ -18,7 +18,8 @@ export function useKeyboardNavigation(
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
 
-                const currentIndex = notes.findIndex((n) => n.id === selectedNoteId);
+                const focusedRow = e.target instanceof HTMLElement ? e.target.dataset.noteRow : undefined;
+                const currentIndex = notes.findIndex((n) => n.id === (focusedRow ?? selectedNoteId));
                 let nextIndex = 0;
 
                 if (currentIndex === -1) {
@@ -34,6 +35,10 @@ export function useKeyboardNavigation(
                 const nextNote = notes[nextIndex];
                 if (nextNote) {
                     navigate(`/note/${nextNote.id}`);
+                    // F2 and Delete act on the row with the focus, so it goes where the selection goes.
+                    containerRef.current
+                        .querySelector<HTMLElement>(`[data-note-row="${CSS.escape(nextNote.id)}"]`)
+                        ?.focus({ preventScroll: true });
                 }
             }
         };

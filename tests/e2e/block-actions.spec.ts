@@ -2,6 +2,9 @@ import type { Locator, Page } from "@playwright/test";
 import { createNote, expect, goHome, runCommand, setEditorMode, test } from "./fixtures";
 
 const menu = (page: Page): Locator => page.getByRole("menu", { name: "Block actions", exact: true });
+// The sidebar lists the note, which has the same name as the handle.
+const blockHandle = (page: Page): Locator =>
+    page.getByRole("main").getByRole("button", { name: "Block actions", exact: true });
 const editor = (page: Page): Locator => page.getByRole("textbox", { name: "Note editor", exact: true });
 
 async function seed(page: Page, html: string): Promise<void> {
@@ -48,10 +51,7 @@ test("opens from the existing handle, duplicates, moves, undoes and persists thr
     await seed(page, '<h2 data-id="section-id"><strong>Section</strong></h2><p>First</p><p>Last</p>');
     const heading = editor(page).locator("h2");
     await heading.hover();
-    const handle = page.getByRole("button", {
-        name: "Block actions",
-        exact: true,
-    });
+    const handle = blockHandle(page);
     await expect(handle).toHaveCSS("opacity", "1");
     await handle.click();
     await expect(menu(page).getByRole("menuitem", { name: "Move up", exact: true })).toBeDisabled();
@@ -163,7 +163,7 @@ test("refuses pointer actions on a multi-paragraph selection without changing ho
     await page.mouse.up();
     expect(await page.evaluate(() => window.getSelection()?.toString())).toMatch(/First\s+Last/);
     await first.hover();
-    await page.getByRole("button", { name: "Block actions", exact: true }).click();
+    await blockHandle(page).click();
     await expect(menu(page)).toContainText("Place the cursor in a single block");
     await expect(menu(page).getByRole("menuitem", { name: /Duplicate|Move|Paragraph|Heading|list|Quote/ })).toHaveCount(
         0,
@@ -172,7 +172,7 @@ test("refuses pointer actions on a multi-paragraph selection without changing ho
     await page.keyboard.press("Escape");
     await last.click();
     await first.hover();
-    await page.getByRole("button", { name: "Block actions", exact: true }).click();
+    await blockHandle(page).click();
     await menu(page).getByRole("menuitem", { name: "Duplicate", exact: true }).click();
     await expect(editor(page).locator("p")).toHaveText(["First", "First", "Last"]);
     await page.keyboard.press("ControlOrMeta+z");
@@ -238,7 +238,7 @@ test("duplicates code, media and tables with metadata and explains unavailable c
         '<p>Before</p><img src="https://example.com/image.png" alt="Reference" width="140px"><p>After</p>',
     );
     await editor(page).locator("img").hover();
-    await page.getByRole("button", { name: "Block actions", exact: true }).click();
+    await blockHandle(page).click();
     await expect(menu(page)).toContainText("cannot be converted without losing content");
     await menu(page).getByRole("menuitem", { name: "Duplicate", exact: true }).click();
     await expect(editor(page).locator('img[alt="Reference"]')).toHaveCount(2);
@@ -268,10 +268,7 @@ test("Escape closes the block menu before the floating window and Vim remains us
 test("retains the existing dragstart behavior on the same handle", async ({ page }) => {
     await seed(page, "<p>First</p><p>Last</p>");
     await editor(page).locator("p").first().hover();
-    const handle = page.getByRole("button", {
-        name: "Block actions",
-        exact: true,
-    });
+    const handle = blockHandle(page);
     expect(await handle.getAttribute("draggable")).toBe("true");
     const draggedText = await handle.evaluate((element) => {
         const rect = element.getBoundingClientRect();
@@ -300,10 +297,7 @@ test.describe("narrow touch screen", () => {
     test("opens a touch-sized handle and keeps the full menu within the viewport", async ({ page }) => {
         await seed(page, "<p>Touch first</p><p>Touch last</p>");
         await editor(page).locator("p").first().tap();
-        const handle = page.getByRole("button", {
-            name: "Block actions",
-            exact: true,
-        });
+        const handle = blockHandle(page);
         await expect(handle).toHaveCSS("opacity", "1");
         const bounds = await handle.boundingBox();
         expect(bounds?.width).toBeGreaterThanOrEqual(44);

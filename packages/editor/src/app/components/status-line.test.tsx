@@ -22,8 +22,8 @@ vi.mock("./note-footer", () => ({ useEditorCounts: () => ({ counts: { chars: 10,
 vi.mock("./note-save-status", () => ({ NoteSaveStatus: ({ noteId }: { noteId: string }) => <output>saved {noteId}</output> }));
 vi.mock("@/app/extensions/neovim/status", () => ({ NeovimStatus: () => null }));
 vi.mock("@/lib/is-electron", () => ({ isElectron: () => mocks.electron }));
-vi.mock("@/app/keyboard/use-key-settings", () => ({ useSequenceChord: () => "Mod+;" }));
 
+const { SettingsService } = await import("@/store/settings");
 const { StatusLine } = await import("./status-line");
 const { pickerDispatch, usePickerStore } = await import("@/app/picker/picker-store");
 const { sequenceDispatch } = await import("@/app/keyboard/sequence-store");
@@ -99,6 +99,20 @@ describe("StatusLine", () => {
         expect(usePickerStore.getState()).toMatchObject({ open: true, source: "commands" });
         fireEvent.click(screen.getByRole("button", { name: "Explorer" }));
         expect(mocks.toggle).toHaveBeenCalledOnce();
+    });
+
+    it("shows the key the user chose for a list, and no key when it was removed", () => {
+        const settings = SettingsService.load();
+        const load = vi.spyOn(SettingsService, "load").mockReturnValue({
+            ...settings,
+            keyOverrides: { "notes.find": { shortcuts: ["Mod+J"] }, "palette.open": { shortcuts: [], sequence: null } },
+        });
+
+        renderAt("/");
+
+        expect(screen.getByRole("button", { name: "Notes" })).toHaveAttribute("title", "Find notes (Ctrl + J)");
+        expect(screen.getByRole("button", { name: "Commands" })).toHaveAttribute("title", "Commands");
+        load.mockRestore();
     });
 
     it("says whether the explorer is open", () => {

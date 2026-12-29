@@ -1,4 +1,4 @@
-import { createNote, expect, goHome, splitRight, test } from "./fixtures";
+import { closeExplorer, createNote, expect, goHome, openExplorer, splitRight, test } from "./fixtures";
 
 /** Types a key sequence after the chord, as a person does. */
 const sequence = async (page: import("@playwright/test").Page, ...keys: Array<string>): Promise<void> => {
@@ -69,6 +69,7 @@ test.describe("editor workbench", () => {
 
     test("keeps documents in independent, resizable editor groups", async ({ cleanPage: page }, testInfo) => {
         await goHome(page);
+        await closeExplorer(page);
         await createNote(page, "Reference document", "Reference text stays in its own editor.");
         await goHome(page);
         const workingUrl = await createNote(page, "Working document", "Working text stays in its own editor.");
@@ -330,10 +331,8 @@ test.describe("editor workbench", () => {
             await page.keyboard.type("d");
             await expect(editor).toContainText("Words: abcd");
 
-            await page
-                .getByRole("contentinfo", { name: "Status" })
-                .getByRole("button", { name: "Explorer", exact: true })
-                .click();
+            await closeExplorer(page);
+            await openExplorer(page);
             await expect(page.getByRole("complementary", { name: "Explorer" })).toBeVisible();
             await page.keyboard.press("Escape");
             await expect(editor).toBeFocused();
