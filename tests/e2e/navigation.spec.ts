@@ -1,4 +1,4 @@
-import { createNote, expect, goHome, test } from "./fixtures";
+import { closeExplorer, createNote, expect, goHome, openExplorer, test } from "./fixtures";
 
 test.describe("Navigation", () => {
     test("All notes link goes to notes list", async ({ cleanPage: page }) => {
@@ -64,29 +64,30 @@ test.describe("Navigation", () => {
         await page.keyboard.press("ControlOrMeta+n");
         await expect(page.getByRole("dialog", { name: /Create new note/i })).toBeVisible();
     });
-    test("constrains sidebar resizing to the available desktop width", async ({ cleanPage: page }) => {
+    test("constrains explorer resizing to the available desktop width", async ({ cleanPage: page }) => {
         await goHome(page);
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.setViewportSize({ width: 1000, height: 800 });
+        await openExplorer(page);
 
-        const resizeHandle = page.getByRole("separator", { name: "Resize sidebar" });
+        const resizeHandle = page.getByRole("separator", { name: "Resize the explorer" });
         await expect(resizeHandle).toHaveAttribute("aria-valuemax", "400");
-        const currentWidth = Number(await resizeHandle.getAttribute("aria-valuenow"));
+        const panel = page.locator(".writeme-explorer-panel--open");
+        const panelBounds = await panel.boundingBox();
         const bounds = await resizeHandle.boundingBox();
-        if (!bounds) {throw new Error("Resize handle has no visible bounds.");}
+        if (!bounds || !panelBounds) {throw new Error("Resize handle has no visible bounds.");}
 
         const startX = bounds.x + bounds.width / 2;
         const pointerY = bounds.y + Math.min(bounds.height / 2, 400);
         await page.mouse.move(startX, pointerY);
         await page.mouse.down();
-        await page.mouse.move(startX + 400 - currentWidth, pointerY, { steps: 4 });
+        await page.mouse.move(panelBounds.x + 400, pointerY, { steps: 4 });
         await page.mouse.up();
         await expect(resizeHandle).toHaveAttribute("aria-valuenow", "400");
 
         await page.setViewportSize({ width: 960, height: 800 });
         await expect(resizeHandle).toHaveAttribute("aria-valuemax", "384");
-        const sidebarPanel = page.locator(".writeme-aside-panel--open");
-        const maxTransitionDuration = await sidebarPanel.evaluate((element) =>
+        const maxTransitionDuration = await panel.evaluate((element) =>
             Math.max(
                 ...getComputedStyle(element)
                     .transitionDuration.split(",")
@@ -94,43 +95,60 @@ test.describe("Navigation", () => {
             ),
         );
         expect(maxTransitionDuration).toBeLessThanOrEqual(0.001);
-        await expect(sidebarPanel).toHaveCSS("width", "384px");
-        const constrainedWidth = await sidebarPanel.evaluate((element) => element.getBoundingClientRect().width);
-        expect(constrainedWidth).toBeLessThanOrEqual(384);
+        await expect(panel).toHaveCSS("width", "384px");
     });
 
-    test("opens the sidebar as an in-bounds mobile drawer", async ({ cleanPage: page }) => {
+    test("the explorer resizes with the arrow keys", async ({ cleanPage: page }) => {
+        await goHome(page);
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await openExplorer(page);
+
+        const resizeHandle = page.getByRole("separator", { name: "Resize the explorer" });
+        const before = Number(await resizeHandle.getAttribute("aria-valuenow"));
+        await resizeHandle.focus();
+        await page.keyboard.press("ArrowRight");
+        await expect(resizeHandle).toHaveAttribute("aria-valuenow", String(before + 16));
+        await page.keyboard.press("ArrowLeft");
+        await expect(resizeHandle).toHaveAttribute("aria-valuenow", String(before));
+    });
+
+    test("opens the explorer as an in-bounds drawer in a narrow window, and docks it again when it is wide", async ({
+        cleanPage: page,
+    }) => {
         await goHome(page);
         await page.setViewportSize({ width: 375, height: 812 });
+        await expect(page.locator(".writeme-explorer-panel--closed")).toHaveCount(1);
+        await openExplorer(page);
 
-        const openSidebar = page.getByRole("button", { name: "Open workspace menu" });
-        await expect(openSidebar).toBeVisible();
-        await openSidebar.click();
-
-        const sidebar = page.locator(".writeme-aside-panel--open");
-        await expect(sidebar).toBeVisible();
-        const bounds = await sidebar.boundingBox();
-        if (!bounds) {throw new Error("Mobile sidebar has no visible bounds.");}
+        const explorer = page.locator(".writeme-explorer-panel--open");
+        const bounds = await explorer.boundingBox();
+        if (!bounds) {throw new Error("Mobile explorer has no visible bounds.");}
         expect(bounds.x).toBeGreaterThanOrEqual(0);
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(375);
 
         const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(documentWidth).toBeLessThanOrEqual(375);
+
+        await page.getByRole("button", { name: "Close the explorer" }).click({ position: { x: 360, y: 5 } });
+        await expect(page.locator(".writeme-explorer-panel--open")).toHaveCount(0);
+
         await page.setViewportSize({ width: 812, height: 375 });
-        const landscapeBounds = await sidebar.boundingBox();
-        if (!landscapeBounds) {throw new Error("Landscape sidebar has no visible bounds.");}
+        await openExplorer(page);
+        const landscapeBounds = await explorer.boundingBox();
+        if (!landscapeBounds) {throw new Error("Landscape explorer has no visible bounds.");}
         expect(landscapeBounds.x).toBeGreaterThanOrEqual(0);
         expect(landscapeBounds.x + landscapeBounds.width).toBeLessThanOrEqual(812);
+        await expect(page.getByRole("button", { name: "Close the explorer" })).toHaveCount(0);
 
         const landscapeDocumentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(landscapeDocumentWidth).toBeLessThanOrEqual(812);
     });
 
-    test("Ctrl/Cmd+B makes text bold in a formatted note without toggling the sidebar", async ({ cleanPage: page }) => {
+    test("Ctrl/Cmd+B makes text bold in a formatted note and leaves the sidebar as it was", async ({ cleanPage: page }) => {
         await goHome(page);
         await createNote(page, "Bold shortcut", "plain words");
-        const sidebar = page.locator(".writeme-aside-panel");
-        await expect(sidebar).toHaveClass(/writeme-aside-panel--open/);
+        const explorer = page.locator(".writeme-explorer-panel");
+        await expect(explorer).toHaveClass(/writeme-explorer-panel--open/);
 
         const editor = page.locator(".ProseMirror").first();
         await editor.click();
@@ -138,17 +156,57 @@ test.describe("Navigation", () => {
         await page.keyboard.press("ControlOrMeta+b");
 
         await expect(editor.locator("strong")).toHaveText("plain words");
-        await expect(sidebar).toHaveClass(/writeme-aside-panel--open/);
+        await expect(explorer).toHaveClass(/writeme-explorer-panel--open/);
     });
 
-    test("Ctrl/Cmd+B toggles the sidebar when no editor handles it", async ({ cleanPage: page }) => {
+    test("the sidebar is open on a first run, Ctrl/Cmd+B hides it when no editor handles it, and it remembers that", async ({
+        cleanPage: page,
+    }) => {
         await goHome(page);
-        const sidebar = page.locator(".writeme-aside-panel");
-        await expect(sidebar).toHaveClass(/writeme-aside-panel--open/);
+        const explorer = page.locator(".writeme-explorer-panel");
+        await expect(explorer).toHaveClass(/writeme-explorer-panel--open/);
 
         await page.keyboard.press("ControlOrMeta+b");
-        await expect(sidebar).toHaveClass(/writeme-aside-panel--collapsed/);
+        await expect(explorer).toHaveClass(/writeme-explorer-panel--closed/);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await expect(page.locator(".writeme-explorer-panel")).toHaveClass(/writeme-explorer-panel--closed/);
         await page.keyboard.press("ControlOrMeta+b");
-        await expect(sidebar).toHaveClass(/writeme-aside-panel--open/);
+        await expect(page.locator(".writeme-explorer-panel")).toHaveClass(/writeme-explorer-panel--open/);
+    });
+
+    test("opening the explorer moves focus into it and Escape gives it back to the note, keeping it open", async ({
+        cleanPage: page,
+    }) => {
+        await goHome(page);
+        await createNote(page, "Focus return", "caret stays here");
+        await closeExplorer(page);
+        const editor = page.locator(".ProseMirror").first();
+        await editor.click();
+        await page.keyboard.press("End");
+
+        await page.keyboard.press("ControlOrMeta+;");
+        await page.keyboard.press("e");
+        const explorer = page.getByRole("complementary", { name: "Explorer" });
+        await expect(explorer).toBeVisible();
+        await expect(explorer.locator(":focus")).toHaveCount(1);
+
+        await page.keyboard.press("Escape");
+        await expect(editor).toBeFocused();
+        await expect(explorer).toBeVisible();
+        await page.keyboard.type("!");
+        await expect(editor).toContainText("caret stays here!");
+    });
+
+    test("an open sidebar does not take the focus from the note", async ({ cleanPage: page }) => {
+        await goHome(page);
+        await createNote(page, "Focus stays", "typing starts here");
+        const editor = page.locator(".ProseMirror").first();
+        await expect(page.locator(".writeme-explorer-panel--open")).toBeVisible();
+
+        await editor.click();
+        await page.keyboard.press("End");
+        await page.keyboard.type("!");
+
+        await expect(editor).toContainText("typing starts here!");
     });
 });

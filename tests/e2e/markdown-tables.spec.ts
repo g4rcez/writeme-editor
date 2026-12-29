@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, runCommand, test } from "./fixtures";
 
 const beforeTable = "Release review before the table.";
 const afterTable = "After the table, confirm the release notes.";
@@ -109,10 +109,12 @@ for (const [tableCase, tableMarkdown] of tableCases) {
                 },
                 { title, content: action === "opening" ? markdown : "" },
             );
-            await page.getByRole("link", { name: "All notes", exact: true }).click();
+            await runCommand(page, "All notes");
             await expect(page).toHaveURL(/\/notes$/);
             await expect(page.getByRole("heading", { name: "All notes", exact: true })).toBeVisible();
-            await page.getByRole("link", { name: title, exact: true }).click();
+            // A long title reaches the edge of its cell, where the cell frame sits over the link, so the link takes the key.
+            await page.getByRole("link", { name: title, exact: true }).focus();
+            await page.keyboard.press("Enter");
             await expect(page).toHaveURL(new RegExp(`/note/${id}$`));
             const noteUrl = page.url();
 

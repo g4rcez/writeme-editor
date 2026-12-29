@@ -1,110 +1,123 @@
-import { Button } from "@g4rcez/components";
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { FilePlusIcon } from "@phosphor-icons/react/dist/csr/FilePlus";
-import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
-import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
+import { Button, css } from "@g4rcez/components";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
-import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
-import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
-import { TagIcon } from "@phosphor-icons/react/dist/csr/Tag";
-import { type ComponentType, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { Note } from "@/store/note";
-import { useLayoutStore } from "@/app/contexts/layout-context";
-import { mapShortcutOS } from "@/app/elements/shortcut-items";
+import { compactShortcut } from "@/app/elements/shortcut-items";
+import { useCompactKeyHint } from "@/app/keyboard/use-key-hint";
+import { useSequenceChord } from "@/app/keyboard/use-key-settings";
 import { Dates } from "@/lib/dates";
-import { supportsAI } from "@/lib/platform";
-import { tildaDir } from "@/lib/file-utils";
 import { pickerDispatch } from "@/app/picker/picker-store";
 import { useGlobalStore } from "@/store/global.store";
-import { uiDispatch } from "@/store/ui.store";
 import { NoteTypeGuide } from "@/app/components/note-type-guide";
-import { useNoteContents } from "@/lib/note-contents";
-import { isNoteStub } from "@/store/note";
+import { WritemeMark } from "@/app/components/writeme-mark";
+import { useStartScreenKeys } from "@/app/hooks/use-start-screen-keys";
+import { usePhoneShell } from "@/app/hooks/use-is-compact";
+import { openNote, openTodayNote } from "@/app/picker/open-note";
+import { dismissIntro, useIntroSeen } from "@/lib/start-intro";
+import type { StartKeyAction } from "@/lib/start-keys";
+import { byRecentEdit, isStartNote } from "@/lib/recent-notes";
+import { useWorkspacePath } from "@/app/hooks/use-workspace-path";
+import { isElectron } from "@/lib/is-electron";
+import { tildaDir } from "@/lib/file-utils";
+import { openRecentWorkspace } from "@/lib/open-recent-workspace";
+import { otherWorkspaces, workspaceName } from "@/lib/recent-workspaces";
+import { SettingsService } from "@/store/settings";
 
-type DashboardIcon = ComponentType<{
-    size?: number;
-    className?: string;
-    strokeWidth?: number;
-}>;
+const FEW_RECENT_NOTES = 5;
+const SHOWN_WORKSPACES = 3;
+const MAX_RECENT_NOTES = 9;
 
-type ActionCardProps = {
-    icon: DashboardIcon;
-    title: string;
-    description: string;
-    shortcut: string | null;
-    onClick: () => void;
-};
+const START_ACTIONS = [
+    { key: "n", short: "new", label: "Write a note", action: "new-note" },
+    { key: "f", short: "find", label: "Find a note by title", action: "find" },
+    { key: "g", short: "text", label: "Search the text of notes", action: "search-text" },
+    { key: "t", short: "today", label: "Today's note", action: "today" },
+    { key: "s", short: "settings", label: "Open Settings", action: "settings" },
+] as const satisfies ReadonlyArray<{ key: string; short: string; label: string; action: StartKeyAction["kind"] }>;
 
-function ActionCard({ title, description, icon: Icon, onClick, shortcut }: ActionCardProps) {
+const INTRO_KEYS = [
+    { command: "notes.find", short: "notes", label: "Find a note" },
+    { command: "notes.search-text", short: "text", label: "Search the text of every note" },
+    { command: "palette.open", short: "commands", label: "Run a command" },
+    { command: "view.toggle-explorer", short: "explorer", label: "Show or hide the explorer" },
+] as const;
+
+const homeShortPath = (home: string | null, directory: string): string => (home ? tildaDir(home, directory) : directory);
+
+const Kbd = ({ children }: { children: ReactNode }) => (
+    <kbd className="shrink-0 whitespace-nowrap rounded-[5px] border border-border bg-card-background px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+        {children}
+    </kbd>
+);
+
+const quietButton =
+    "flex min-h-11 items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** The key of a command as the user set it, or nothing when it has none. */
+function CommandKbd({ command }: { command: string }) {
+    const hint = useCompactKeyHint(command);
+    return hint ? <Kbd>{hint}</Kbd> : null;
+}
+
+/** One line that teaches the keys that matter most, once. */
+function Intro({ onDismiss }: { onDismiss: () => void }) {
+    const chord = useSequenceChord();
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            aria-label={title}
-            className="group flex min-h-20 items-center gap-3 border-b border-border/40 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-muted/30 active:bg-muted/50 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:border-b-0 md:border-r md:px-4 md:last:border-r-0"
+        <section
+            aria-labelledby="start-intro-heading"
+            // The names of the keys are longer without a Mac, so the line may be wider than the column when there is room.
+            className="flex w-max min-w-full max-w-[calc(100cqw-2rem)] min-h-10 self-center flex-wrap items-center gap-x-4 gap-y-0 rounded-xl bg-primary/10 py-0 pr-2 pl-3.5 text-[13px] text-muted-foreground"
         >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
-                <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-foreground group-hover:text-primary">{title}</span>
-                <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{description}</span>
-            </span>
-            {shortcut ? (
-                <kbd className="shrink-0 rounded-md bg-muted px-1.5 py-1 font-mono text-[10px] text-muted-foreground">
-                    {shortcut}
-                </kbd>
-            ) : null}
-        </button>
+            <h2 id="start-intro-heading" className="sr-only">
+                Five keys to start
+            </h2>
+            <ul className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+                {INTRO_KEYS.map(({ command, short, label }) => (
+                    <li key={command} className="flex items-center gap-1.5 whitespace-nowrap" title={label}>
+                        <CommandKbd command={command} />
+                        <span>{short}</span>
+                    </li>
+                ))}
+                <li
+                    className="flex items-center gap-1.5 whitespace-nowrap"
+                    title="Start a key sequence: a list shows what comes next"
+                >
+                    <Kbd>{compactShortcut(chord)}</Kbd>
+                    <span>sequences</span>
+                </li>
+            </ul>
+            <button
+                type="button"
+                onClick={onDismiss}
+                className="min-h-11 rounded-md px-2 text-[13px] font-medium text-foreground hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+                Dismiss
+            </button>
+        </section>
     );
 }
 
-function getNotePreview(note: Note): string {
-    if (isNoteStub(note)) {return "Loading preview…";}
-    return note.content.slice(0, 160).replaceAll(/[#*`]/g, "").replaceAll(/\s+/g, " ").trim() || "No content yet";
-}
-
-function RecentNoteRow({ note }: { note: Note }) {
+function RecentRow({ note, number }: { note: Note; number: number }) {
     return (
         <li>
             <Link
                 to={`/note/${note.id}`}
-                className="group flex min-h-20 items-center gap-3 border-b border-border/35 px-4 py-3 transition-colors last:border-b-0 hover:bg-muted/30 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:gap-4 sm:px-5"
+                aria-keyshortcuts={String(number)}
+                className="group flex min-h-11 items-center gap-3.5 border-b border-border/40 text-sm transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
-                    <FileTextIcon size={17} aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-2">
-                        <span className="block truncate text-sm font-medium text-foreground group-hover:text-primary">
-                            {note.title || "Untitled"}
-                        </span>
-                        {note.favorite ? (
-                            <StarIcon size={12} weight="fill" className="shrink-0 text-warn" aria-hidden="true" />
-                        ) : null}
-                    </span>
-                    <span className="mt-1 block truncate text-xs leading-5 text-muted-foreground">
-                        {getNotePreview(note)}
-                    </span>
-                    <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <time dateTime={new Date(note.updatedAt).toISOString()}>
-                            {Dates.yearMonthDay(new Date(note.updatedAt))}
-                        </time>
-                        {note.tags.length > 0 ? (
-                            <span className="flex min-w-0 items-center gap-1">
-                                <TagIcon size={12} aria-hidden="true" />
-                                <span className="truncate">{note.tags[0]}</span>
-                            </span>
-                        ) : null}
-                    </span>
-                </span>
-                <ArrowRightIcon
-                    size={16}
-                    className="shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100"
+                <kbd
                     aria-hidden="true"
-                />
+                    className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-card-background font-mono text-xs text-muted-foreground"
+                >
+                    {number}
+                </kbd>
+                <span className="min-w-0 flex-1 truncate font-medium text-foreground group-hover:text-primary">
+                    {note.title || "Untitled"}
+                </span>
+                <time className="shrink-0 text-xs text-muted-foreground" dateTime={new Date(note.updatedAt).toISOString()}>
+                    {Dates.yearMonthDay(new Date(note.updatedAt))}
+                </time>
             </Link>
         </li>
     );
@@ -112,290 +125,201 @@ function RecentNoteRow({ note }: { note: Note }) {
 
 export default function DashboardPage() {
     const [state, dispatch] = useGlobalStore();
-    const [, layoutDispatch] = useLayoutStore();
     const navigate = useNavigate();
-    const [cwd, setCwd] = useState<string | null>(null);
     const [greeting, setGreeting] = useState("");
+    const [showAll, setShowAll] = useState(false);
+    const workspacePath = useWorkspacePath(state.directory);
+    const recentWorkspaces = useMemo(
+        () => (isElectron() ? otherWorkspaces(SettingsService.load().recentWorkspaces, state.directory) : []),
+        [state.directory],
+    );
+    const openWorkspace = useCallback(async (directory: string): Promise<void> => {
+        if ((await openRecentWorkspace(directory)) === "missing") {pickerDispatch.open("workspaces");}
+    }, []);
 
     useEffect(() => {
         const hour = new Date().getHours();
         if (hour < 12) {setGreeting("Good morning");}
         else if (hour < 18) {setGreeting("Good afternoon");}
         else {setGreeting("Good evening");}
-
-        if (!window.electronAPI) {return;}
-        if (state.directory) {
-            window.electronAPI.env.getHome().then((home) => {
-                setCwd(tildaDir(home, state.directory ?? home));
-            });
-        } else {
-            window.electronAPI.env.getHome().then(setCwd);
-        }
-    }, [state.directory]);
+    }, []);
 
     const onSearch = () => pickerDispatch.open("notes");
-    const createNewNote = () => dispatch.setCreateNoteDialog({ isOpen: true, type: "note" });
-    const openAiAssistant = () => navigate("/chat");
-    const viewAllFavorites = () => {
-        layoutDispatch.setActivity("favorites");
-        uiDispatch.setSidebarOpen(true);
-        navigate("/notes");
-    };
 
-    const favoriteNotes = state.notes.filter((note: Note) => note.favorite);
-    const favorites = favoriteNotes.slice(0, 4);
-    const recent = state.notes.slice(0, 6);
-    useNoteContents([...recent, ...favorites].map((note) => note.id));
+    const allRecent = useMemo(
+        () => state.notes.filter(isStartNote).toSorted(byRecentEdit).slice(0, MAX_RECENT_NOTES),
+        [state.notes],
+    );
+    const recent = showAll ? allRecent : allRecent.slice(0, FEW_RECENT_NOTES);
+
+    const phone = usePhoneShell();
+    const introSeen = useIntroSeen();
+    const runStartKey = useCallback(
+        (action: StartKeyAction): void => {
+            if (action.kind === "new-note") {dispatch.setCreateNoteDialog({ isOpen: true, type: "note" });}
+            else if (action.kind === "find") {pickerDispatch.open("notes");}
+            else if (action.kind === "search-text") {pickerDispatch.open("text");}
+            else if (action.kind === "today") {void openTodayNote(navigate);}
+            else if (action.kind === "settings") {navigate("/settings");}
+            else {
+                const note = recent[action.index];
+                if (note) {void openNote(note.id, navigate);}
+            }
+        },
+        [dispatch, navigate, recent],
+    );
+    useStartScreenKeys(recent.length, runStartKey);
 
     return (
-        <div className="writeme-home-shell min-h-full bg-background selection:bg-primary/20">
-            <section className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-5 sm:px-6 sm:py-7 xl:px-8">
-                <header className="relative isolate overflow-hidden rounded-2xl border border-border/55 bg-gradient-to-br from-primary/10 via-card-background to-card-background p-5 shadow-sm shadow-primary/5 sm:p-7 xl:p-8">
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -right-16 -top-20 hidden size-64 rounded-full border border-primary/10 sm:block"
-                    />
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-10 top-8 hidden size-32 rounded-full border border-primary/10 sm:block"
-                    />
-                    <div className="relative">
-                        <div className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
-                            <div className="min-w-0 max-w-2xl">
-                                <p className="mb-3 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-primary">
-                                    <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-                                    {greeting || "Your private workspace"}
-                                </p>
-                                <h1 className="text-balance text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
-                                    Your notes, <span className="text-primary">ready when you are.</span>
-                                </h1>
-                                <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
-                                    Create a note, find something you wrote, or pick up where you left off.
-                                </p>
-                            </div>
-                            <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap xl:w-1/2 xl:shrink-0">
-                                <Button type="button" theme="primary" onClick={createNewNote}>
-                                    <FilePlusIcon size={17} aria-hidden="true" />
-                                    <span>New note</span>
-                                    <kbd className="rounded bg-button-primary-text/15 px-1.5 py-0.5 font-mono text-xs text-button-primary-text/80">
-                                        ⌘ N
-                                    </kbd>
-                                </Button>
-                                <Button type="button" theme="outlined" className="min-h-11" onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "freehand" })}>
-                                    <PencilSimpleIcon size={17} aria-hidden="true" />
-                                    <span>Handwritten note</span>
-                                </Button>
-                                <Button type="button" theme="outlined" className="min-h-11" onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "task" })}>
-                                    <span>Task board</span>
-                                </Button>
-                                <Button type="button" theme="outlined" className="min-h-11" onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "pdf" })}>
-                                    <FilePdfIcon size={17} aria-hidden="true" />
-                                    <span>Import PDF</span>
-                                </Button>
-                                <Button type="button" theme="outlined" onClick={onSearch}>
-                                    <MagnifyingGlassIcon size={17} aria-hidden="true" />
-                                    <span>Find a note</span>
-                                    <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                                        {mapShortcutOS("mod+k")}
-                                    </kbd>
-                                </Button>
-                                <NoteTypeGuide />
-                            </div>
-                        </div>
-                        <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-border/45 pt-4">
-                            <span className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-lg border border-border/45 bg-background/40 px-3 py-1 text-xs">
-                                <span className="shrink-0 text-muted-foreground">Workspace</span>
-                                <span className="min-w-0 truncate font-mono text-foreground" title={cwd ?? undefined}>
-                                    {cwd ?? "Local files"}
-                                </span>
-                            </span>
-                            <span className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border/45 bg-background/40 px-3 py-1 text-xs text-muted-foreground">
-                                <FileTextIcon size={14} aria-hidden="true" />
-                                <strong className="font-semibold text-foreground">{state.notes.length}</strong>
-                                {state.notes.length === 1 ? "note" : "notes"}
-                            </span>
-                            <span className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border/45 bg-background/40 px-3 py-1 text-xs text-muted-foreground">
-                                <StarIcon size={14} aria-hidden="true" />
-                                <strong className="font-semibold text-foreground">{favoriteNotes.length}</strong>
-                                starred
-                            </span>
-                        </div>
-                    </div>
+        <div className="writeme-home-shell @container flex min-h-full flex-col bg-background selection:bg-primary/20">
+            <section className="mx-auto my-auto flex w-full max-w-[640px] flex-col gap-7 px-4 pt-8 pb-8 sm:pb-[12vh]">
+                <header className="flex flex-col items-center gap-2 text-center">
+                    <WritemeMark className="h-20 w-auto text-foreground" />
+                    <p
+                        className="max-w-full truncate font-mono text-xs text-muted-foreground"
+                        title={state.directory ?? undefined}
+                        aria-label="Current workspace"
+                    >
+                        {workspacePath}
+                    </p>
                 </header>
 
-                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem] xl:gap-8">
-                    <section aria-labelledby="recent-notes-heading" className="min-w-0">
-                        <div className="flex items-end justify-between gap-4">
-                            <div>
-                                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                                    Your desk
-                                </p>
-                                <h2 id="recent-notes-heading" className="text-xl font-semibold text-foreground">
-                                    Pick up where you left off
-                                </h2>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    Recently changed notes, ready when you are.
-                                </p>
-                            </div>
-                            <Link
-                                to="/notes"
-                                className="group flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
+                {!introSeen && !phone ? <Intro onDismiss={dismissIntro} /> : null}
+
+                <div className="flex flex-col gap-2.5">
+                    <p className="text-sm text-muted-foreground">{greeting || "Your private workspace"}</p>
+                    <h1 className="sr-only">Your notes, ready when you are.</h1>
+                    <button
+                        type="button"
+                        onClick={onSearch}
+                        aria-label="Find a note"
+                        className="flex h-[54px] w-full items-center gap-3 rounded-[14px] border border-border bg-card-background px-[18px] text-left text-base text-muted-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        <MagnifyingGlassIcon size={18} aria-hidden="true" />
+                        <span className="flex-1">Find or create a note…</span>
+                        <CommandKbd command="notes.find" />
+                    </button>
+                </div>
+
+                <section aria-labelledby="recent-notes-heading" className="min-w-0">
+                    <div className="flex items-center justify-between gap-3">
+                        <h2
+                            id="recent-notes-heading"
+                            className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground"
+                        >
+                            Pick up where you left off
+                        </h2>
+                        <div className="flex items-center gap-4">
+                            {allRecent.length > FEW_RECENT_NOTES ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAll((current) => !current)}
+                                    aria-expanded={showAll}
+                                    className={quietButton}
+                                >
+                                    {showAll ? "Show fewer" : `More notes (${allRecent.length - FEW_RECENT_NOTES})`}
+                                </button>
+                            ) : null}
+                            <Link to="/notes" className={quietButton}>
                                 All notes
-                                <ArrowRightIcon
-                                    size={14}
-                                    className="transition-transform group-hover:translate-x-0.5"
-                                    aria-hidden="true"
-                                />
                             </Link>
                         </div>
-                        <div className="mt-4 overflow-hidden rounded-2xl border border-border/45 bg-card-background/70 shadow-sm shadow-background/10">
-                            {recent.length > 0 ? (
-                                <ul>
-                                    {recent.map((note: Note) => (
-                                        <RecentNoteRow key={note.id} note={note} />
-                                    ))}
-                                </ul>
-                            ) : (
-                                <div className="flex min-h-40 flex-col justify-between gap-5 px-5 py-5 sm:flex-row sm:items-center">
-                                    <div className="flex min-w-0 items-start gap-4">
-                                        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                                            <FileTextIcon size={20} aria-hidden="true" />
-                                        </span>
-                                        <div className="max-w-[32rem]">
-                                            <p className="text-sm font-medium text-foreground">
-                                                Start with one small thought.
-                                            </p>
-                                            <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                                                Create a note to get started.
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        theme="outlined"
-                                        size="small"
-                                        onClick={createNewNote}
-                                        className="w-full sm:w-auto"
-                                    >
-                                        Create a note
-                                    </Button>
-                                </div>
-                            )}
+                    </div>
+                    {recent.length > 0 ? (
+                        <ul>
+                            {recent.map((note: Note, index) => (
+                                <RecentRow key={note.id} note={note} number={index + 1} />
+                            ))}
+                        </ul>
+                    ) : (
+                        <div className="flex flex-col gap-1 py-3">
+                            <p className="text-sm font-medium text-foreground">Start with one small thought.</p>
+                            <p className="text-sm text-muted-foreground">Create a note to get started.</p>
                         </div>
-                    </section>
+                    )}
+                </section>
 
-                    <aside className="min-w-0">
-                        <section
-                            className="rounded-2xl border border-border/45 bg-card-background/70 p-4 shadow-sm shadow-background/10 sm:p-5"
-                            aria-labelledby="starred-notes-heading"
+                <div className="flex flex-col gap-1">
+                    <div className="-ml-3 flex flex-wrap items-center gap-x-1 text-[13px]">
+                        <span className="sr-only">Start something else</span>
+                        <Button
+                            type="button"
+                            theme="ghost-muted"
+                            size="small"
+                            className="min-h-11! text-[13px]!"
+                            onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "freehand" })}
                         >
-                            <div className="flex items-center justify-between gap-3">
-                                <div>
-                                    <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                                        Keep close
-                                    </p>
-                                    <h2 id="starred-notes-heading" className="text-xl font-semibold text-foreground">
-                                        Starred notes
-                                    </h2>
-                                </div>
-                                {favorites.length > 0 ? (
+                            Handwritten note
+                        </Button>
+                        <Button
+                            type="button"
+                            theme="ghost-muted"
+                            size="small"
+                            className="min-h-11! text-[13px]!"
+                            onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "task" })}
+                        >
+                            Task board
+                        </Button>
+                        <Button
+                            type="button"
+                            theme="ghost-muted"
+                            size="small"
+                            className="min-h-11! text-[13px]!"
+                            onClick={() => dispatch.setCreateNoteDialog({ isOpen: true, type: "pdf" })}
+                        >
+                            Import PDF
+                        </Button>
+                        <NoteTypeGuide theme="ghost-muted" className="min-h-11! text-[13px]!" />
+                    </div>
+
+                    {recentWorkspaces.length > 0 ? (
+                        <nav aria-label="Recent workspaces" className="flex flex-wrap items-center gap-x-1 text-[13px]">
+                            <span className="mr-1 text-muted-foreground">Workspaces</span>
+                            {recentWorkspaces.slice(0, SHOWN_WORKSPACES).map((directory) => (
+                                <button
+                                    key={directory}
+                                    type="button"
+                                    className={css(quietButton, "px-2 font-mono")}
+                                    title={homeShortPath(state.homedir, directory)}
+                                    onClick={() => void openWorkspace(directory)}
+                                >
+                                    {workspaceName(directory)}
+                                </button>
+                            ))}
+                            <button
+                                type="button"
+                                className={css(quietButton, "px-2")}
+                                onClick={() => pickerDispatch.open("workspaces")}
+                            >
+                                {recentWorkspaces.length > SHOWN_WORKSPACES ? "More…" : "Open a folder…"}
+                            </button>
+                        </nav>
+                    ) : null}
+
+                    <section aria-labelledby="start-keys-heading">
+                        <h2 id="start-keys-heading" className="sr-only">
+                            Start with one key
+                        </h2>
+                        <ul className="flex flex-wrap items-center gap-x-5 gap-y-0">
+                            {START_ACTIONS.map(({ key, short, label, action }) => (
+                                <li key={key}>
                                     <button
                                         type="button"
-                                        onClick={viewAllFavorites}
-                                        className="inline-flex min-h-9 shrink-0 items-center gap-2 text-xs font-medium text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        aria-label={label}
+                                        aria-keyshortcuts={key}
+                                        onClick={() => runStartKey({ kind: action } as StartKeyAction)}
+                                        className={quietButton}
                                     >
-                                        <span>View all</span>
-                                        <ArrowRightIcon size={14} aria-hidden="true" />
+                                        <Kbd>{key}</Kbd>
+                                        <span aria-hidden="true">{short}</span>
                                     </button>
-                                ) : (
-                                    <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                        <StarIcon size={17} aria-hidden="true" />
-                                    </span>
-                                )}
-                            </div>
-                            {favorites.length > 0 ? (
-                                <ul className="mt-4 divide-y divide-border/35">
-                                    {favorites.map((note) => (
-                                        <li key={note.id}>
-                                            <Link
-                                                to={`/note/${note.id}`}
-                                                className="group flex min-h-11 items-start gap-3 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                            >
-                                                <StarIcon
-                                                    size={13}
-                                                    weight="fill"
-                                                    className="mt-1 shrink-0 text-warn"
-                                                    aria-hidden="true"
-                                                />
-                                                <span className="min-w-0 flex-1">
-                                                    <span className="block truncate text-sm font-medium text-foreground group-hover:text-primary">
-                                                        {note.title || "Untitled"}
-                                                    </span>
-                                                    <span className="mt-1 line-clamp-2 block text-xs leading-5 text-muted-foreground">
-                                                        {getNotePreview(note)}
-                                                    </span>
-                                                </span>
-                                            </Link>
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : (
-                                <div className="mt-4 rounded-xl border border-dashed border-border/55 bg-background/40 p-4">
-                                    <p className="text-sm font-medium text-foreground">No starred notes yet</p>
-                                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                                        Star a note to find it here next time.
-                                    </p>
-                                    <Link
-                                        to="/notes"
-                                        className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    >
-                                        Browse notes
-                                        <ArrowRightIcon size={14} aria-hidden="true" />
-                                    </Link>
-                                </div>
-                            )}
-                        </section>
-                    </aside>
-
-                    <section
-                        className="overflow-hidden rounded-2xl border border-border/45 bg-card-background/70 shadow-sm shadow-background/10 xl:col-span-2"
-                        aria-labelledby="quick-actions-heading"
-                    >
-                        <div className="flex flex-col gap-1 border-b border-border/40 px-4 py-3 sm:flex-row sm:items-end sm:justify-between sm:px-5">
-                            <div>
-                                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                                    Shortcuts
-                                </p>
-                                <h2 id="quick-actions-heading" className="mt-1 text-base font-semibold text-foreground">
-                                    Keep your flow
-                                </h2>
-                            </div>
-                            <p className="text-xs text-muted-foreground">Common actions, close at hand.</p>
-                        </div>
-                        <div className="grid md:grid-cols-3">
-                            <ActionCard
-                                title="Start writing"
-                                description="Open a clean page."
-                                icon={FilePlusIcon}
-                                shortcut="⌘ N"
-                                onClick={createNewNote}
-                            />
-                            <ActionCard
-                                title="Find a note"
-                                description="Search your notes."
-                                icon={MagnifyingGlassIcon}
-                                shortcut="⌘ K"
-                                onClick={onSearch}
-                            />
-                            {supportsAI() && <ActionCard
-                                title="Ask AI"
-                                description="Bring in a second pair of eyes."
-                                icon={RobotIcon}
-                                shortcut={null}
-                                onClick={openAiAssistant}
-                            />}
-                        </div>
+                                </li>
+                            ))}
+                            <li className="flex min-h-11 items-center gap-1.5 text-[13px] text-muted-foreground">
+                                <CommandKbd command="tabs.close" />
+                                <span>close</span>
+                            </li>
+                        </ul>
                     </section>
                 </div>
             </section>

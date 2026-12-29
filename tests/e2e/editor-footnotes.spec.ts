@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
-import { createNote, expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, setEditorMode, test } from "./fixtures";
 
 async function importMarkdown(page: Page, markdown: string): Promise<void> {
-    await page.getByRole("button", { name: "Markdown", exact: true }).click();
+    await setEditorMode(page, "markdown");
     await page.locator(".cm-content").first().fill(markdown);
-    await page.getByRole("button", { name: "Formatted", exact: true }).click();
+    await setEditorMode(page, "formatted");
     await expect(page.locator('output[aria-label="Note save status"]').first()).toHaveText("Saved", {
         timeout: 15_000,
     });
@@ -47,9 +47,9 @@ test("keeps pipe IDs in tables and ordinary caret-labelled links through raw, cl
         const copied = await page.evaluate(() => navigator.clipboard.readText());
         expect(copied).toContain(String.raw`| A [^a\|b]. |`);
         expect(copied).toContain("[^a|b]: **Source**");
-        await page.getByRole("button", { name: "Markdown", exact: true }).click();
+        await setEditorMode(page, "markdown");
         await expect(page.locator(".cm-content").first()).toContainText(String.raw`| A [^a\|b]. |`);
-        await page.getByRole("button", { name: "Formatted", exact: true }).click();
+        await setEditorMode(page, "formatted");
         expect(await editorDocument(page)).toEqual(original);
         await expect(page.locator('output[aria-label="Note save status"]').first()).toHaveText("Saved", {
             timeout: 15_000,
@@ -99,12 +99,12 @@ test("authors, previews, navigates, saves and round-trips Markdown footnotes", a
     await expect(status).toHaveText("Unsaved changes");
     await expect(status).toHaveText("Saved", { timeout: 15_000 });
 
-    await page.getByRole("button", { name: "Markdown", exact: true }).click();
+    await setEditorMode(page, "markdown");
     const rawEditor = page.locator(".cm-content").first();
     await expect(rawEditor).toContainText("[^bibliography]");
     await expect(rawEditor).toContainText("[^bibliography]:");
     await expect(rawEditor).not.toContainText("[^fn-1]");
-    await page.getByRole("button", { name: "Formatted", exact: true }).click();
+    await setEditorMode(page, "formatted");
     await page.reload();
 
     const reloadedEditor = page.getByRole("textbox", { name: "Note editor", exact: true });
@@ -266,12 +266,12 @@ test("imports shared and multiline definitions and keeps rich/raw roundtrips", a
     await expect(editor.getByRole("button", { name: "Footnote cite", exact: true })).toHaveCount(2);
     await expect(editor.locator('[data-footnote-definition="cite"]')).toContainText("A formatted source");
 
-    await page.getByRole("button", { name: "Markdown", exact: true }).click();
+    await setEditorMode(page, "markdown");
     const rawEditor = page.locator(".cm-content").first();
     await expect(rawEditor).toContainText("[^cite]:");
     await expect(rawEditor).toContainText("**formatted**");
     await expect(rawEditor).toContainText("second line.");
-    await page.getByRole("button", { name: "Formatted", exact: true }).click();
+    await setEditorMode(page, "formatted");
     await page.reload();
     await expect(editor.getByRole("button", { name: "Footnote cite", exact: true })).toHaveCount(2);
     await expect(editor.locator('[data-footnote-definition="cite"] strong')).toHaveText("formatted");
@@ -312,7 +312,7 @@ test("preserves footnotes through the large-document worker and saved reload", a
     await expect(editor.locator('[data-footnote-definition="first"] code')).toHaveText(code);
     await expect(definition.locator("code")).toHaveText(code);
     expect(await editorDocument(page)).toEqual(original);
-    await page.getByRole("button", { name: "Markdown", exact: true }).click();
+    await setEditorMode(page, "markdown");
     const rawEditor = page.locator(".cm-content").first();
     await rawEditor.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
     await expect(rawEditor).toContainText("[^large]: A **large-document source**.");

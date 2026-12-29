@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { expect, openHome, test } from "./fixtures";
 
 test.describe("daily quick capture", () => {
     test("applies a template once and reopens the same daily note without replacing edits", async ({
@@ -12,7 +12,7 @@ test.describe("daily quick capture", () => {
         await templateDialog.getByRole("button", { name: "Create" }).click();
         await expect(page).toHaveURL(/\/templates\/[^/]+$/);
 
-        await page.getByRole("button", { name: "Go to home", exact: true }).click();
+        await openHome(page);
         await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
         await page
             .getByRole("main", { name: "Home" })

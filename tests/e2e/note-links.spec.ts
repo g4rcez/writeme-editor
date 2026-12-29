@@ -1,6 +1,6 @@
 import { createNote, goHome, test, expect } from "./fixtures";
 
-test.describe("note context links", () => {
+test.describe("note links", () => {
     test("shows outgoing notes and incoming link excerpts", async ({ cleanPage: page }) => {
         await goHome(page);
         const targetUrl = await createNote(page, "Link target");
@@ -15,17 +15,22 @@ test.describe("note context links", () => {
         await editor.press("ControlOrMeta+s");
         await expect(page.locator(".writeme-editor-status-bar output").first()).toHaveText("Saved", { timeout: 15_000 });
 
-        await page.getByRole("button", { name: "Open note context" }).click();
-        const sourceContext = page.getByRole("complementary", { name: "Context" });
-        await sourceContext.getByText("Linked notes").click();
-        await expect(sourceContext.getByRole("link", { name: "Link target" })).toBeVisible();
+        await page.keyboard.press("ControlOrMeta+;");
+        await page.keyboard.press("f");
+        await page.keyboard.press("l");
+        const sourceLinks = page.getByRole("dialog", { name: "Links and backlinks" });
+        await expect(sourceLinks.getByText("Links from this note")).toBeVisible();
+        await expect(sourceLinks.getByRole("option", { name: /Link target/ })).toBeVisible();
+        await page.keyboard.press("Escape");
 
         await page.goto(targetUrl);
-        await expect(page.getByRole("button", { name: "Open note context" })).toBeVisible();
-        await page.getByRole("button", { name: "Open note context" }).click();
-        const targetContext = page.getByRole("complementary", { name: "Context" });
-        await targetContext.getByText("Incoming links").click();
-        await expect(targetContext.getByRole("link", { name: "Link source" })).toBeVisible();
-        await expect(targetContext.getByText("This points to the roadmap.")).toBeVisible();
+        await page.keyboard.press("ControlOrMeta+;");
+        await page.keyboard.press("f");
+        await page.keyboard.press("l");
+        const targetLinks = page.getByRole("dialog", { name: "Links and backlinks" });
+        await expect(targetLinks.getByText("Links to this note")).toBeVisible();
+        const backlink = targetLinks.getByRole("option", { name: /Link source/ });
+        await expect(backlink).toBeVisible();
+        await expect(backlink).toContainText("This points to the roadmap.");
     });
 });

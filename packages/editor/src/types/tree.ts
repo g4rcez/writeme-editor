@@ -42,3 +42,28 @@ export interface FlattenedNode {
     isExpanded: boolean;
     parentPath: string | null;
 }
+
+export type LineSearchRequest = {
+    rootPath: string;
+    query: string;
+    requestId: string;
+    options: { caseSensitive: boolean; wholeWord: boolean; regex: boolean };
+};
+
+export type LineSearchFile = {
+    path: string;
+    relativePath: string;
+    matches: Array<{
+        line: number;
+        text: string;
+        ranges: Array<readonly [number, number]>;
+        index: number;
+        offset: number;
+    }>;
+    more: boolean;
+};
+
+export type LineSearchEvent =
+    | { requestId: string; type: "batch"; files: Array<LineSearchFile> }
+    | { requestId: string; type: "complete"; truncated: boolean }
+    | { requestId: string; type: "error"; error: string };

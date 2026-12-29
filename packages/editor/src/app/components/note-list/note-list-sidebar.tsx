@@ -10,16 +10,16 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { NoteWithTags } from "@/app/hooks/use-note-list";
 import { useLayoutStore } from "@/app/contexts/layout-context";
-import { useKeyboardNavigation } from "@/app/hooks/use-keyboard-navigation";
 import { useSidebarNotes } from "@/app/hooks/use-sidebar-notes";
 import { notificationRef } from "@/app/notification-ref";
+import { renameNoteWithPrompt, trashNoteWithConfirm } from "@/app/picker/note-actions";
 import { Dates } from "@/lib/dates";
-import { isReadItLaterNote } from "@/lib/read-it-later-library";
 import { globalDispatch, useGlobalStore } from "@/store/global.store";
 import { Note } from "@/store/note";
 import { repositories } from "@/store/repositories";
 import { useNoteContents } from "@/lib/note-contents";
 import { isNoteStub } from "@/store/note";
+import { handleListFilterKeys, LIST_FILTER_PROPS } from "../list-filter-keys";
 
 type NoteItemProps = {
     note: NoteWithTags;
@@ -47,6 +47,13 @@ const NoteItem = ({
         }
     }, [isActive]);
 
+    const onRowKeyDown = (event: React.KeyboardEvent): void => {
+        if (event.key === "F2") {renameNoteWithPrompt(note);}
+        else if (event.key === "Delete" || event.key === "Backspace") {trashNoteWithConfirm(note);}
+        else {return;}
+        event.preventDefault();
+    };
+
     const createdTime = note.createdAt.getTime();
     const updatedTime = note.updatedAt.getTime();
     const wasEdited = Math.abs(updatedTime - createdTime) > 60_000;
@@ -61,6 +68,8 @@ const NoteItem = ({
             <div className="flex items-start gap-2 px-3 py-3">
                 <button
                     type="button"
+                    data-note-row={note.id}
+                    onKeyDown={onRowKeyDown}
                     aria-current={isActive ? "page" : undefined}
                     onClick={onClick}
                     className="min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
@@ -130,6 +139,16 @@ const NoteItem = ({
     );
 };
 
+/** The arrows move between the notes without opening them, so F2 and Delete keep acting on the list. Enter opens one. */
+function moveRowFocus(event: React.KeyboardEvent<HTMLUListElement>): void {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {return;}
+    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-note-row]"));
+    const index = rows.indexOf(event.target as HTMLElement);
+    if (index === -1) {return;}
+    event.preventDefault();
+    rows[index + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+}
+
 const NoteListItems = (props: {
     notes: Array<NoteWithTags>;
     onCreateNewNote: () => void;
@@ -146,11 +165,11 @@ const NoteListItems = (props: {
         const originalNote = Note.parse(note);
         const updatedNote = Note.parse(note);
         updatedNote.favorite = !note.favorite;
-        globalDispatch.syncNoteState(updatedNote);
+        globalDispatch.syncNoteFromRepository(updatedNote);
         try {
             await repositories.notes.update(note.id, updatedNote);
         } catch (error) {
-            globalDispatch.syncNoteState(originalNote);
+            globalDispatch.syncNoteFromRepository(originalNote);
             notificationRef.current?.(
                 <span>{error instanceof Error ? error.message : "Failed to update favorites"}</span>,
                 { theme: "danger", closable: true, timeout: 4000 },
@@ -207,7 +226,7 @@ const NoteListItems = (props: {
                     <span>New note</span>
                 </button>
             </div>
-            <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-hide" aria-label="Notes">
+            <ul onKeyDown={moveRowFocus} className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-hide" aria-label="Notes">
                 {props.notes.map((note) => (
                     <NoteItem
                         note={note}
@@ -224,42 +243,23 @@ const NoteListItems = (props: {
     );
 };
 
+/** The name of the folder a workspace lives in, or "Local" for notes kept in the app. */
+const workspaceName = (directory: string | null): string =>
+    directory?.split(/[\\/]/u).filter(Boolean).at(-1) ?? "Local";
+
 type SortBy = "updatedAt" | "createdAt" | "alphabetical";
 
 export const NoteListSidebar = () => {
     const [state, layoutDispatch] = useLayoutStore();
     const [globalState] = useGlobalStore();
-    const navigate = useNavigate();
     const [sortBy, setSortBy] = useState<SortBy>("createdAt");
     const { notes, loading } = useSidebarNotes({ sortBy });
     const params = useParams();
     const activeNoteId = params.noteId;
-    const containerRef = useRef<HTMLDivElement>(null);
-    useKeyboardNavigation(notes, activeNoteId, containerRef as any);
 
-    const isReadItLaterView = state.activeActivity === "read-it-later";
     const onSearch = (e: React.ChangeEvent<HTMLInputElement>) => layoutDispatch.setSearch(e.target.value);
 
-    const createNewNote = () => {
-        if (isReadItLaterView) {
-            globalDispatch.readItLaterDialog(true);
-            return;
-        }
-        globalDispatch.setCreateNoteDialog({ isOpen: true, type: "note" });
-    };
-
-    const getHeaderTitle = () => {
-        switch (state.activeActivity) {
-            case "favorites":
-                return "Favorites";
-            case "read-it-later":
-                return "Read It Later";
-            case "tags":
-                return state.activeView.type === "tag" ? `Tag: #${state.activeView.id}` : "Tags";
-            default:
-                return "Notes";
-        }
-    };
+    const createNewNote = () => globalDispatch.setCreateNoteDialog({ isOpen: true, type: "note" });
 
     if (loading) {
         return (
@@ -273,21 +273,30 @@ export const NoteListSidebar = () => {
     }
 
     const query = state.searchQuery.trim();
-    const isFavoritesView = state.activeActivity === "favorites";
-    const hasNotes = globalState.notes.some((note) => {
-        if (state.activeActivity === "read-it-later") {return !note.deletedAt && isReadItLaterNote(note);}
-        if (state.activeActivity === "favorites") {return note.favorite;}
-        if (state.activeActivity === "tags" && state.activeView.type === "tag") {
-            return note.tags.includes(state.activeView.id);
-        }
-        return note.noteType === "note";
-    });
+    const hasNotes = globalState.notes.some((note) => note.noteType === "note");
 
     return (
-        <div ref={containerRef} className="flex h-full min-h-0 flex-col bg-background">
-            <div className="flex items-center justify-between border-b border-border/40 px-1 py-2">
-                <span className="text-xs font-medium text-foreground">{getHeaderTitle()}</span>
+        <div
+            className="flex h-full min-h-0 flex-col bg-background"
+            onKeyDown={(event) => handleListFilterKeys(event, () => layoutDispatch.setSearch(""))}
+        >
+            <div className="flex h-10 items-center justify-between gap-2 border-b border-border/40 px-3">
+                <span
+                    className="min-w-0 truncate text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground"
+                    title={globalState.directory ?? "Local notes"}
+                >
+                    Notes · {workspaceName(globalState.directory)}
+                </span>
                 <div className="flex gap-1 items-center">
+                    <button
+                        type="button"
+                        aria-label="Create a note"
+                        title="Create a note"
+                        onClick={createNewNote}
+                        className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        <PlusIcon className="size-3.5" aria-hidden="true" />
+                    </button>
                     <Tooltip
                         placement="bottom"
                         title={
@@ -343,6 +352,7 @@ export const NoteListSidebar = () => {
             </div>
             <div className="px-1 py-2">
                 <Input
+                    {...LIST_FILTER_PROPS}
                     optionalText=" "
                     onChange={onSearch}
                     placeholder="Search notes…"
@@ -357,41 +367,15 @@ export const NoteListSidebar = () => {
                     </span>
                     <div>
                         <p className="font-medium text-foreground">
-                            {query || hasNotes
-                                ? "No matching notes"
-                                : isFavoritesView
-                                  ? "No favorites yet"
-                                  : isReadItLaterView
-                                    ? "Your library is empty"
-                                    : "No notes yet"}
+                            {query || hasNotes ? "No matching notes" : "No notes yet"}
                         </p>
                         <p className="mt-1 text-xs leading-5">
-                            {isFavoritesView && !query
-                                ? "Star a note to keep it close. Your favorites will appear here."
-                                : isReadItLaterView && !query
-                                  ? "Save a link or import a PDF to keep it in your library."
-                                  : query || hasNotes
-                                    ? "Try a different search or clear the filter."
-                                    : "Create a note and your workspace will appear here."}
+                            {query || hasNotes
+                                ? "Try a different search or clear the filter."
+                                : "Create a note and your workspace will appear here."}
                         </p>
                     </div>
-                    {isFavoritesView && !query ? (
-                        <button
-                            type="button"
-                            onClick={() => navigate("/notes")}
-                            className="min-h-9 rounded-none border border-border/50 px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                            Browse notes
-                        </button>
-                    ) : isReadItLaterView && !query ? (
-                        <button
-                            type="button"
-                            onClick={createNewNote}
-                            className="min-h-9 rounded-none border border-border/50 px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                            Save a link
-                        </button>
-                    ) : query || hasNotes ? (
+                    {query || hasNotes ? (
                         <button
                             type="button"
                             onClick={() => layoutDispatch.setSearch("")}

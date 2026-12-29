@@ -1,4 +1,4 @@
-import { createNote, expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, openExplorer, test } from "./fixtures";
 
 test.describe("Recently closed tabs", () => {
     test.beforeEach(async ({ cleanPage }) => {
@@ -67,6 +67,8 @@ test.describe("Recently closed tabs", () => {
         await page.getByRole("button", { name: "Close Already reopened", exact: true }).click();
         await expect(tabs).toHaveText(["Other document"]);
 
+        await openExplorer(page);
+
         await page
             .getByRole("list", { name: "Notes", exact: true })
             .getByRole("button", { name: /^Already reopened / })
@@ -75,7 +77,7 @@ test.describe("Recently closed tabs", () => {
         await expect(tabs).toHaveText(["Other document", "Already reopened"]);
         await tabs.filter({ hasText: "Other document" }).click();
         await expect(
-            page.getByRole("toolbar", { name: "Note tools" }).getByText("Other document", { exact: true }),
+            page.getByRole("contentinfo", { name: "Status" }).getByText("Other document"),
         ).toBeVisible();
 
         await page.keyboard.press("ControlOrMeta+Shift+T");

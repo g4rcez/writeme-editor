@@ -7,7 +7,6 @@ import { parseFreehandNote, replaceFreehandNoteContent, type FreehandNotebook } 
 import { MOBILE_PAUSE_EVENT } from "@/lib/mobile-runtime";
 import { isPathWithinImportRoot } from "@/lib/obsidian-import";
 import { getWorkspaceKey, globalDispatch, globalState, repositories, useGlobalStore } from "@/store/global.store";
-import { uiDispatch } from "@/store/ui.store";
 import { FreehandCanvas, type PageAnnotations } from "./freehand-canvas";
 
 class NotebookConflict extends Error {}
@@ -38,7 +37,6 @@ export function FreehandNoteView({
         return item.project === workspaceKey || (!state.directory && ["", "default"].includes(item.project));
     });
     useEffect(() => {
-        uiDispatch.setSidebarOpen(false);
         mounted.current = true;
         return () => {
             mounted.current = false;

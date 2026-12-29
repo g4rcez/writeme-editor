@@ -2,11 +2,11 @@
 
 ## Motivation
 
-Home offers several note formats without explaining when to use them. Someone recording a project plan or reading a paper has to infer which format fits. An optional guide lets them compare useful examples before committing to a note.
+The start screen offers several note formats without explaining when to use them. Someone recording a project plan or reading a paper has to infer which format fits. An optional guide lets them compare useful examples before committing to a note.
 
 ## Constraints
 
-- Keep New note, its shortcut, and existing format actions immediate.
+- Keep New note, its shortcut (`Ctrl/Cmd+N`, or `n` on the start screen), and existing format actions immediate.
 - Reuse the existing create dialog and immutable build capabilities.
 - Keep notes local; no account, AI, dependency, or storage changes.
 - Support keyboard navigation, assistive technology, and narrow screens.

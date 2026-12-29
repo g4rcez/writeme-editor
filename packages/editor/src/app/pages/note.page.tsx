@@ -17,6 +17,9 @@ import { isElectron } from "@/lib/is-electron";
 import { findFirstMarkdownH1 } from "@/lib/markdown-title";
 import { resolveNoteLinks } from "@/lib/note-links";
 import { isNoteRouteTabOpenSuppressed } from "@/lib/note-route-tab-open-suppression";
+import { focusPaneInDirection } from "@/lib/focus-pane";
+import { onNotePageAction } from "@/lib/note-page-actions";
+import type { PaneDirection } from "@/lib/pane-focus";
 import { isMobile } from "@/lib/platform";
 import { printDocument } from "@/lib/print-document";
 import { isNoteTabForNoteId } from "@/lib/tab-target";
@@ -40,7 +43,7 @@ import { Editor } from "../editor";
 import { JsonGraph } from "../elements/json-graph/json-graph";
 import { addFrontmatterToCurrentEditor } from "../frontmatter";
 import { useAgendaSource } from "../hooks/use-agenda-source";
-import { useEditorPanes } from "../hooks/use-editor-panes";
+import { type SplitSide, useEditorPanes } from "../hooks/use-editor-panes";
 import { usePhoneShell } from "../hooks/use-is-compact";
 
 const PdfNoteView = lazy(() =>
@@ -91,6 +94,31 @@ const PrintableNoteHeader = ({ note }: { note: Note }) => {
         </header>
     );
 };
+
+const NOTE_TYPE_LABELS: Partial<Record<string, string>> = {
+    note: "Markdown",
+    "meeting-note": "Meeting",
+    quick: "Quick note",
+    "read-it-later": "Reading list",
+};
+
+/** What kind of note this is, its first tags and when it was last edited, on one muted line under the title. */
+function NoteMetaLine({ note }: { note: Note }) {
+    const kind = NOTE_TYPE_LABELS[note.noteType] ?? "Note";
+    return (
+        <div className="writeme-note-metadata flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="rounded-md border border-border/60 bg-card-muted/50 px-2 py-0.5">{kind}</span>
+            {note.tags.slice(0, 4).map((tag) => (
+                <span key={tag} className="rounded-md bg-primary/10 px-2 py-0.5 text-primary">
+                    #{tag}
+                </span>
+            ))}
+            <time dateTime={new Date(note.updatedAt).toISOString()}>
+                Edited {Dates.yearMonthDay(new Date(note.updatedAt))}
+            </time>
+        </div>
+    );
+}
 
 function EditableNoteTitle({ value, onSave }: { value: string; onSave: (title: string) => Promise<void> }) {
     const [draft, setDraft] = useState(value);
@@ -289,6 +317,7 @@ export default function NotePage() {
         note: state.note,
         notes: state.notes,
         tabs: state.tabs,
+        directory: state.directory,
     }));
     const params = useParams<{ noteId: string }>();
     const id = params.noteId;
@@ -310,8 +339,9 @@ export default function NotePage() {
     const [favoriteSaving, setFavoriteSaving] = useState(false);
     const editorPanes = useEditorPanes(
         id ?? null,
-        state.notes,
+        state.notes ?? [],
         state.tabs.filter((tab) => isNoteTabForNoteId(tab, tab.noteId)).map((tab) => tab.noteId),
+        state.directory ?? "default",
     );
     const paneMode = editorPanes.state !== null;
     useEffect(() => {
@@ -347,6 +377,26 @@ export default function NotePage() {
         if (paneMode) {editorPanes.exit();}
         else {editorPanes.enter();}
     }, [editorPanes, paneMode]);
+    const splitActive = useCallback(
+        (side: SplitSide): void => {
+            if (paneMode) {editorPanes.add(side);}
+            else {editorPanes.enter(side);}
+        },
+        [editorPanes, paneMode],
+    );
+    const closeActiveSplit = useCallback((): void => {
+        const panes = editorPanes.state;
+        if (!panes) {return;}
+        if (panes.panes.length > 1) {editorPanes.remove(panes.activePaneId);}
+        else {editorPanes.exit();}
+    }, [editorPanes]);
+    const moveSplitFocus = useCallback(
+        (direction: PaneDirection): void => {
+            const panes = editorPanes.state;
+            if (panes) {focusPaneInDirection(panes.activePaneId, direction);}
+        },
+        [editorPanes.state],
+    );
     const changeEditorMode = useCallback((nextMode: EditorMode): void => {
         setEditorMode((currentMode) => {
             if (currentMode === nextMode) {return currentMode;}
@@ -371,6 +421,24 @@ export default function NotePage() {
                 if (version === vimSaveVersion.current) {setPendingVimMode(null);}
             });
     }, []);
+
+    // The buttons of the toolbar are commands now. They ask this page, which owns the state, with an event.
+    useEffect(
+        () =>
+            onNotePageAction((action) => {
+                if (action === "toggle-editor-mode") {changeEditorMode(editorMode === "markdown" ? "formatted" : "markdown");}
+                else if (action === "editor-mode-markdown") {changeEditorMode("markdown");}
+                else if (action === "editor-mode-formatted") {changeEditorMode("formatted");}
+                else if (action === "open-history") {
+                    if (note?.noteType === NoteType.note && !isLatexFilePath(note.filePath)) {setHistoryOpen(true);}
+                } else if (action === "toggle-pane-mode") {togglePaneMode();}
+                else if (action === "split-right") {splitActive("right");}
+                else if (action === "split-down") {splitActive("bottom");}
+                else if (action === "split-close") {closeActiveSplit();}
+                else if (action.startsWith("split-focus-")) {moveSplitFocus(action.slice("split-focus-".length) as PaneDirection);}
+            }),
+        [changeEditorMode, closeActiveSplit, editorMode, moveSplitFocus, note, splitActive, togglePaneMode],
+    );
 
     useEffect(() => {
         if (!id || isNoteRouteTabOpenSuppressed(id)) {return;}
@@ -579,7 +647,7 @@ export default function NotePage() {
     if (isJson || isExcalidraw) {
         return (
             <div className="@container -my-8 flex h-[calc(100%+4rem)] min-h-0 w-full flex-col bg-background">
-                {noteToolbar}
+                {phone ? noteToolbar : null}
                 <header className="writeme-editor-column writeme-note-header border-b border-border/50 print:hidden">
                     <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground">
                         {note.title || "Untitled"}
@@ -613,7 +681,8 @@ export default function NotePage() {
     return (
         <Wrapper paneMode={paneMode}>
             <PrintableNoteHeader note={note} />
-            {noteToolbar}
+            {/* On desktop the toolbar is gone: its buttons are commands, and the path and save status are in the status line. */}
+            {phone ? noteToolbar : null}
             {note.noteType === "read-it-later" ? (
                 <header className="writeme-editor-column writeme-note-header border-b border-border/50 print:hidden">
                     <EditableNoteTitle
@@ -639,6 +708,15 @@ export default function NotePage() {
                         <i>{getReadingTime(note.content).formatted}</i>
                     </div>
                     <SendResearchExcerpt key={note.id} source={{ kind: "article", note }} />
+                </header>
+            ) : !phone && hasRichEditor && !paneMode ? (
+                <header className="writeme-editor-column writeme-note-header print:hidden">
+                    <EditableNoteTitle
+                        key={`${note.id}:${markdownTitle?.title ?? note.title}`}
+                        value={markdownTitle?.title ?? note.title}
+                        onSave={saveTitle}
+                    />
+                    <NoteMetaLine note={note} />
                 </header>
             ) : !fileName || note.tags.length > 0 ? (
                 <header className="writeme-editor-column writeme-note-header empty:border-b-transparent border-b border-border/50 print:hidden">
@@ -672,10 +750,7 @@ export default function NotePage() {
                     vimMode={vimMode}
                     onActivate={editorPanes.activate}
                     onSelectNote={editorPanes.selectNote}
-                    onAdd={editorPanes.add}
                     onRemove={editorPanes.remove}
-                    onExit={editorPanes.exit}
-                    canAdd={editorPanes.canAdd}
                     onDropTab={editorPanes.dropTab}
                     onCloseTab={editorPanes.closeTab}
                 />
@@ -690,8 +765,8 @@ export default function NotePage() {
                     />
                 </EditorDropTarget>
             )}
-            <NoteReferences note={note} notes={state.notes ?? []} />
-            <NoteFooter noteId={note.id} />
+            {phone ? <NoteReferences note={note} notes={state.notes ?? []} /> : null}
+            {phone ? <NoteFooter noteId={note.id} /> : null}
         </Wrapper>
     );
 }

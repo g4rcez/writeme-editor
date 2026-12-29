@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, goHome, test } from "./fixtures";
+import { expect, goHome, openExplorer, setEditorMode, test, splitRight } from "./fixtures";
 
 declare global {
     interface Window {
@@ -257,7 +257,7 @@ async function waitForAutosave(page: Page): Promise<void> {
 async function createNote(page: Page, title: string, mode: EditorMode, content: string, nativeReviewBridge = false) {
     if (page.url() === "about:blank") {await goHome(page);}
     if (nativeReviewBridge) {await installNativeWritingReviewBridge(page);}
-    await page.locator(".writeme-app-header-actions").getByRole("button", { name: "New note", exact: true }).click();
+    await page.locator(".writeme-tabs-bar").getByRole("button", { name: "New note", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: /Create new note/i });
     const titleInput = dialog.getByTitle("Note title");
     await titleInput.fill(title);
@@ -266,10 +266,7 @@ async function createNote(page: Page, title: string, mode: EditorMode, content: 
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(/\/note\/[^/]+$/);
 
-    const modeButton = page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: mode === "formatted" ? "Formatted" : "Markdown", exact: true });
-    if ((await modeButton.getAttribute("aria-pressed")) !== "true") {await modeButton.click();}
+    await setEditorMode(page, mode);
     const editor = page.locator(editorSelector(mode)).first();
     await expect(editor).toBeVisible();
     await editor.fill(content);
@@ -615,10 +612,7 @@ test("a pending response cannot reappear after an editor-mode change", async ({ 
     await runImproveBySlash(page, editor);
     await held.started.promise;
     await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible({ timeout: 10_000 });
-    await page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: "Markdown", exact: true })
-        .click();
+    await setEditorMode(page, "markdown");
     const rawEditor = page.locator(".cm-content").first();
     await expect(rawEditor).toBeVisible();
     held.release.resolve();
@@ -746,7 +740,7 @@ test("split panes keep review suggestions scoped to their own notes", async ({ c
     await installProviderProxy(page, proxy);
     await saveGeminiConfiguration(page);
     const first = await createNote(page, "Writing pane one", "formatted", "She go to school.");
-    const secondNoteId = await page.evaluate(async () => {
+    await page.evaluate(async () => {
         const loadModule = (path: string) => import(new URL(path, window.location.origin).href);
         const { db } = await loadModule("/packages/editor/src/store/repositories/browser/dexie-db.ts");
         const { Note } = await loadModule("/packages/editor/src/store/note.ts");
@@ -755,13 +749,19 @@ test("split panes keep review suggestions scoped to their own notes", async ({ c
         return note.id;
     });
     await goHome(page);
+    await openExplorer(page);
     await expect(
         page.getByRole("list", { name: "Notes" }).getByRole("listitem").filter({ hasText: "Writing pane two" }),
     ).toBeVisible();
 
     await page.goto(first.noteUrl);
-    await page.getByRole("button", { name: "Open pane mode" }).click();
-    await page.getByRole("combobox", { name: "Select note for pane 2" }).selectOption(secondNoteId);
+    await splitRight(page);
+    await page.keyboard.press("ControlOrMeta+k");
+    const finder = page.getByRole("dialog", { name: "Find a note" });
+    await finder.getByRole("combobox").fill("Writing pane two");
+    await expect(finder.getByRole("option", { name: /Writing pane two/ })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(finder).toBeHidden();
     const editors = page.locator(".ProseMirror:visible");
     await expect(editors).toHaveCount(2);
     await expect(editors.nth(0)).toContainText("She go to school.");

@@ -17,6 +17,7 @@ export const SettingsSchema = z.preprocess(
     },
     z.object({
         directory: z.string().nullable().default(null),
+        recentWorkspaces: z.array(z.string()).max(20).default([]),
         templatesDirectory: z.string().nullable().default(null),
         quicknotesDirectory: z.string().nullable().default(null),
         defaultAuthor: z.string().default("user"),

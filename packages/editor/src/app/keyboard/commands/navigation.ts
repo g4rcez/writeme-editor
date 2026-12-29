@@ -1,17 +1,11 @@
-import { useLayoutStore } from "@/app/contexts/layout-context";
 import { isElectron } from "@/lib/is-electron";
+import { showIntroAgain } from "@/lib/start-intro";
 import { isFloatingEditorWindow } from "@/lib/window-mode";
 import { globalDispatch, globalState } from "@/store/global.store";
-import { uiDispatch } from "@/store/ui.store";
 import type { AppCommand } from "../command-types";
 
 function showTemplates(navigate: (path: string) => void): void {
-    if (isFloatingEditorWindow) {
-        navigate("/settings/templates");
-        return;
-    }
-    useLayoutStore.dispatchers.setActivity("templates");
-    uiDispatch.setSidebarOpen(true);
+    navigate("/settings/templates");
 }
 
 export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
@@ -52,7 +46,6 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Templates",
         description: "Manage your note templates.",
         group: "Navigate",
-        sequence: "f p",
         run: ({ navigate }) => showTemplates(navigate),
     },
     {
@@ -68,7 +61,6 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Views",
         description: "Open your saved views.",
         group: "Navigate",
-        sequence: "f v",
         run: ({ navigate }) => navigate("/views"),
     },
     {
@@ -91,7 +83,6 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Manage groups",
         description: "Manage your note groups.",
         group: "Note Groups",
-        sequence: "f o",
         run: ({ navigate }) => navigate("/groups"),
     },
     {
@@ -99,6 +90,7 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         title: "Add current note to group",
         description: "Add the current note to a group.",
         group: "Note Groups",
+        sequence: "m g",
         afterPaletteCloses: true,
         when: () => globalState().note !== null,
         run: () => globalDispatch.setAddToGroupDialog(true),
@@ -124,6 +116,17 @@ export const NAVIGATION_COMMANDS: ReadonlyArray<AppCommand> = [
         group: "About",
         sequence: "?",
         run: () => globalDispatch.help(true),
+    },
+    {
+        id: "about.intro",
+        title: "Show the introduction",
+        description: "Show the five keys that matter most on the start screen again.",
+        group: "About",
+        available: () => !isFloatingEditorWindow,
+        run: ({ navigate }) => {
+            showIntroAgain();
+            navigate("/");
+        },
     },
     {
         id: "settings.open",

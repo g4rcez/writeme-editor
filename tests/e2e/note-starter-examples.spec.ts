@@ -18,7 +18,7 @@ async function settleForCapture(page: Page): Promise<void> {
 
 async function openNoteDialog(page: Page): Promise<void> {
     if (page.url() === "about:blank") {await goHome(page);}
-    await page.locator(".writeme-app-header-actions").getByRole("button", { name: "New note", exact: true }).click();
+    await page.locator(".writeme-tabs-bar").getByRole("button", { name: "New note", exact: true }).click();
 }
 
 async function selectOptionWithKeyboard(page: Page, combobox: Locator, optionName: string): Promise<void> {

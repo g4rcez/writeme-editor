@@ -5,12 +5,15 @@ import * as path from "node:path";
 import { isCliEditorFilePath } from "../main-process/cli-file-access";
 import { dbManager } from "../main-process/database";
 import { searchWorkspaceFiles } from "../main-process/file-search";
+import { searchWorkspaceLines } from "../main-process/line-search";
 import { FileWatcher } from "../main-process/file-watcher";
 import {
     DEFAULT_RECURSIVE_DIRECTORY_DEPTH,
     type DirectoryAccessResult,
     type FileSearchEvent,
     type FileSearchStartResult,
+    type LineSearchEvent,
+    type LineSearchRequest,
     type TreeNode,
 } from "../types/tree";
 import { mapConcurrent } from "../lib/map-concurrent";
@@ -21,6 +24,7 @@ const STAT_CONCURRENCY = 64;
 const allowedFilesystemRoots = new Set<string>();
 const explicitlyGrantedFilesystemRoots = new Set<string>();
 const fileSearchJobs = new Map<string, AbortController>();
+const lineSearchJobs = new Map<string, AbortController>();
 
 type FileSearchRequest = {
     rootPath: string;
@@ -29,6 +33,52 @@ type FileSearchRequest = {
 };
 
 const getFileSearchJobKey = (senderId: number, requestId: string): string => `${senderId}:${requestId}`;
+
+/**
+ * Runs a search for a window. A new request with the same id replaces the old one, a closed window stops it, and a
+ * result that is not from the current request is never sent.
+ */
+function runSearchJob<TEvent>(
+    event: Electron.IpcMainInvokeEvent,
+    requestId: string,
+    jobs: Map<string, AbortController>,
+    channel: string,
+    run: (signal: AbortSignal, send: (data: TEvent) => void) => Promise<void>,
+    toError: (message: string) => TEvent,
+): void {
+    const jobKey = getFileSearchJobKey(event.sender.id, requestId);
+    jobs.get(jobKey)?.abort();
+    const controller = new AbortController();
+    jobs.set(jobKey, controller);
+
+    const isCurrentJob = (): boolean => jobs.get(jobKey) === controller;
+    const send = (data: TEvent): void => {
+        if (!event.sender.isDestroyed() && isCurrentJob()) {event.sender.send(channel, data);}
+    };
+    const onDestroyed = (): void => controller.abort();
+    event.sender.once("destroyed", onDestroyed);
+
+    void run(controller.signal, send)
+        .catch((error: unknown) => {
+            if (controller.signal.aborted || !isCurrentJob()) {return;}
+            send(toError(error instanceof Error ? error.message : "The search failed"));
+        })
+        .finally(() => {
+            event.sender.removeListener("destroyed", onDestroyed);
+            if (isCurrentJob()) {jobs.delete(jobKey);}
+        });
+}
+
+function cancelSearchJob(
+    event: Electron.IpcMainInvokeEvent,
+    requestId: unknown,
+    jobs: Map<string, AbortController>,
+): void {
+    if (typeof requestId !== "string") {return;}
+    const jobKey = getFileSearchJobKey(event.sender.id, requestId);
+    jobs.get(jobKey)?.abort();
+    jobs.delete(jobKey);
+}
 
 function normalizePath(input: string): string {
     return path.resolve(input);
@@ -544,6 +594,19 @@ export const notesIpcHandler = async () => {
         }
     });
 
+    /** Says whether a folder from the recent workspaces is still there. It answers for no other path. */
+    ipcMain.handle("fs:recentWorkspaceExists", async (_, dirPath: unknown): Promise<boolean> => {
+        if (typeof dirPath !== "string") {return false;}
+        const row = dbManager().getAll<{ name: string; value: string }>("settings").find((item) => item.name === "recentWorkspaces");
+        try {
+            const recent: unknown = JSON.parse(row?.value ?? "[]");
+            if (!Array.isArray(recent) || !recent.includes(dirPath)) {return false;}
+            return (await fs.stat(dirPath)).isDirectory();
+        } catch {
+            return false;
+        }
+    });
+
     ipcMain.handle("fs:statFile", async (_, filePath: string) => {
         const access = validatePaths(filePath);
         if (!access.success) {
@@ -624,50 +687,76 @@ export const notesIpcHandler = async () => {
             return { success: false, error: access.error };
         }
 
-        const jobKey = getFileSearchJobKey(event.sender.id, request.requestId);
-        fileSearchJobs.get(jobKey)?.abort();
-        const controller = new AbortController();
-        fileSearchJobs.set(jobKey, controller);
-
-        const isCurrentJob = (): boolean => fileSearchJobs.get(jobKey) === controller;
-        const sendEvent = (data: FileSearchEvent): void => {
-            if (!event.sender.isDestroyed() && isCurrentJob()) {
-                event.sender.send("fs:file-search", data);
-            }
-        };
-        const onDestroyed = (): void => controller.abort();
-        event.sender.once("destroyed", onDestroyed);
-
-        void searchWorkspaceFiles({
-            onBatch: (entries) => sendEvent({ requestId: request.requestId, type: "batch", entries }),
-            query: request.query,
-            rootPath: request.rootPath,
-            signal: controller.signal,
-        })
-            .then(({ cancelled, truncated }) => {
-                if (!cancelled && !controller.signal.aborted) {
-                    sendEvent({ requestId: request.requestId, type: "complete", truncated });
-                }
-            })
-            .catch((error: unknown) => {
-                if (controller.signal.aborted || !isCurrentJob()) {return;}
-                const message = error instanceof Error ? error.message : "Failed to search workspace files";
-                sendEvent({ requestId: request.requestId, type: "error", error: message });
-            })
-            .finally(() => {
-                event.sender.removeListener("destroyed", onDestroyed);
-                if (isCurrentJob()) {fileSearchJobs.delete(jobKey);}
-            });
+        runSearchJob<FileSearchEvent>(
+            event,
+            request.requestId,
+            fileSearchJobs,
+            "fs:file-search",
+            async (signal, send) => {
+                const { cancelled, truncated } = await searchWorkspaceFiles({
+                    onBatch: (entries) => send({ requestId: request.requestId, type: "batch", entries }),
+                    query: request.query,
+                    rootPath: request.rootPath,
+                    signal,
+                });
+                if (!cancelled && !signal.aborted) {send({ requestId: request.requestId, type: "complete", truncated });}
+            },
+            (error) => ({ requestId: request.requestId, type: "error", error }),
+        );
 
         return { success: true };
     });
 
     ipcMain.handle("fs:searchFiles:cancel", (event, requestId: string): { success: true } => {
-        if (typeof requestId === "string") {
-            const jobKey = getFileSearchJobKey(event.sender.id, requestId);
-            fileSearchJobs.get(jobKey)?.abort();
-            fileSearchJobs.delete(jobKey);
+        cancelSearchJob(event, requestId, fileSearchJobs);
+        return { success: true };
+    });
+
+    ipcMain.handle("fs:searchLines:start", (event, request: LineSearchRequest): FileSearchStartResult => {
+        const options = request?.options;
+        if (
+            !request ||
+            typeof request.rootPath !== "string" ||
+            typeof request.query !== "string" ||
+            typeof request.requestId !== "string" ||
+            request.requestId.trim() === "" ||
+            !options ||
+            typeof options.caseSensitive !== "boolean" ||
+            typeof options.wholeWord !== "boolean" ||
+            typeof options.regex !== "boolean"
+        ) {
+            return { success: false, error: "Invalid text search request" };
         }
+
+        const access = validatePaths(request.rootPath);
+        if (!access.success) {
+            return { success: false, error: access.error };
+        }
+
+        runSearchJob<LineSearchEvent>(
+            event,
+            request.requestId,
+            lineSearchJobs,
+            "fs:line-search",
+            async (signal, send) => {
+                const { cancelled, truncated, error } = await searchWorkspaceLines({
+                    onBatch: (files) => send({ requestId: request.requestId, type: "batch", files }),
+                    options: { caseSensitive: options.caseSensitive, wholeWord: options.wholeWord, regex: options.regex },
+                    query: request.query,
+                    rootPath: request.rootPath,
+                    signal,
+                });
+                if (error) {send({ requestId: request.requestId, type: "error", error });}
+                else if (!cancelled && !signal.aborted) {send({ requestId: request.requestId, type: "complete", truncated });}
+            },
+            (error) => ({ requestId: request.requestId, type: "error", error }),
+        );
+
+        return { success: true };
+    });
+
+    ipcMain.handle("fs:searchLines:cancel", (event, requestId: string): { success: true } => {
+        cancelSearchJob(event, requestId, lineSearchJobs);
         return { success: true };
     });
 

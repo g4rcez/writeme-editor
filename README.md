@@ -13,6 +13,36 @@ This is designed to be a text editor that help you to interact with AI and took 
 - **Rich Media & Extensions**: Support for Excalidraw, Mermaid diagrams, KaTeX math, and Shiki syntax highlighting.
 - **Cross-Platform**: Electron desktop application, Progressive Web App (PWA), and Capacitor iOS/Android packages. AI is disabled in the mobile packages.
 
+## Layout and keys
+
+Writeme is built to be used from the keyboard first, and every key has a button for the mouse and touch screens.
+
+- **Tabs and the editor.** The note takes the whole window. Open notes are tabs, and a note can be split into up to four editors that are saved for each workspace.
+- **Status line.** Under the editor: where the note is, whether it is saved, the keys you have typed in a sequence, the number of words and the Vim mode. Its buttons open the notes list, the commands and the explorer.
+- **Sidebar.** On the left, open on a first run: search and new note, the pages, your recent notes, the file explorer and Settings. `Ctrl/Cmd+B` hides or shows it, and the choice is remembered. It takes focus when you open it, and gives focus back to the editor on `Escape`. In a window narrower than 768 px it is a drawer over the note.
+- **Files from the keyboard.** In the explorer, the arrows move, `Enter` opens, `F2` renames, `Delete` deletes after you confirm, and typing filters. In a folder workspace, `Ctrl/Cmd+X` and then `Ctrl/Cmd+V` move a file or folder to another folder.
+- **Start screen.** With no note open: your recent notes, numbered, and one-key actions. `n` writes a note, `f` finds one by title, `g` searches the text of every note, `t` opens today's note, `s` opens Settings, and `1` to `9` open a recent note. They work while nothing is selected. The five keys that matter most are shown once, and you can see them again from the **Show the introduction** command.
+
+| Key | What it does |
+|---|---|
+| `Ctrl/Cmd+K` | Find a note by title, tag, type, folder or date (`tag:`, `type:`, `in:`, `after:`, `before:`, `sort:`). `Ctrl/Cmd+Enter` opens the note in a split |
+| `Ctrl/Cmd+Shift+F` | Search the text of every note and jump to the line |
+| `Ctrl/Cmd+Shift+P` | Run a command |
+| `Ctrl/Cmd+B` | Show or hide the sidebar (in a formatted note it is bold; `Ctrl/Cmd+;` `e` always works) |
+| `Ctrl/Cmd+;` | Start a key sequence. A list shows what can come next |
+
+Key sequences, after `Ctrl/Cmd+;`:
+
+| Sequence | What it does |
+|---|---|
+| `f` `h` `l` `t` `s` `o` `v` `p` `x` | Find headings, links and backlinks, tags, favorites, groups, Views, templates and the Trash |
+| `m` `m` `h` `y` `f` `g` `i` | This note: editor mode, history, frontmatter, add to or remove from favorites, add to a group, note info |
+| `w` `v` `s` | Split right or down |
+| `w` arrows, `+` `-` `=` `q` | Move between splits, resize, make equal, close |
+| `g` `h` `n` `t` `s` | Go to home, all notes, today, Settings |
+
+Open **Shortcut/Help menu** (`?` after `Ctrl/Cmd+;`) for the full list, and change any key in **Settings / Shortcuts**. Vim keys are optional: the keyboard layout does not depend on them.
+
 ## Demo
 
 Create a note in the browser, add a short plan, and find it again with search.
@@ -174,7 +204,7 @@ The following features are currently planned or in development:
 
 - **Search Integration**: Full integration with TipTap Search extension.
 - **Trash System**: Implementation of a Trash/Recycle Bin for deleted notes.
-- **File Organization**: Implementation of a Folder and Notebook Tree structure in the sidebar.
+- **File Organization**: Move, rename and create files and folders in the explorer.
 - **Enhanced Database**: Improved SQLite backend integration for desktop.
 - **Advanced Metadata**: Better support for frontmatter and note metadata.
 

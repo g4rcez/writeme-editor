@@ -1,17 +1,15 @@
 import type { Page } from "@playwright/test";
-import { expect, goHome, test } from "./fixtures";
+import { expect, goHome, runCommand, test } from "./fixtures";
 
 async function createBoard(page: Page): Promise<void> {
     await goHome(page);
-    const close = page.getByRole("button", { name: "Close workspace menu", exact: true });
-    if (await close.isVisible()) {await close.click();}
     await page.getByRole("button", { name: "Task board", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Create task note" });
     await dialog.getByTitle("Note title").fill("Project tasks");
     await dialog.getByRole("button", { name: /^Create/ }).click();
     await expect(page).toHaveURL(/\/note\/[^/]+$/, { timeout: 15_000 });
     await expect(page.getByRole("region", { name: "Task board", exact: true })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Saved" }).first()).toBeVisible();
 }
 async function addTask(page: Page, title = "Ship task board"): Promise<void> {
     await page.getByRole("button", { name: "Add task to Backlog", exact: true }).click();
@@ -251,11 +249,10 @@ test("keeps the board readable in light and dark themes", async ({ cleanPage: pa
     await addTask(page, "Review task Markdown");
     const url = page.url();
     const noteTab = page.locator(`[data-tab-id][href="${new URL(url).pathname}"]`);
-    const workspaceNavigation = page.getByRole("navigation", { name: "Workspace navigation", exact: true });
     const settingsNavigation = page.getByRole("navigation", { name: "Settings sections", exact: true });
     const appearanceLink = settingsNavigation.getByRole("link", { name: "Appearance", exact: true });
     for (const theme of ["light", "dark"]) {
-        await workspaceNavigation.getByRole("button", { name: "Settings", exact: true }).click();
+        await runCommand(page, "Settings");
         await expect(appearanceLink).toBeVisible();
         await appearanceLink.click();
         await expect(page).toHaveURL(/\/settings\/appearance$/);

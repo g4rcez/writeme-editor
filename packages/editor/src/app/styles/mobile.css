@@ -23,8 +23,7 @@ html.platform-mobile,
 }
 
 .platform-mobile .writeme-header-action,
-.platform-mobile .writeme-aside-nav-item,
-.platform-mobile .writeme-aside-activity-icon {
+.platform-mobile .writeme-status-button {
     min-height: 44px;
     min-width: 44px;
 }

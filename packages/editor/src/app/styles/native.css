@@ -41,8 +41,7 @@ html.native.platform-web .writeme-layout-body {
 html.native.platform-web .writeme-layout-main,
 html.native.platform-web #main-scroll-container,
 html.native.platform-web .writeme-editor,
-html.native.platform-web .writeme-aside-activity-bar,
-html.native.platform-web .writeme-aside-panel-inner > div,
+html.native.platform-web .writeme-explorer-panel-inner > div,
 html.native.platform-web [data-treeroot="true"] {
     background-color: var(--var-color-background);
 }
@@ -61,15 +60,14 @@ html.native.platform-electron .writeme-layout-main,
 html.native.platform-electron #main-scroll-container,
 html.native.platform-electron .writeme-editor-page,
 html.native.platform-electron .writeme-editor,
-html.native.platform-electron .writeme-aside-panel-inner > div,
+html.native.platform-electron .writeme-explorer-panel-inner > div,
 html.native.platform-electron [data-treeroot="true"] {
     background: transparent;
     background-color: transparent;
 }
 
-html.native.platform-electron .writeme-aside-activity-bar,
-html.native.platform-electron .writeme-aside-panel,
-html.native.platform-electron .writeme-aside-nav,
+html.native.platform-electron .writeme-explorer-panel,
+html.native.platform-electron .writeme-status-line,
 html.native.platform-electron .tab-scrollbar,
 html.native.platform-electron .writeme-main-surface,
 html.native.platform-electron .writeme-print-export-button {
@@ -80,9 +78,8 @@ html.native.platform-electron .writeme-print-export-button {
     backdrop-filter: blur(30px) saturate(1.6);
 }
 
-html.native.platform-electron .writeme-aside-activity-bar,
-html.native.platform-electron .writeme-aside-panel,
-html.native.platform-electron .writeme-aside-nav,
+html.native.platform-electron .writeme-explorer-panel,
+html.native.platform-electron .writeme-status-line,
 html.native.platform-electron .writeme-main-surface {
     background-color: var(--native-liquid-glass-bg-strong);
 }
@@ -112,9 +109,8 @@ html.native.platform-electron .writeme-editor {
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    html.native.platform-electron .writeme-aside-activity-bar,
-    html.native.platform-electron .writeme-aside-panel,
-    html.native.platform-electron .writeme-aside-nav,
+    html.native.platform-electron .writeme-explorer-panel,
+    html.native.platform-electron .writeme-status-line,
     html.native.platform-electron .tab-scrollbar,
     html.native.platform-electron .writeme-main-surface,
     html.native.platform-electron .writeme-print-export-button {

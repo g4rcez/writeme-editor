@@ -40,9 +40,11 @@ vi.mock("../main-process/database", () => ({
     }),
 }));
 vi.mock("../main-process/file-search", () => ({ searchWorkspaceFiles: vi.fn() }));
+vi.mock("../main-process/line-search", () => ({ searchWorkspaceLines: vi.fn() }));
 vi.mock("../main-process/file-watcher", () => ({ FileWatcher: { suppressNext: vi.fn() } }));
 
 import { createWorkspaceCompletionFileCache } from "../app/extensions/workspace-completion-files";
+import { searchWorkspaceLines } from "../main-process/line-search";
 import { notesIpcHandler } from "./notes.ipc";
 
 const invoke = async (channel: string, ...args: Array<unknown>) => {
@@ -227,5 +229,112 @@ describe("Obsidian filesystem IPC", () => {
         const applied = await invoke("fs:compareAndWriteFile", filePath, "# Current", "# Approved");
         expect(applied).toMatchObject({ success: true, filePath });
         await expect(readFile(filePath, "utf8")).resolves.toBe("# Approved");
+    });
+});
+
+describe("text search IPC", () => {
+    const sender = () => {
+        const listeners = new Map<string, () => void>();
+        return {
+            id: 7,
+            send: vi.fn(),
+            isDestroyed: () => false,
+            once: vi.fn((name: string, listener: () => void) => listeners.set(name, listener)),
+            removeListener: vi.fn(),
+            destroy: () => listeners.get("destroyed")?.(),
+        };
+    };
+    const start = (webContents: ReturnType<typeof sender>, request: unknown) =>
+        handlers.get("fs:searchLines:start")!({ sender: webContents }, request) as { success: boolean; error?: string };
+    const request = (rootPath: string, extra: Record<string, unknown> = {}) => ({
+        rootPath,
+        query: "needle",
+        requestId: "r1",
+        options: { caseSensitive: false, wholeWord: false, regex: false },
+        ...extra,
+    });
+
+    beforeEach(() => {
+        vi.mocked(searchWorkspaceLines).mockReset();
+    });
+
+    it("refuses a folder outside the allowed folders without searching it", () => {
+        const result = start(sender(), request(outside));
+
+        expect(result.success).toBe(false);
+        expect(searchWorkspaceLines).not.toHaveBeenCalled();
+    });
+
+    it("refuses a request that is not well formed", () => {
+        for (const bad of [null, request(workspace, { query: 5 }), request(workspace, { requestId: " " }), request(workspace, { options: { regex: true } })]) {
+            expect(start(sender(), bad)).toEqual({ success: false, error: "Invalid text search request" });
+        }
+        expect(searchWorkspaceLines).not.toHaveBeenCalled();
+    });
+
+    it("sends the batches and the end of a search of the workspace", async () => {
+        const webContents = sender();
+        vi.mocked(searchWorkspaceLines).mockImplementation(async ({ onBatch }) => {
+            await onBatch([{ path: path.join(workspace, "a.md"), relativePath: "a.md", matches: [], more: false }]);
+            return { cancelled: false, truncated: true };
+        });
+
+        expect(start(webContents, request(workspace))).toEqual({ success: true });
+        await vi.waitFor(() => expect(webContents.send).toHaveBeenCalledTimes(2));
+
+        expect(webContents.send).toHaveBeenNthCalledWith(1, "fs:line-search", expect.objectContaining({ type: "batch", requestId: "r1" }));
+        expect(webContents.send).toHaveBeenNthCalledWith(2, "fs:line-search", { requestId: "r1", type: "complete", truncated: true });
+    });
+
+    it("sends an invalid expression as an error, not as an empty result", async () => {
+        const webContents = sender();
+        vi.mocked(searchWorkspaceLines).mockResolvedValue({ cancelled: false, truncated: false, error: "Invalid regular expression: x" });
+
+        start(webContents, request(workspace));
+        await vi.waitFor(() => expect(webContents.send).toHaveBeenCalled());
+
+        expect(webContents.send).toHaveBeenCalledWith("fs:line-search", { requestId: "r1", type: "error", error: "Invalid regular expression: x" });
+    });
+
+    it("aborts the earlier search of a request id, and on cancel, and when the window closes", async () => {
+        const signals: Array<AbortSignal> = [];
+        vi.mocked(searchWorkspaceLines).mockImplementation(({ signal }) => {
+            signals.push(signal);
+            return new Promise(() => undefined);
+        });
+        const webContents = sender();
+
+        start(webContents, request(workspace));
+        start(webContents, request(workspace));
+        expect(signals[0]!.aborted).toBe(true);
+        expect(signals[1]!.aborted).toBe(false);
+
+        handlers.get("fs:searchLines:cancel")!({ sender: webContents }, "r1");
+        expect(signals[1]!.aborted).toBe(true);
+
+        start(webContents, request(workspace, { requestId: "r2" }));
+        webContents.destroy();
+        expect(signals[2]!.aborted).toBe(true);
+    });
+
+    it("does not send what a replaced search finds", async () => {
+        const webContents = sender();
+        let finishFirst: () => void = () => undefined;
+        vi.mocked(searchWorkspaceLines)
+            .mockImplementationOnce(({ onBatch }) => new Promise((resolve) => {
+                finishFirst = () => {
+                    void onBatch([{ path: "old", relativePath: "old", matches: [], more: false }]);
+                    resolve({ cancelled: false, truncated: false });
+                };
+            }))
+            .mockResolvedValueOnce({ cancelled: false, truncated: false });
+
+        start(webContents, request(workspace));
+        start(webContents, request(workspace));
+        await vi.waitFor(() => expect(webContents.send).toHaveBeenCalledTimes(1));
+        finishFirst();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        expect(webContents.send).toHaveBeenCalledTimes(1);
     });
 });

@@ -630,6 +630,8 @@ async function main() {
                 height: 600,
                 center: true,
                 accentColor: "#0a84ff",
+                // A click on a window that is not focused must still reach the page, or it is lost on the way to focusing it.
+                acceptFirstMouse: true,
                 icon: createNativeAppIcon(),
                 ...getMainWindowNativeOptions(),
                 webPreferences: {

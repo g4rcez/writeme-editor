@@ -66,10 +66,11 @@ test.describe("canvas note cards", () => {
         await page.reload();
         await expect(page.getByRole("article", { name: "Note card Dune" })).toHaveCount(2, { timeout: 30_000 });
         // Excalidraw lets a card take clicks only after a click in its middle.
-        const first = page.getByRole("article", { name: "Note card Dune" }).first();
-        const box = (await first.boundingBox())!;
+        // The card added in the app overlaps the imported one, so the last card is the one that is fully in view.
+        const visible = page.getByRole("article", { name: "Note card Dune" }).last();
+        const box = (await visible.boundingBox())!;
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-        await first.getByRole("button", { name: "Open" }).click();
+        await visible.getByRole("button", { name: "Open" }).click();
         await expect(page).toHaveURL(duneUrl);
     });
 

@@ -3,11 +3,13 @@ import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { FolderIcon } from "@phosphor-icons/react/dist/csr/Folder";
 import { SpinnerIcon } from "@phosphor-icons/react/dist/csr/Spinner";
 import { useReducedMotion } from "motion/react";
+import { useMemo } from "react";
 import { Prompt } from "@/app/components/prompt";
 import { isElectron } from "@/lib/is-electron";
 import { FILE_SEARCH_RESULT_LIMIT, type FlattenedNode } from "@/types/tree";
 import type { TreeViewProps } from "./tree-view/types";
 import { TreeNodeItem } from "./tree-view/tree-node-item";
+import { computeTreeGuides, treeRowPadding } from "./tree-view/tree-view-utils";
 import { useTreeViewActions } from "./tree-view/use-tree-view-actions";
 import { useTreeViewData } from "./tree-view/use-tree-view-data";
 
@@ -33,6 +35,7 @@ export const TreeView = (props: TreeViewProps) => {
         flattenedNodes,
     } = data;
     const {
+        onKeyDown,
         confirmingPath,
         focusedIndex,
         setFocusedIndex,
@@ -55,19 +58,23 @@ export const TreeView = (props: TreeViewProps) => {
         handleNodeDelete,
         activateNode,
         renamingPath,
+        cutPath,
         setConfirmingPath,
         setPendingCreate,
         setRenamingPath,
     } = useTreeViewActions(props, data);
     const shouldReduceMotion = useReducedMotion();
+    const guides = useMemo(() => computeTreeGuides(flattenedNodes), [flattenedNodes]);
 
     const renderTreeNode = (flatNode: FlattenedNode, index: number) => (
         <TreeNodeItem
             node={flatNode.node}
             depth={flatNode.depth}
+            guides={guides[index] ?? { ancestors: [], last: true }}
             key={flatNode.node.path}
             isExpanded={flatNode.isExpanded}
             isFocused={index === focusedIndex}
+            isCut={cutPath === flatNode.node.path}
             isDropTarget={dropTargetPath === flatNode.node.path}
             isManuallyExpanded={expandedPaths.has(flatNode.node.path)}
             shouldReduceMotion={shouldReduceMotion}
@@ -142,6 +149,7 @@ export const TreeView = (props: TreeViewProps) => {
             role="tree"
             className={`py-2 outline-none focus-visible:!ring-0 focus-visible:!outline-none ${dropTargetPath === rootPath ? "bg-primary/10" : ""}`}
             tabIndex={0}
+            onKeyDown={onKeyDown}
             onDragOver={(e) => handleDragOverMove(e, null)}
             onDrop={(e) => handleDropMove(e, null)}
             onDragEnd={handleDragEnd}
@@ -157,7 +165,7 @@ export const TreeView = (props: TreeViewProps) => {
                 <div
                     role="none"
                     className="flex items-center gap-2 px-2"
-                    style={{ paddingLeft: 12 + pendingCreateDepth * 16 }}
+                    style={{ paddingLeft: treeRowPadding(pendingCreateDepth) }}
                 >
                     <span className="w-4 shrink-0" />
                     {pendingCreate.kind === "directory" ? (
@@ -190,6 +198,9 @@ export const TreeView = (props: TreeViewProps) => {
                 flattenedNodes
                     .slice(insertionIndex)
                     .map((flatNode, index) => renderTreeNode(flatNode, insertionIndex + index))}
+            <p className="sr-only" role="status">
+                {cutPath ? `${cutPath.substring(cutPath.lastIndexOf("/") + 1)} is cut. Paste it in a folder to move it.` : ""}
+            </p>
             {renamingPath && (
                 <Prompt
                     open

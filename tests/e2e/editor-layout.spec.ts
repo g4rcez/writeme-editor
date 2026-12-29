@@ -1,239 +1,130 @@
-import { createNote, goHome, test, expect } from "./fixtures";
+import { closeExplorer, createNote, expect, goHome, openExplorer, setEditorMode, test } from "./fixtures";
 
-test.describe("note context layout", () => {
-    test("explains note tools on hover and keyboard focus", async ({ cleanPage: page }) => {
+const WIDTHS = [375, 640, 768, 960, 1280, 1440] as const;
+
+test.describe("editor layout", () => {
+    test("the status line names its buttons and the keys that run them", async ({ cleanPage: page }) => {
         await goHome(page);
-        await createNote(page, "Tooltip note");
+        await createNote(page, "Status line note", "Some words here.");
 
-        const toolbar = page.getByRole("toolbar", { name: "Note tools" });
-        const tools = [
-            ["Add frontmatter", "Add frontmatter", "Add a metadata block at the start of this note."],
-            ["History", "Note history", "View previous versions of this note and restore one."],
-            ["Add to favorites", "Add to favorites", "Keep this note in your favorites list for quick access."],
-            ["Open pane mode", "Open pane mode", "Open notes side by side in editor panes."],
-            ["Open table of contents", "Table of contents", "Browse this note’s headings and jump to a section."],
-            ["Export Tooltip note", "Export document", "Print this note or save it as a PDF."],
-        ] as const;
-
-        for (const [label, title, description] of tools) {
-            const button = toolbar.getByRole("button", { name: label, exact: true });
-            await expect(button).not.toHaveAttribute("title");
-            await button.hover();
-            const tooltip = page.getByRole("tooltip");
-            await expect(tooltip).toBeVisible();
-            await expect(tooltip).toContainText(title);
-            await expect(tooltip).toContainText(description);
-            await page.keyboard.press("Escape");
-            await expect(tooltip).not.toBeVisible();
-        }
-
-        await page.mouse.move(0, 0);
-        await toolbar.getByRole("button", { name: "Formatted", exact: true }).focus();
+        const status = page.getByRole("contentinfo", { name: "Status" });
+        await expect(status.getByRole("button", { name: "Notes", exact: true })).toHaveAttribute("title", /Find notes \(.*K\)/);
+        await expect(status.getByRole("button", { name: "Commands", exact: true })).toHaveAttribute("title", /Commands \(.*P\)/);
+        await expect(status.getByRole("button", { name: "Explorer", exact: true })).toHaveAttribute("title", /Explorer \(.*B\)/);
+        await expect(status).toContainText("Status line note");
+        await expect(status).toContainText("3 words");
+        await status.getByRole("button", { name: "Notes", exact: true }).focus();
         await page.keyboard.press("Tab");
+        await expect(status.getByRole("button", { name: "Commands", exact: true })).toBeFocused();
         await page.keyboard.press("Tab");
-        await expect(toolbar.getByRole("checkbox", { name: "Vim mode" })).toBeFocused();
-        await page.keyboard.press("Tab");
-        await expect(toolbar.getByRole("button", { name: "Add frontmatter", exact: true })).toBeFocused();
-        await expect(page.getByRole("tooltip")).toContainText("Add a metadata block at the start of this note.");
-        await page.keyboard.press("Escape");
-        await expect(page.getByRole("tooltip")).not.toBeVisible();
+        await expect(status.getByRole("button", { name: "Explorer", exact: true })).toBeFocused();
     });
 
-    test("switches between a desktop panel and a narrow-screen drawer", async ({ cleanPage: page }, testInfo) => {
+    test("the note has no toolbar: its actions are commands, and the editor is the first thing to tab to", async ({
+        cleanPage: page,
+    }) => {
         await goHome(page);
-        await createNote(page, "Context layout note");
+        await createNote(page, "Commands instead of buttons");
 
-        for (const width of [375, 768, 960, 1280, 1440]) {
-            await page.setViewportSize({ width, height: 900 });
-            const openButton = page.getByRole("button", { name: "Open note context" });
-            await openButton.click();
-
-            if (width <= 959) {
-                const drawer = page.getByRole("dialog", { name: "Context" });
-                await expect(drawer).toBeVisible();
-                await expect
-                    .poll(() => drawer.evaluate((element) => element.contains(document.activeElement)))
-                    .toBe(true);
-                await page.keyboard.press("Shift+Tab");
-                await expect
-                    .poll(() => drawer.evaluate((element) => element.contains(document.activeElement)))
-                    .toBe(true);
-                await page.keyboard.press("Tab");
-                await expect
-                    .poll(() => drawer.evaluate((element) => element.contains(document.activeElement)))
-                    .toBe(true);
-                await expect
-                    .poll(async () => {
-                        const bounds = await drawer.boundingBox();
-                        return bounds !== null && bounds.x >= 0 && bounds.x + bounds.width <= width + 1;
-                    })
-                    .toBe(true);
-            } else {
-                const panel = page.getByRole("complementary", { name: "Context" });
-                await expect(panel).toBeVisible();
-                await expect(page.getByRole("dialog", { name: "Context" })).toHaveCount(0);
-            }
-
-            const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-            expect(documentWidth).toBeLessThanOrEqual(width);
-            await page.screenshot({ path: testInfo.outputPath(`empty-note-context-${width}.png`) });
+        await expect(page.getByRole("toolbar", { name: "Note tools" })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Open note context" })).toHaveCount(0);
+        for (const title of ["Edit as Markdown", "Edit as formatted text", "Note history", "Add frontmatter", "Split right"]) {
+            await page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: "Commands", exact: true }).click();
+            const palette = page.getByRole("dialog", { name: "Command palette" });
+            await palette.getByRole("combobox").fill(title);
+            await expect(palette.getByRole("option", { name: new RegExp(`^${title}`) }).first()).toBeVisible();
             await page.keyboard.press("Escape");
-            await expect(page.getByRole("button", { name: "Open note context" })).toHaveAttribute(
-                "aria-pressed",
-                "false",
-            );
-            await expect(openButton).toBeFocused();
+            await expect(palette).toBeHidden();
         }
+    });
 
-        await page.setViewportSize({ width: 375, height: 900 });
-        const closeWorkspaceMenu = page.getByRole("button", { name: "Close workspace menu" });
-        if ((await closeWorkspaceMenu.count()) === 0) {
-            await page.getByRole("button", { name: "Open workspace menu" }).click();
+    test("the explorer fits at every width and gives focus back to the note on Escape", async ({ cleanPage: page }, testInfo) => {
+        await goHome(page);
+        await createNote(page, "Explorer layout note", "Paragraph one. Paragraph two.");
+        await closeExplorer(page);
+        const editor = page.locator(".ProseMirror").first();
+
+        for (const width of WIDTHS) {
+            await page.setViewportSize({ width, height: 900 });
+            await closeExplorer(page);
+            await editor.click();
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("e");
+            const explorer = page.getByRole("complementary", { name: "Explorer" });
+            await expect(explorer).toBeVisible();
+            await expect
+                .poll(async () => {
+                    const bounds = await explorer.boundingBox();
+                    return bounds !== null && bounds.x >= 0 && bounds.x + bounds.width <= width + 1;
+                })
+                .toBe(true);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+            await page.screenshot({ path: testInfo.outputPath(`explorer-${width}.png`) });
+
+            // A drawer in a narrow window closes on Escape. A sidebar beside the editor stays and the editor gets the focus.
+            await page.keyboard.press("Escape");
+            await expect(editor).toBeFocused();
+            await expect(page.locator(".writeme-explorer-panel--open")).toHaveCount(width <= 767 ? 0 : 1);
         }
-        await expect(closeWorkspaceMenu).toBeVisible();
-        await page.getByRole("button", { name: "Open note context" }).click();
-        await expect(page.getByRole("dialog", { name: "Context" })).toBeVisible();
-        await page.keyboard.press("Escape");
-        await expect(page.getByRole("button", { name: "Open workspace menu" })).toBeVisible();
     });
 
     for (const theme of ["dark", "light"] as const) {
-        test(`keeps note toolbar groups within the viewport (${theme})`, async ({ cleanPage: page }, testInfo) => {
+        test(`keeps the editor and the status line within the viewport in both editor modes (${theme})`, async ({
+            cleanPage: page,
+        }, testInfo) => {
             await page.goto("/settings/appearance");
             await expect(page.getByRole("heading", { name: "Appearance" })).toBeVisible();
             await page.getByRole("main", { name: "Settings" }).getByRole("combobox").selectOption(theme);
             await page.getByRole("button", { name: "Save Appearance" }).click();
             await goHome(page);
-            await createNote(page, "Toolbar layout note");
+            await createNote(page, "Editor layout note");
 
-            const header = page.locator(".writeme-note-header");
-            const toolbar = page.getByRole("toolbar", { name: "Note tools" });
-            const modeGroup = page.getByRole("group", { name: "Editor mode" });
-            const actionsGroup = page.getByRole("group", { name: "Note actions" });
-
+            const status = page.getByRole("contentinfo", { name: "Status" });
             for (const width of [375, 640, 768, 1280]) {
                 await page.setViewportSize({ width, height: 900 });
-                for (const mode of ["Formatted", "Markdown"]) {
-                    const modeButton = modeGroup.getByRole("button", { name: mode });
-                    await modeButton.click();
-                    await expect(modeButton).toHaveAttribute("aria-pressed", "true");
-                    await expect(toolbar).toBeVisible();
-                    await expect(actionsGroup).toBeVisible();
-                    if (mode === "Formatted") {
-                        await expect(
-                            actionsGroup.getByRole("button", { name: "Open table of contents" }),
-                        ).toBeVisible();
-                    } else {
-                        const vimMode = toolbar.getByRole("checkbox", { name: "Vim mode" });
-                        await expect(vimMode).toBeVisible();
-                        expect(await vimMode.evaluate((element) => element.closest("button") === null)).toBe(true);
-                    }
-
-                    const headerBounds = await header.boundingBox();
-                    const toolbarBounds = await toolbar.boundingBox();
+                for (const mode of ["formatted", "markdown"] as const) {
+                    await setEditorMode(page, mode);
+                    await expect(status).toBeVisible();
+                    const statusBounds = await status.boundingBox();
                     const editorBounds = await page.locator(".writeme-editor").first().boundingBox();
-                    const modeBounds = await modeGroup.boundingBox();
-                    const actionsBounds = await actionsGroup.boundingBox();
-                    const filename = toolbar.getByText("Toolbar layout note", { exact: true });
-                    const filenameBounds = await filename.boundingBox();
-                    if (
-                        !headerBounds ||
-                        !toolbarBounds ||
-                        !editorBounds ||
-                        !modeBounds ||
-                        !actionsBounds ||
-                        !filenameBounds
-                    ) {
-                        throw new Error("Expected visible note header bounds");
-                    }
-
-                    await expect(filename).toHaveText("Toolbar layout note");
-                    expect(toolbarBounds.y + toolbarBounds.height).toBeLessThanOrEqual(headerBounds.y);
-                    expect(toolbarBounds.x).toBeCloseTo(editorBounds.x, 0);
-                    expect(toolbarBounds.width).toBeCloseTo(editorBounds.width, 0);
-                    if (toolbarBounds.width > 672) {expect(toolbarBounds.height).toBeLessThanOrEqual(40);}
-                    expect(
-                        Math.abs(
-                            filenameBounds.x + filenameBounds.width / 2 - (toolbarBounds.x + toolbarBounds.width / 2),
-                        ),
-                    ).toBeLessThanOrEqual(2);
-                    expect(actionsBounds.x).toBeGreaterThanOrEqual(toolbarBounds.x - 1);
-                    expect(actionsBounds.x + actionsBounds.width).toBeLessThanOrEqual(
-                        toolbarBounds.x + toolbarBounds.width + 1,
-                    );
-                    if (toolbarBounds.width <= 672) {
-                        expect(actionsBounds.y).toBeGreaterThanOrEqual(modeBounds.y + modeBounds.height);
-                    }
-
-                    const buttons = actionsGroup.getByRole("button");
-                    expect(await buttons.count()).toBeGreaterThanOrEqual(4);
-                    for (const button of await buttons.all()) {
-                        await expect(button).toHaveAttribute("data-component", "button");
-                        await expect(button).toHaveClass(/__button--theme-ghost-muted/);
-                        const bounds = await button.boundingBox();
-                        if (!bounds) {throw new Error("Expected visible utility button bounds");}
-                        expect(bounds.width).toBeGreaterThanOrEqual(width <= 640 ? 44 : 32);
-                        expect(bounds.height).toBeGreaterThanOrEqual(width <= 640 ? 44 : 32);
-                        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+                    if (!statusBounds || !editorBounds) {throw new Error("Expected visible editor and status line bounds");}
+                    expect(statusBounds.x).toBeGreaterThanOrEqual(0);
+                    expect(statusBounds.x + statusBounds.width).toBeLessThanOrEqual(width + 1);
+                    expect(editorBounds.y + editorBounds.height).toBeLessThanOrEqual(statusBounds.y + 1);
+                    for (const name of ["Notes", "Commands", "Explorer"]) {
+                        const bounds = await status.getByRole("button", { name, exact: true }).boundingBox();
+                        if (!bounds) {throw new Error(`Expected a visible ${name} button`);}
+                        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
                     }
                     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
                     if (width === 375 || width === 1280) {
                         await page.locator(".writeme-editor-page").screenshot({
-                            path: testInfo.outputPath(`note-toolbar-${theme}-${mode}-${width}.png`),
+                            path: testInfo.outputPath(`editor-${theme}-${mode}-${width}.png`),
                         });
-                    }
-                    if (mode === "Formatted") {
-                        const contentsButton = actionsGroup.getByRole("button", { name: "Open table of contents" });
-                        await contentsButton.click();
-                        await expect(contentsButton).toHaveAttribute("aria-expanded", "true");
-                        const contents = page.getByRole("dialog", { name: "Table of contents" });
-                        await expect(contents).toBeVisible();
-                        const bounds = await contents.boundingBox();
-                        if (!bounds) {throw new Error("Expected visible table-of-contents bounds");}
-                        expect(bounds.x).toBeGreaterThanOrEqual(0);
-                        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-                        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-                            width,
-                        );
-                        await contents.getByRole("button", { name: "Close table of contents" }).click();
-                        await expect(contents).not.toBeVisible();
                     }
                 }
             }
         });
     }
 
-    test("captures a long note with the sidebar collapsed", async ({ cleanPage: page }, testInfo) => {
+    test("keeps a long note readable beside the explorer at every width", async ({ cleanPage: page }, testInfo) => {
         await goHome(page);
         const content = Array.from(
             { length: 8 },
             (_, index) =>
-                `Paragraph ${index + 1}. This longer note helps review line wrapping, reading width, and context-panel balance across the responsive layout. ` +
-                "It includes enough text to continue below the first screen without relying on placeholder content.",
+                `Paragraph ${index + 1}. This longer note helps review line wrapping, reading width and the balance with the explorer across the responsive layouts. It includes enough text to continue below the first screen.`,
         ).join(" ");
         await createNote(page, "An intentionally long note title for responsive layout review", content);
-        await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
 
-        for (const width of [375, 640, 768, 960, 1280, 1440]) {
+        for (const width of WIDTHS) {
             await page.setViewportSize({ width, height: 900 });
-            const openButton = page.getByRole("button", { name: "Open note context" });
-            await openButton.click();
-            const context =
-                width <= 959
-                    ? page.getByRole("dialog", { name: "Context" })
-                    : page.getByRole("complementary", { name: "Context" });
-            await expect(context).toBeVisible();
-            if (width <= 959) {
-                await expect
-                    .poll(async () => {
-                        const bounds = await context.boundingBox();
-                        return bounds !== null && bounds.x >= 0 && bounds.x + bounds.width <= width + 1;
-                    })
-                    .toBe(true);
-            }
+            // A window that gets narrow closes the explorer a moment later, so opening it before that would close it.
+            if (width < 768) {await expect(page.locator(".writeme-explorer-panel--open")).toHaveCount(0);}
+            await openExplorer(page);
+            await expect(page.getByRole("complementary", { name: "Explorer" })).toBeVisible();
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-            await page.screenshot({ path: testInfo.outputPath(`long-note-context-${width}.png`) });
-            await page.keyboard.press("Escape");
+            await page.screenshot({ path: testInfo.outputPath(`long-note-explorer-${width}.png`) });
+            await closeExplorer(page);
         }
 
         await page.setViewportSize({ width: 1280, height: 900 });
@@ -243,6 +134,39 @@ test.describe("note context layout", () => {
         await expect(page).toHaveURL(/\/terminal\/[^/]+$/);
         await expect(page.getByRole("group", { name: "Terminal" }).first()).toBeVisible();
         await page.screenshot({ path: testInfo.outputPath("terminal-tab-1280.png") });
+    });
+
+    test("keyboard splits fit at every width and stack in a narrow window", async ({ cleanPage: page }, testInfo) => {
+        await goHome(page);
+        await closeExplorer(page);
+        await createNote(page, "Split layout note", "Some text to split.");
+
+        for (const width of WIDTHS) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.locator(".ProseMirror").first().click();
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("w");
+            await page.keyboard.press("v");
+            const first = page.getByRole("region", { name: "Editor group 1", exact: true });
+            const second = page.getByRole("region", { name: "Editor group 2", exact: true });
+            await expect(second).toHaveAttribute("aria-current", "true");
+            const a = await first.boundingBox();
+            const b = await second.boundingBox();
+            if (!a || !b) {throw new Error("Expected both splits to show");}
+            if (width < 640) {expect(b.y).toBeGreaterThan(a.y);}
+            else {expect(b.x).toBeGreaterThan(a.x);}
+            expect(b.x + b.width).toBeLessThanOrEqual(width + 1);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+            await page.screenshot({ path: testInfo.outputPath(`splits-${width}.png`) });
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("w");
+            await page.keyboard.press("q");
+            await expect(page.getByRole("region", { name: "Editor group 2", exact: true })).toHaveCount(0);
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("w");
+            await page.keyboard.press("q");
+            await expect(page.getByRole("region", { name: "Editor groups" })).toHaveCount(0);
+        }
     });
 
     test("captures a terminal at a mobile viewport", async ({ cleanPage: page }, testInfo) => {

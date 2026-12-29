@@ -1,5 +1,5 @@
 import { addNoteComment, readCommentStorage, selectCommentWords } from "../helpers/comments";
-import { createNote, expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, setEditorMode, test } from "./fixtures";
 
 test("persists sentence comments and offline replies in the production PWA", async ({
     cleanPage: page,
@@ -34,10 +34,7 @@ test("persists sentence comments and offline replies in the production PWA", asy
     await expect(panel).toContainText("Offline reply");
     expect((await readCommentStorage(page)).comments[0]?.comments).toEqual(["Production comment", "Offline reply"]);
     await panel.getByRole("button", { name: "Open comments note" }).click();
-    await page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: "Markdown", exact: true })
-        .click();
+    await setEditorMode(page, "markdown");
     const raw = page.getByRole("textbox", { name: "Markdown note editor", exact: true });
     await expect(raw).toContainText("Production comment");
     const markdown = await raw.innerText();
@@ -49,10 +46,7 @@ test("persists sentence comments and offline replies in the production PWA", asy
         .poll(async () => (await readCommentStorage(page)).comments[0]?.comments, { timeout: 15_000 })
         .toEqual(["Edited offline comment", "Offline reply"]);
     await page.goto(sourceUrl);
-    await page
-        .getByRole("toolbar", { name: "Note tools" })
-        .getByRole("button", { name: "Formatted", exact: true })
-        .click();
+    await setEditorMode(page, "formatted");
     await page
         .getByRole("textbox", { name: "Note editor", exact: true })
         .getByRole("link", { name: "Review this production sentence." })

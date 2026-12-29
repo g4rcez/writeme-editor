@@ -136,7 +136,7 @@ for (const embedded of [false, true]) {
         expect(await readDrawing(page, embedded)).toEqual(saved);
         const menu = mobile
             ? page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "More" })
-            : page.getByRole("button", { name: "Open workspace menu", exact: true });
+            : page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: "Explorer", exact: true });
         await expect(menu).toBeEnabled();
         await menu.tap();
         expect(errors).toEqual([]);

@@ -35,6 +35,21 @@ describe("parseFilterWords", () => {
         expect(hasFilterWords(words)).toBe(false);
     });
 
+    it("reads sort: as an order, not as a filter", () => {
+        const words = parseFilterWords("plan sort:Name tag:work");
+        expect(words.sort).toBe("name");
+        expect(words.text).toBe("plan");
+        expect(words.active).toEqual(["tag:work"]);
+        expect(parseFilterWords("sort:created").sort).toBe("created");
+        expect(parseFilterWords("sort:edited").active).toEqual([]);
+    });
+
+    it("leaves a sort that does not exist in the text", () => {
+        const words = parseFilterWords("sort:size notes");
+        expect(words.sort).toBeNull();
+        expect(words.text).toBe("sort:size notes");
+    });
+
     it("has no filters for a plain search", () => {
         expect(hasFilterWords(parseFilterWords("weekly plan"))).toBe(false);
         expect(parseFilterWords("").text).toBe("");

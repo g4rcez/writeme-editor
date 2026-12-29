@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, goHome, test } from "./fixtures";
+import { expect, goHome, runCommand, test } from "./fixtures";
 
 async function seedNotes(page: Page): Promise<Record<string, string>> {
     return page.evaluate(async () => {
@@ -64,18 +64,12 @@ test("aggregates only unfinished tasks and opens the precise source context with
     await expect(editor).toBeFocused();
     await page.screenshot({ path: info.outputPath("agenda-source.png") });
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page
-        .getByRole("navigation", { name: "Workspace views", exact: true })
-        .getByRole("button", { name: "Open tasks", exact: true })
-        .click();
+    await runCommand(page, "Open tasks");
     await expect(tasks.getByRole("link")).toHaveCount(5);
     await tasks.getByRole("link", { name: "Open Board task in Release board, Todo", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/note/${ids.board}`));
     await expect(page.getByRole("button", { name: "Edit Board task", exact: true })).toBeFocused();
-    await page
-        .getByRole("navigation", { name: "Workspace navigation", exact: true })
-        .getByRole("button", { name: "Open tasks", exact: true })
-        .click();
+    await runCommand(page, "Open tasks");
     await expect(tasks.getByRole("link")).toHaveCount(5);
     await tasks.getByRole("link", { name: "Open Send summary in Team meeting, Actions", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/note/${ids.meeting}`));
@@ -133,7 +127,9 @@ test("keeps journal dates separate and preserves daily notes across date navigat
     await expect(page.getByLabel("Journal date")).toHaveValue("2025-12-31");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Open workspace menu", exact: true })).toBeVisible();
+    await expect(
+        page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: "Explorer", exact: true }),
+    ).toBeVisible();
     await page.screenshot({ path: info.outputPath("today-narrow.png") });
     const lastTask = page.getByRole("region", { name: "Unfinished tasks", exact: true }).getByRole("link").last();
     await lastTask.scrollIntoViewIfNeeded();
@@ -176,7 +172,7 @@ test("provides empty, loading, error and retry states without creating notes", a
             repositories.notes.getAll = original;
         });
     });
-    await page.getByRole("button", { name: "Open tasks", exact: true }).first().click();
+    await runCommand(page, "Open tasks");
     await expect(page.getByRole("status").filter({ hasText: "Loading workspace notes" })).toBeVisible();
     await expect(page.getByRole("alert")).toContainText("Could not read agenda notes");
     await page.evaluate(() => Reflect.get(window, "restoreAgendaLoader")());
@@ -356,7 +352,7 @@ for (const intent of ["change date", "leave Today", "cancel calendar", "leave ca
                 window.history.pushState(null, "", "/tasks");
                 window.dispatchEvent(new PopStateEvent("popstate"));
             });}
-        else {await page.getByRole("button", { name: "Open tasks", exact: true }).first().click();}
+        else {await runCommand(page, "Open tasks");}
         const destination = page.url();
         await page.evaluate(async () => {
             Reflect.get(window, "releaseDailyLookup")();

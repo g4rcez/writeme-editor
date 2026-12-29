@@ -1,4 +1,4 @@
-import { createNote, expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, openExplorer, test } from "./fixtures";
 
 const tabSelector = "[data-tab-id]";
 type TabPersistenceProbe = { started: boolean; release: () => void; restore: () => void };
@@ -17,6 +17,7 @@ test.describe("Note tab lifecycle", () => {
         const firstTabId = await tabs.first().getAttribute("data-tab-id");
 
         if (!firstTabId) {throw new Error("Expected the first document tab to have an ID.");}
+        await openExplorer(page);
         await page
             .getByRole("list", { name: "Notes", exact: true })
             .getByRole("button", { name: /^First document / })
@@ -75,6 +76,7 @@ test.describe("Note tab lifecycle", () => {
                     return event.defaultPrevented;
                 }),
             ).toBe(true);
+            await openExplorer(page);
             await page
                 .getByRole("list", { name: "Notes", exact: true })
                 .getByRole("button", { name: /^Deferred document / })
@@ -167,6 +169,7 @@ test.describe("Note tab lifecycle", () => {
         await page.reload();
         await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
         await expect(tabs).toHaveCount(0);
+        await openExplorer(page);
         await page
             .getByRole("list", { name: "Notes", exact: true })
             .getByRole("button", { name: /^Keep this document / })

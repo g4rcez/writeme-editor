@@ -1,4 +1,4 @@
-import { createNote, goHome, test, expect } from "./fixtures";
+import { createNote, expect, goHome, runCommand, test } from "./fixtures";
 
 test.describe("note history recovery", () => {
     test("previews versions side by side and preserves the current version when restoring", async ({
@@ -15,7 +15,7 @@ test.describe("note history recovery", () => {
         await expect(saveStatus).toHaveText("Unsaved changes");
         await expect(saveStatus).toHaveText("Saved", { timeout: 15_000 });
 
-        await page.getByRole("button", { name: "History", exact: true }).click();
+        await runCommand(page, "Note history");
         const history = page.getByRole("dialog", { name: "Note history" });
         await expect(history).toBeVisible();
         const currentNote = history.getByRole("region", { name: "Current note" });

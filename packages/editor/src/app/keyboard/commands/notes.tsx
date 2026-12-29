@@ -1,19 +1,18 @@
 import { editorGlobalRef } from "@/app/editor-global-ref";
 import { addFrontmatterToCurrentEditor } from "@/app/frontmatter";
 import { notificationRef } from "@/app/notification-ref";
-import { saveNoteTitle } from "@/app/note-title";
 import { getEditorMarkdown } from "@/lib/editor-storage";
 import { utf8ToBase64 } from "@/lib/encoding";
 import { isElectron } from "@/lib/is-electron";
 import { isMobile } from "@/lib/platform";
-import { useLayoutStore } from "@/app/contexts/layout-context";
+import { renameNoteWithPrompt, toggleNoteFavorite } from "@/app/picker/note-actions";
 import { openTodayNote } from "@/app/picker/open-note";
-import { isFloatingEditorWindow } from "@/lib/window-mode";
+import { exportNote, importMarkdownNote } from "@/lib/note-transfer";
 import { printDocument } from "@/lib/print-document";
+import { requestNotePageAction } from "@/lib/note-page-actions";
 import { globalDispatch, globalState } from "@/store/global.store";
+import { SettingsService } from "@/store/settings";
 import type { NoteCreationType } from "@/store/global.store";
-import { Note } from "@/store/note";
-import { repositories } from "@/store/repositories";
 import { uiDispatch } from "@/store/ui.store";
 import type { AppCommand } from "../command-types";
 
@@ -37,26 +36,15 @@ function createCommand(
     };
 }
 
-async function addCurrentNoteToFavorites(): Promise<void> {
-    const state = globalState();
-    const note = state.note;
-    if (!note) {return;}
-    const updatedNote = Note.parse({ ...note, favorite: true });
-    try {
-        await repositories.notes.update(updatedNote.id, updatedNote);
-        const notes = state.notes.some((item) => item.id === updatedNote.id)
-            ? state.notes.map((item) => (item.id === updatedNote.id ? updatedNote : item))
-            : state.notes.concat(updatedNote);
-        globalDispatch.setNote(updatedNote);
-        globalDispatch.notes(notes);
-        notificationRef.current?.(<span>Added {updatedNote.title} to favorites</span>, {
-            theme: "success",
-            closable: true,
-            timeout: 3000,
-        });
-    } catch (error) {
-        uiDispatch.setError(error instanceof Error ? error.message : "Failed to add note to favorites");
-    }
+async function toggleCurrentNoteFavorite(): Promise<void> {
+    const note = globalState().note;
+    if (!note || !(await toggleNoteFavorite(note))) {return;}
+    notificationRef.current?.(
+        <span>
+            {note.favorite ? "Removed" : "Added"} {note.title} {note.favorite ? "from" : "to"} favorites
+        </span>,
+        { theme: "success", closable: true, timeout: 3000 },
+    );
 }
 
 function shareCurrentNote(): void {
@@ -71,23 +59,129 @@ function shareCurrentNote(): void {
 
 export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
     {
+        id: "note.mode",
+        title: "Switch editor mode",
+        description: "Switch the open note between the formatted editor and its Markdown source.",
+        group: "Notes",
+        sequence: "m m",
+        when: hasNote,
+        run: () => requestNotePageAction("toggle-editor-mode"),
+    },
+    {
+        id: "note.mode.markdown",
+        title: "Edit as Markdown",
+        description: "Show the Markdown source of the open note.",
+        group: "Notes",
+        when: hasNote,
+        run: () => requestNotePageAction("editor-mode-markdown"),
+    },
+    {
+        id: "note.mode.formatted",
+        title: "Edit as formatted text",
+        description: "Show the open note as formatted text.",
+        group: "Notes",
+        when: hasNote,
+        run: () => requestNotePageAction("editor-mode-formatted"),
+    },
+    {
+        id: "note.history",
+        title: "Note history",
+        description: "See earlier versions of the open note and restore one.",
+        group: "Notes",
+        sequence: "m h",
+        when: hasNote,
+        run: () => requestNotePageAction("open-history"),
+    },
+    {
+        id: "note.vim",
+        title: "Toggle Vim mode",
+        description: "Turn Vim keys in the editor on or off.",
+        group: "Notes",
+        run: async () => {
+            await SettingsService.save({ vimMode: !SettingsService.load().vimMode });
+        },
+    },
+    {
+        id: "splits.right",
+        title: "Split right",
+        description: "Open the note again in a split on the right. The new split is the active one.",
+        group: "Splits",
+        sequence: "w v",
+        when: hasNote,
+        run: () => requestNotePageAction("split-right"),
+    },
+    {
+        id: "splits.down",
+        title: "Split down",
+        description: "Open the note again in a split below.",
+        group: "Splits",
+        sequence: "w s",
+        when: hasNote,
+        run: () => requestNotePageAction("split-down"),
+    },
+    ...(["left", "right", "up", "down"] as const).map(
+        (direction): AppCommand => ({
+            id: `splits.focus-${direction}`,
+            title: `Focus the split on the ${direction}`,
+            description: `Move to the split that lies to the ${direction} on the screen.`,
+            group: "Splits",
+            sequence: `w Arrow${direction[0]!.toUpperCase()}${direction.slice(1)}`,
+            when: hasNote,
+            run: () => requestNotePageAction(`split-focus-${direction}`),
+        }),
+    ),
+    {
+        id: "splits.grow",
+        title: "Make the split bigger",
+        description: "Give the active split more of the space.",
+        group: "Splits",
+        sequence: "w +",
+        when: hasNote,
+        run: () => requestNotePageAction("split-grow"),
+    },
+    {
+        id: "splits.shrink",
+        title: "Make the split smaller",
+        description: "Give the active split less of the space.",
+        group: "Splits",
+        sequence: "w -",
+        when: hasNote,
+        run: () => requestNotePageAction("split-shrink"),
+    },
+    {
+        id: "splits.equal",
+        title: "Make the splits equal",
+        description: "Give every split the same size.",
+        group: "Splits",
+        sequence: "w =",
+        when: hasNote,
+        run: () => requestNotePageAction("split-equal"),
+    },
+    {
+        id: "splits.close",
+        title: "Close split",
+        description: "Close the active split. The last split goes back to a single editor.",
+        group: "Splits",
+        sequence: "w q",
+        when: hasNote,
+        run: () => requestNotePageAction("split-close"),
+    },
+    {
+        id: "note.info",
+        title: "Note info",
+        description: "Show the properties and tags of the open note.",
+        group: "Notes",
+        sequence: "m i",
+        when: () => globalState().note !== null,
+        run: () => globalDispatch.setNoteInfoDialog(true),
+    },
+    {
         id: "notes.open-today",
         title: "Open today's note",
         description: "Open the quick note of today, or create it.",
         group: "Notes",
         sequence: "g d",
         run: ({ navigate }) => openTodayNote(navigate),
-    },
-    {
-        id: "notes.search-content",
-        title: "Search note content",
-        description: "Search the text of your notes.",
-        group: "Notes",
-        available: () => !isFloatingEditorWindow,
-        run: () => {
-            useLayoutStore.dispatchers.setActivity("search");
-            uiDispatch.setSidebarOpen(true);
-        },
     },
     createCommand("note.new", "New note", "Create a blank note.", "note", {
         shortcuts: ["Mod+N"],
@@ -155,15 +249,27 @@ export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
         run: () => {
             const note = globalState().note;
             if (!note) {return;}
-            uiDispatch.setPrompt({
-                open: true,
-                title: "Rename note",
-                initialValue: note.title,
-                placeholder: "Note title",
-                onConfirm: (title) => {
-                    void saveNoteTitle(note, title, globalDispatch);
-                },
-            });
+            renameNoteWithPrompt(note);
+        },
+    },
+    {
+        id: "note.import-markdown",
+        title: "Import Markdown",
+        description: "Create a note from a Markdown file.",
+        group: "Notes",
+        available: isMobile,
+        run: ({ navigate }) => importMarkdownNote(navigate),
+    },
+    {
+        id: "note.export",
+        title: "Export note",
+        description: "Save or share the current note as a file.",
+        group: "Notes",
+        available: isMobile,
+        when: hasNote,
+        run: async () => {
+            const note = globalState().note;
+            if (note) {await exportNote(note);}
         },
     },
     {
@@ -176,14 +282,13 @@ export const NOTE_COMMANDS: ReadonlyArray<AppCommand> = [
     {
         id: "note.add-favorite",
         title: "Add current note as favorite",
-        description: "Add the current note to the favorites.",
+        dynamicTitle: () =>
+            globalState().note?.favorite ? "Remove current note from favorites" : "Add current note as favorite",
+        description: "Add the current note to the favorites, or remove it.",
         group: "Notes",
         sequence: "m f",
-        when: () => {
-            const note = globalState().note;
-            return note !== null && !note.favorite;
-        },
-        run: addCurrentNoteToFavorites,
+        when: hasNote,
+        run: toggleCurrentNoteFavorite,
     },
     {
         id: "note.share",

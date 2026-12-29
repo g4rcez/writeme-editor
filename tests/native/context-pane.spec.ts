@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-test("shows workspace file status and Markdown tags in the native note context drawer", async () => {
+test("shows workspace file status in the Links list and Markdown tags in the note info of the native app", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "writeme-context-native-"));
     const workspace = path.join(directory, "workspace");
     const bootstrap = path.join(directory, "bootstrap.cjs");
@@ -77,31 +77,28 @@ test("shows workspace file status and Markdown tags in the native note context d
             window.location.hash = `/note/${id}`;
         }, noteIds.sourceId);
         await expect(page.getByRole("textbox", { name: "Note editor", exact: true })).toContainText("#hashtag");
-        const context = page.locator(".writeme-context-modal");
-        await page.getByRole("button", { name: "Open note context", exact: true }).click();
-        await context.getByText("File references", { exact: true }).click();
-        await expect(context.getByRole("link", { name: /README\.md/ })).toBeVisible();
-        await expect(context.getByRole("link", { name: /maestro\.md/ })).toBeVisible();
-        await expect(context.getByRole("link", { name: /missing\.md/ })).toHaveCount(0);
-        await expect(context.getByRole("link")).toHaveCount(2);
+        const sequence = async (...keys: Array<string>): Promise<void> => {
+            await page.keyboard.press("ControlOrMeta+;");
+            for (const key of keys) {await page.keyboard.press(key);}
+        };
+        await page.getByRole("textbox", { name: "Note editor", exact: true }).click();
+        await sequence("f", "l");
+        const links = page.getByRole("dialog", { name: "Links and backlinks" });
+        await expect(links.getByText("Files this note refers to")).toBeVisible();
+        await expect(links.getByRole("option", { name: /README\.md/ })).toBeVisible();
+        await expect(links.getByRole("option", { name: /maestro\.md/ })).toBeVisible();
+        await expect(links.getByRole("option", { name: /missing\.md.*Missing from the workspace/ })).toBeVisible();
 
-        const unresolvedSection = context.locator("details").filter({ hasText: "Unresolved references" });
-        await unresolvedSection.locator("summary").click();
-        await expect(unresolvedSection.locator("summary")).toContainText("1");
-        await expect(unresolvedSection.getByText("Missing from workspace", { exact: true })).toBeVisible();
-        await expect(unresolvedSection.getByText("missing.md", { exact: true }).first()).toBeVisible();
+        await page.keyboard.press("Escape");
+        await sequence("m", "i");
+        const info = page.getByRole("dialog", { name: "Note info" });
+        await expect(info.getByText("#hashtag")).toBeVisible();
+        await page.keyboard.press("Escape");
 
-        await context.getByText("Tags", { exact: true }).click();
-        await expect(context.getByText("#hashtag", { exact: true })).toBeVisible();
-
-        const readmeLink = context.getByRole("link", { name: /README\.md/ });
-        const readmeHref = await readmeLink.getAttribute("href");
-        expect(readmeHref).toBe(`#/note/${noteIds.readmeId}`);
-        await readmeLink.click();
-        await expect.poll(() => page.evaluate(() => window.location.hash)).toBe(readmeHref);
-        await expect(context.locator(".writeme-context-modal-note")).toHaveText("Project", {
-            timeout: 15_000,
-        });
+        await sequence("f", "l");
+        await links.getByRole("option", { name: /README\.md/ }).click();
+        await expect.poll(() => page.evaluate(() => window.location.hash)).toBe(`#/note/${noteIds.readmeId}`);
+        await expect(page.getByRole("contentinfo", { name: "Status" })).toContainText("README.md", { timeout: 15_000 });
     } finally {
         await application?.close();
         await rm(directory, { recursive: true, force: true });

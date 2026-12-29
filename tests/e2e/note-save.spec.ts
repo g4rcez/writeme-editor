@@ -1,10 +1,10 @@
-import { createNote, goHome, test, expect } from "./fixtures";
+import { createNote, expect, goHome, openHome, setEditorMode, test } from "./fixtures";
 
 for (const mode of ["formatted", "markdown"] as const) {
     test(`keeps edits made while ${mode} saving is in progress`, async ({ cleanPage: page }) => {
         await goHome(page);
         await createNote(page, "Slow save");
-        if (mode === "markdown") {await page.getByRole("button", { name: "Markdown", exact: true }).click();}
+        if (mode === "markdown") {await setEditorMode(page, "markdown");}
         await page.evaluate(async () => {
             const path = "/packages/editor/src/store/repositories/index.ts";
             const { repositories } = await import(path);
@@ -41,10 +41,10 @@ for (const mode of ["formatted", "markdown"] as const) {
         await expect(confirmation).toBeVisible();
         await confirmation.getByRole("button", { name: "OK", exact: true }).click();
         await expect(confirmation).toBeHidden();
-        await page.getByRole("button", { name: "Go to home", exact: true }).click();
+        await openHome(page);
         await expect(page.getByRole("heading", { name: "Your notes, ready when you are." })).toBeVisible();
         await createNote(page, "Save shortcut");
-        if (mode === "markdown") {await page.getByRole("button", { name: "Markdown", exact: true }).click();}
+        if (mode === "markdown") {await setEditorMode(page, "markdown");}
         const editor = page.locator(mode === "formatted" ? ".ProseMirror" : ".cm-content").first();
         const status = page.locator(".writeme-editor-status-bar output").first();
         for (const modifier of ["Control", "Meta"]) {
@@ -70,7 +70,7 @@ for (const mode of ["formatted", "markdown"] as const) {
         });
         const url = await createNote(page, "Metadata save");
         const id = url.split("/").pop()!;
-        if (mode === "markdown") {await page.getByRole("button", { name: "Markdown", exact: true }).click();}
+        if (mode === "markdown") {await setEditorMode(page, "markdown");}
         const editor = page.locator(mode === "formatted" ? ".ProseMirror" : ".cm-content").first();
         for (const marker of ["before typing", "while dirty"]) {
             await page.evaluate(
@@ -119,7 +119,7 @@ for (const mode of ["formatted", "markdown"] as const) {
             });
             const url = await createNote(page, "Conditional save");
             const id = url.split("/").pop()!;
-            if (mode === "markdown") {await page.getByRole("button", { name: "Markdown", exact: true }).click();}
+            if (mode === "markdown") {await setEditorMode(page, "markdown");}
             const editor = page.locator(`#editor-container-${id}`).getByRole("textbox", {
                 name: mode === "formatted" ? "Note editor" : "Markdown note editor",
                 exact: true,

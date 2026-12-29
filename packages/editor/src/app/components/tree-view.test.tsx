@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileSearchEvent, TreeNode } from "@/types/tree";
+import { uiDispatch } from "@/store/ui.store";
 import { TreeView } from "./tree-view";
 
 vi.mock("@/lib/is-electron", () => ({
@@ -72,6 +73,7 @@ describe("TreeView", () => {
             return { success: true, newPath };
         });
 
+        vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
         Object.assign(window, {
             electronAPI: {
                 fs: {
@@ -378,7 +380,103 @@ describe("TreeView", () => {
         const input = await screen.findByRole("textbox", {}, { timeout: 10_000 });
         const pendingRow = input.parentElement;
 
-        expect(pendingRow).toHaveStyle({ paddingLeft: "28px" });
+        expect(pendingRow).toHaveStyle({ paddingLeft: "30px" });
         expect(pendingRow?.firstElementChild).toHaveClass("w-4");
     }, 15_000);
+
+    const folderAndFile: Array<TreeNode> = [
+        { name: "docs", path: "/workspace/docs", type: "directory" },
+        { name: "existing.md", path: "/workspace/existing.md", type: "file", extension: ".md" },
+    ];
+    const row = (name: string): HTMLElement => screen.getByText(name).closest<HTMLElement>('[role="treeitem"]')!;
+    const rename = async (from: string, to: string): Promise<void> => {
+        fireEvent.mouseMove(row(from));
+        fireEvent.keyDown(row(from), { key: "F2" });
+        const input = await screen.findByPlaceholderText("New name");
+        expect(input).toHaveValue(from);
+        fireEvent.change(input, { target: { value: to } });
+        fireEvent.submit(input.closest("form")!);
+    };
+
+    it("renames the focused file with F2", async () => {
+        const onMove = vi.fn(async () => true);
+        render(<TreeView rootPath="/workspace" map={new Map()} onFileSelect={vi.fn()} onMove={onMove} />);
+        await screen.findByText("existing.md");
+
+        await rename("existing.md", "renamed.md");
+
+        await waitFor(() =>
+            expect(onMove).toHaveBeenCalledWith(
+                expect.objectContaining({ path: "/workspace/existing.md" }),
+                "/workspace",
+                "/workspace/renamed.md",
+            ),
+        );
+    });
+
+    it("does not rename over a file that exists, nor into another folder", async () => {
+        directoryEntries["/workspace"] = [
+            ...directoryEntries["/workspace"]!,
+            { name: "taken.md", path: "/workspace/taken.md", type: "file", extension: ".md" },
+        ];
+        const onMove = vi.fn(async () => true);
+        const setError = vi.spyOn(uiDispatch, "setError");
+        render(<TreeView rootPath="/workspace" map={new Map()} onFileSelect={vi.fn()} onMove={onMove} />);
+        await screen.findByText("existing.md");
+
+        await rename("existing.md", "taken.md");
+        await waitFor(() => expect(setError).toHaveBeenCalledWith('"taken.md" already exists in that folder.'));
+        await rename("existing.md", "../outside.md");
+        await waitFor(() => expect(setError).toHaveBeenCalledTimes(2));
+
+        expect(onMove).not.toHaveBeenCalled();
+        expect(screen.getByText("existing.md")).toBeInTheDocument();
+    });
+
+    it("changes only the case of a name on a disk that ignores case", async () => {
+        statFile.mockResolvedValue({ success: true, exists: true });
+        const onMove = vi.fn(async () => true);
+        render(<TreeView rootPath="/workspace" map={new Map()} onFileSelect={vi.fn()} onMove={onMove} />);
+        await screen.findByText("existing.md");
+
+        await rename("existing.md", "Existing.md");
+
+        await waitFor(() => expect(onMove).toHaveBeenCalledOnce());
+    });
+
+    it("moves a file to a folder with cut and paste", async () => {
+        directoryEntries["/workspace"] = folderAndFile;
+        directoryEntries["/workspace/docs"] = [];
+        render(<TreeView rootPath="/workspace" map={new Map()} onFileSelect={vi.fn()} />);
+        await screen.findByText("existing.md");
+
+        fireEvent.mouseMove(row("existing.md"));
+        fireEvent.keyDown(row("existing.md"), { key: "x", ctrlKey: true });
+        expect(screen.getByRole("status")).toHaveTextContent("existing.md is cut");
+        fireEvent.mouseMove(row("docs"));
+        fireEvent.keyDown(row("docs"), { key: "v", ctrlKey: true });
+
+        await waitFor(() => expect(moveFile).toHaveBeenCalledWith("/workspace/existing.md", "/workspace/docs/existing.md"));
+        await waitFor(() => expect(row("existing.md")).toHaveFocus());
+        expect(row("docs")).toHaveAttribute("aria-expanded", "true");
+        expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    });
+
+    it("cancels a cut with Escape, and leaves the next Escape to the panel", async () => {
+        const onPanelKeyDown = vi.fn();
+        render(
+            <div onKeyDown={onPanelKeyDown}>
+                <TreeView rootPath="/workspace" map={new Map()} onFileSelect={vi.fn()} />
+            </div>,
+        );
+        await screen.findByText("existing.md");
+        fireEvent.keyDown(row("existing.md"), { key: "x", ctrlKey: true });
+
+        fireEvent.keyDown(row("existing.md"), { key: "Escape" });
+        expect(screen.getByRole("status")).toBeEmptyDOMElement();
+        expect(onPanelKeyDown).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(row("existing.md"), { key: "Escape" });
+        expect(onPanelKeyDown).toHaveBeenCalledOnce();
+    });
 });

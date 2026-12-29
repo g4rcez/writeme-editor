@@ -38,6 +38,9 @@ const ReadItLaterDialog = lazy(() =>
     import("@/app/components/read-it-later-dialog").then((m) => ({ default: m.ReadItLaterDialog })),
 );
 const TasksDialog = lazy(() => import("@/app/components/tasks-dialog").then((m) => ({ default: m.TasksDialog })));
+const NoteInfoDialog = lazy(() =>
+    import("@/app/components/note-info-dialog").then((m) => ({ default: m.NoteInfoDialog })),
+);
 const KeyHints = lazy(() => import("@/app/keyboard/key-hints").then((m) => ({ default: m.KeyHints })));
 const ShortcutsCommands = lazy(() =>
     import("@/app/tutorial/shortcuts-commands").then((m) => ({ default: m.ShortcutsCommands })),
@@ -52,6 +55,7 @@ export function LayoutDialogs() {
         createVariableOpen: state.createVariableDialog.isOpen,
         directoryBrowserDialog: state.directoryBrowserDialog,
         help: state.help,
+        noteInfoDialog: state.noteInfoDialog,
         inspectJsonDialog: state.inspectJsonDialog,
         readItLaterDialog: state.readItLaterDialog,
     }));
@@ -75,6 +79,9 @@ export function LayoutDialogs() {
             </LazyWhenOpen>
             <LazyWhenOpen open={ui.findReplaceOpen}>
                 <FindReplaceBar />
+            </LazyWhenOpen>
+            <LazyWhenOpen open={state.noteInfoDialog}>
+                <NoteInfoDialog />
             </LazyWhenOpen>
             <LazyWhenOpen open={state.createNoteOpen}>
                 <CreateNoteDialog />

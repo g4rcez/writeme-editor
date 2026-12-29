@@ -26,122 +26,10 @@
     }
 }
 
-.writeme-aside-panel {
-    @apply flex-shrink-0 overflow-hidden print:hidden;
-    background-color: var(--wm-surface-1);
-    transition:
-        width 220ms cubic-bezier(0.16, 1, 0.3, 1),
-        opacity 180ms ease-out;
-}
-
-.writeme-aside-panel[data-resizing] {
-    transition: none;
-}
-
-.writeme-aside-panel--open {
-    @apply border-r opacity-100;
-    width: var(--panel-w);
-    border-color: color-mix(in srgb, var(--var-color-border) 55%, transparent);
-}
-
-.writeme-aside-panel--collapsed {
-    @apply w-0 border-r-0 opacity-0;
-}
-
-.writeme-aside-panel-inner {
-    @apply flex h-full min-h-full flex-1 flex-col print:hidden;
-    background-color: var(--wm-surface-1);
-    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .writeme-aside-panel,
-    .writeme-aside-panel-inner {
-        transition: none;
-    }
-}
-
-.writeme-aside-panel[data-resizing] .writeme-aside-panel-inner {
-    transition: none;
-}
-
-.writeme-aside-resize {
-    @apply z-10 -ml-px w-1 flex-shrink-0 cursor-col-resize transition-colors focus-visible:bg-primary/50 focus-visible:outline-none print:hidden;
-}
-
-.writeme-aside-resize:hover {
-    background-color: color-mix(in srgb, var(--var-color-primary) 55%, transparent);
-}
-
-.writeme-aside-nav {
-    @apply flex h-full w-full flex-col border-r backdrop-blur-xl;
-    border-color: color-mix(in srgb, var(--var-color-border) 40%, transparent);
-}
-
-.writeme-aside-nav-header {
-    @apply p-2;
-}
-
-.writeme-aside-nav-title {
-    @apply flex items-center gap-2 px-1.5 py-1.5 font-semibold text-foreground;
-}
-
-.writeme-aside-nav-content {
-    @apply flex-1 overflow-y-auto px-1.5 pb-3;
-    scrollbar-width: none;
-}
-
-.writeme-aside-nav-content::-webkit-scrollbar {
-    display: none;
-}
-
-.writeme-aside-nav-item {
-    @apply flex w-full items-center gap-2 rounded-none px-2 py-1.5 text-sm transition-colors;
-}
-
-.writeme-aside-nav-item--active {
-    @apply font-medium text-primary;
-    background-color: color-mix(in srgb, var(--var-color-primary) 10%, transparent);
-}
-
-.writeme-aside-nav-item--inactive {
-    @apply text-foreground/55 hover:text-foreground;
-}
-
-.writeme-aside-nav-item--inactive:hover {
-    background-color: color-mix(in srgb, var(--var-color-muted) 50%, transparent);
-}
-
-.writeme-aside-nav-section {
-    @apply mt-4 mb-1 px-2 py-1.5 text-xs font-semibold tracking-wider uppercase;
-    color: color-mix(in srgb, var(--var-color-foreground) 35%, transparent);
-}
-
-.writeme-aside-nav-footer {
-    @apply border-t p-2;
-    border-color: color-mix(in srgb, var(--var-color-border) 40%, transparent);
-}
-
-.writeme-sidebar-shell button {
-    @apply min-h-9;
 }
 
 @media (max-width: 767px) {
-    .writeme-sidebar-shell .writeme-search-pane button,
-    .writeme-sidebar-shell .writeme-search-pane input,
-    .writeme-sidebar-shell .writeme-search-pane select,
-    .writeme-sidebar-shell .writeme-search-mobile-nav button {
-        @apply min-h-11;
-    }
-}
-
-.writeme-sidebar-shell header > button,
-.writeme-sidebar-shell button[aria-label="Find anything"] {
-    @apply min-w-9;
-}
-
-.writeme-sidebar-create-action {
-    @apply size-9;
 }
 
 .writeme-sidebar-v2-tree [role="treeitem"][aria-selected="true"] {
@@ -149,7 +37,7 @@
     box-shadow: inset 2px 0 0 color-mix(in srgb, var(--var-color-primary) 75%, transparent);
 }
 .writeme-sidebar-v2-tree [role="tree"] {
-    @apply px-2 py-2;
+    @apply px-0 py-1;
 }
 
 .writeme-sidebar-v2-tree [role="treeitem"] {
@@ -157,18 +45,6 @@
 }
 
 @media (pointer: coarse) {
-    .writeme-sidebar-shell button {
-        @apply min-h-11;
-    }
-
-    .writeme-sidebar-shell header > button,
-    .writeme-sidebar-shell button[aria-label="Find anything"] {
-        @apply min-w-11;
-    }
-
-    .writeme-sidebar-create-action {
-        @apply size-11;
-    }
 
     .writeme-sidebar-v2-tree [role="treeitem"] {
         @apply min-h-11;
@@ -188,13 +64,13 @@
 }
 
 .writeme-note-header {
-    @apply mx-auto flex flex-col gap-2 bg-background pb-3;
+    @apply mx-auto flex flex-col gap-3 bg-background pb-3;
     container-type: inline-size;
     padding-top: clamp(1.25rem, 3vw, 2rem);
 }
 
 .writeme-note-title-editor {
-    font-size: 1.75rem;
+    font-size: 2.25rem;
     line-height: 1.2;
     letter-spacing: 0.05ch;
 }
@@ -362,10 +238,6 @@
     border-color: color-mix(in srgb, var(--var-color-border) 55%, transparent);
 }
 
-.writeme-app-header-start {
-    @apply min-w-0 justify-self-start;
-}
-
 .writeme-app-header-tabs {
     @apply min-h-0 min-w-0 flex-1 self-stretch;
 }
@@ -376,7 +248,7 @@
 }
 
 .writeme-app-header-tabs .writeme-tabs-bar-new {
-    @apply h-full w-10;
+    @apply my-auto mr-2 ml-1 flex size-7 shrink-0 border-l-0 items-center justify-center rounded-md bg-primary/10 text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
 }
 
 .writeme-app-header-actions {
@@ -385,10 +257,6 @@
 
 .writeme-header-action {
     @apply flex size-8 items-center justify-center rounded-none text-muted-foreground transition-[background-color,color] hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
-}
-
-.writeme-mobile-header-action {
-    @apply hidden;
 }
 
 .writeme-tabs-bar {
@@ -406,71 +274,6 @@
     border-color: color-mix(in srgb, var(--var-color-border) 55%, transparent);
 }
 
-.writeme-context-pane-content {
-    @apply min-h-0 flex-1 overflow-y-auto p-2;
-}
-
-.writeme-context-modal.__modal--type-drawer {
-    width: min(20rem, 86vw);
-    min-width: min(20rem, 86vw);
-    max-width: 86vw;
-    height: 100vh;
-}
-
-.writeme-context-modal-body {
-    @apply flex min-h-0 flex-col overflow-hidden p-0;
-}
-
-.writeme-context-modal-note {
-    @apply shrink-0 truncate border-b border-border/40 px-3 py-2 text-sm font-medium text-foreground;
-}
-
-.writeme-context-section {
-    @apply border-b py-2 last:border-b-0;
-    border-color: color-mix(in srgb, var(--var-color-border) 40%, transparent);
-}
-
-.writeme-context-section summary {
-    @apply flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded-none px-1.5 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground;
-}
-
-.writeme-context-section summary::-webkit-details-marker {
-    display: none;
-}
-
-.writeme-context-section summary::after {
-    content: "+";
-    @apply text-sm font-normal text-muted-foreground/60;
-}
-
-.writeme-context-section[open] summary::after {
-    content: "−";
-}
-
-.writeme-context-list {
-    @apply mt-1 flex flex-col gap-0.5;
-}
-
-.writeme-context-list-button {
-    @apply min-h-8 w-full rounded-none px-2 py-1 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
-}
-
-.writeme-context-empty {
-    @apply px-2.5 py-2 text-xs leading-5 text-muted-foreground/70;
-}
-
-.writeme-context-property {
-    @apply flex items-start justify-between gap-3 px-2.5 py-1.5 text-xs;
-}
-
-.writeme-context-property dt {
-    @apply shrink-0 text-muted-foreground;
-}
-
-.writeme-context-property dd {
-    @apply min-w-0 truncate text-right text-foreground;
-}
-
 .writeme-settings-card {
     @apply overflow-hidden rounded-none border border-border/45 bg-card-background shadow-none;
 }
@@ -483,10 +286,6 @@
     @apply p-4 sm:p-5;
 }
 
-.writeme-mobile-sidebar-backdrop {
-    display: none;
-}
-
 .writeme-editor-status-bar {
     @apply sticky bottom-0 z-10 mt-auto flex min-h-7 flex-wrap items-center justify-end gap-x-2 gap-y-1 border-t px-1 py-1 text-xs text-muted-foreground;
     background-color: color-mix(in srgb, var(--var-color-background) 94%, transparent);
@@ -494,64 +293,15 @@
 }
 
 @media (max-width: 959px) {
-    .writeme-aside-panel {
-        position: absolute;
-        z-index: 40;
-        top: 0;
-        bottom: 0;
-        left: 3.5rem;
-        width: 0;
-        box-shadow: 1rem 0 2rem color-mix(in srgb, var(--var-color-background) 20%, transparent);
-    }
-
-    .writeme-aside-panel--open {
-        z-index: 40;
-        width: min(320px, calc(100vw - 3.5rem));
-    }
-
-    .writeme-aside-panel-inner {
-        width: min(320px, calc(100vw - 3.5rem)) !important;
-    }
-
-    .writeme-aside-resize {
-        display: none;
-    }
-
-    .writeme-mobile-sidebar-backdrop {
-        @apply fixed inset-0 z-30 bg-floating-overlay;
-    }
 }
 
 @media (min-width: 640px) {
-    .writeme-app-header-start {
-        display: none;
-    }
 }
 
 @media (max-width: 639px) {
-    .writeme-aside-activity-bar {
-        display: none;
-    }
-
-    .writeme-aside-panel {
-        left: 0;
-    }
-
-    .writeme-aside-panel--open,
-    .writeme-aside-panel-inner {
-        width: min(320px, 88vw) !important;
-    }
-
-    .writeme-mobile-header-action {
-        @apply flex;
-    }
 
     .writeme-app-header {
         @apply gap-1 px-2;
-    }
-
-    .writeme-app-header-start {
-        @apply gap-1;
     }
 
     .writeme-note-title-editor {
@@ -606,4 +356,204 @@
 
 .writeme-reminder-overdue {
     background: color-mix(in srgb, var(--var-color-danger) 20%, transparent);
+}
+
+/* writeme-sidebar: one column at the left edge, with the pages, the recent notes and the files */
+.writeme-sidebar {
+    @apply flex h-full min-h-0 w-full flex-col text-[13px] print:hidden;
+    background-color: var(--wm-rail);
+}
+
+.writeme-sidebar-header {
+    @apply flex shrink-0 items-center gap-1 px-3 pt-3 pb-2;
+}
+
+.writeme-sidebar-workspace {
+    @apply flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none;
+}
+
+.writeme-sidebar-workspace--static {
+    @apply hover:bg-transparent;
+}
+
+.writeme-sidebar-badge {
+    @apply flex size-5 shrink-0 items-center justify-center rounded-md bg-primary text-[11px] font-semibold text-background;
+}
+
+.writeme-sidebar-icon-button {
+    @apply flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none;
+}
+
+.writeme-sidebar-icon-button--raised {
+    @apply border bg-card-background text-foreground;
+    border-color: color-mix(in srgb, var(--var-color-border) 70%, transparent);
+}
+
+.writeme-sidebar-body {
+    @apply min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-2;
+    scrollbar-width: none;
+}
+
+.writeme-sidebar-body::-webkit-scrollbar {
+    display: none;
+}
+
+.writeme-sidebar-group {
+    @apply flex flex-col gap-px;
+}
+
+.writeme-sidebar-section {
+    @apply mt-4 flex flex-col gap-px;
+}
+
+.writeme-sidebar-section-title {
+    @apply flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none;
+}
+
+.writeme-sidebar-row {
+    @apply flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] text-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset;
+}
+
+.writeme-sidebar-row--active {
+    @apply bg-muted/80 font-medium text-foreground;
+}
+
+.writeme-sidebar-row-icon {
+    @apply flex shrink-0 items-center text-foreground/60;
+}
+
+.writeme-sidebar-row--active .writeme-sidebar-row-icon {
+    @apply text-foreground;
+}
+
+.writeme-sidebar-footer {
+    @apply flex shrink-0 items-center gap-1 px-2 py-2;
+}
+
+.writeme-sidebar-footer > .writeme-sidebar-row {
+    @apply flex-1;
+}
+
+/* writeme-explorer: the sidebar panel, open on a first run */
+.writeme-explorer-panel {
+    @apply flex-shrink-0 overflow-hidden print:hidden;
+    background-color: var(--wm-surface-1);
+    transition:
+        width 220ms cubic-bezier(0.16, 1, 0.3, 1),
+        opacity 180ms ease-out;
+}
+
+.writeme-explorer-panel[data-resizing] {
+    transition: none;
+}
+
+.writeme-explorer-panel--open {
+    @apply border-r opacity-100;
+    width: var(--panel-w);
+    border-color: color-mix(in srgb, var(--var-color-border) 55%, transparent);
+}
+
+.writeme-explorer-panel--closed {
+    @apply w-0 border-r-0 opacity-0;
+}
+
+.writeme-explorer-panel-inner {
+    @apply flex h-full min-h-full flex-1 flex-col print:hidden;
+    background-color: var(--wm-surface-1);
+}
+
+.writeme-explorer-resize {
+    @apply z-10 -ml-px w-1 flex-shrink-0 cursor-col-resize transition-colors focus-visible:bg-primary/50 focus-visible:outline-none print:hidden;
+}
+
+.writeme-explorer-resize:hover {
+    background-color: color-mix(in srgb, var(--var-color-primary) 55%, transparent);
+}
+
+.writeme-explorer-backdrop {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .writeme-explorer-panel {
+        transition: none;
+    }
+}
+
+/* writeme-status-line: under the editor, in every page */
+.writeme-status-line {
+    @apply flex min-h-[26px] shrink-0 flex-nowrap items-center justify-end gap-x-3 gap-y-0 border-t py-0 pr-2 pl-3.5 text-xs text-muted-foreground;
+    position: static;
+    background-color: var(--wm-surface-1);
+    border-color: color-mix(in srgb, var(--var-color-border) 55%, transparent);
+}
+
+/* Notes, Commands and Explorer as one segmented group of icons; their keys are in the tooltips. */
+.writeme-status-group {
+    @apply flex items-stretch overflow-hidden rounded-md border;
+    border-color: color-mix(in srgb, var(--var-color-border) 80%, transparent);
+}
+
+.writeme-status-group > .writeme-status-button + .writeme-status-button {
+    border-left: 1px solid color-mix(in srgb, var(--var-color-border) 80%, transparent);
+}
+
+.writeme-status-button {
+    @apply h-5 w-7;
+}
+
+/* On a touch screen the buttons are big enough to hit with a finger. */
+@media (pointer: coarse) {
+    .writeme-sidebar-row {
+        @apply h-11;
+    }
+
+    .writeme-sidebar-icon-button {
+        @apply size-11;
+    }
+
+    .writeme-status-line {
+        @apply min-h-11;
+    }
+
+    .writeme-status-button {
+        @apply h-11 w-11;
+    }
+}
+
+/* In a narrow window the sidebar covers the editor like a drawer. */
+@media (max-width: 767px) {
+    .writeme-explorer-panel {
+        position: absolute;
+        z-index: 40;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 0;
+        box-shadow: 1rem 0 2rem color-mix(in srgb, var(--var-color-background) 20%, transparent);
+    }
+
+    .writeme-explorer-panel--open,
+    .writeme-explorer-panel-inner {
+        width: min(320px, 88vw) !important;
+    }
+
+    .writeme-explorer-resize {
+        display: none;
+    }
+
+    .writeme-explorer-backdrop {
+        @apply fixed inset-0 z-30 block bg-floating-overlay;
+    }
+}
+
+@media print {
+    .writeme-sidebar,
+    .writeme-explorer-panel,
+    .writeme-explorer-resize,
+    .writeme-explorer-backdrop,
+    .writeme-editor-group-close,
+    .writeme-status-line {
+        display: none;
+    }
 }

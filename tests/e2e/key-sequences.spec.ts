@@ -1,4 +1,4 @@
-import { createNote, expect, goHome, test } from "./fixtures";
+import { createNote, expect, goHome, openExplorer, runCommand, test } from "./fixtures";
 
 const chord = "ControlOrMeta+;";
 
@@ -27,6 +27,7 @@ test.describe("key sequences", () => {
 
     test("run a command from a text field and from an open dialog", async ({ cleanPage: page }) => {
         await goHome(page);
+        await openExplorer(page);
         const search = page.getByPlaceholder("Search notes…");
         await search.click();
 
@@ -50,8 +51,26 @@ test.describe("key sequences", () => {
         await expect(dialog.getByTitle("Note title")).toHaveValue("");
     });
 
+    test("run a command from a terminal, and type nothing in it", async ({ cleanPage: page }) => {
+        await goHome(page);
+        await runCommand(page, "New Terminal");
+        await expect(page).toHaveURL(/\/terminal\//);
+        const terminal = page.getByRole("group", { name: "Terminal" }).first();
+        await expect(terminal).toContainText("/workspace");
+        await page.getByRole("textbox", { name: "Terminal" }).first().focus();
+        const before = await terminal.textContent();
+
+        await page.keyboard.press(chord);
+        await page.keyboard.press("f");
+        await page.keyboard.press("f");
+        await expect(page.getByRole("dialog", { name: "Find a note" })).toBeVisible();
+        await page.keyboard.press("Escape");
+        expect(await terminal.textContent()).toBe(before);
+    });
+
     test("end with Escape or an unknown key, and leave later keys to the page", async ({ cleanPage: page }) => {
         await goHome(page);
+        await openExplorer(page);
         const search = page.getByPlaceholder("Search notes…");
         await search.click();
 
@@ -80,7 +99,7 @@ test.describe("key sequences", () => {
         await page.reload({ waitUntil: "domcontentloaded" });
         await expect(page.getByRole("textbox", { name: "Sequence for Calendar" })).toHaveValue("x c");
 
-        await page.getByRole("textbox", { name: "Sequence for Views" }).click();
+        await page.getByRole("textbox", { name: "Sequence for Saved Views" }).click();
         await page.keyboard.press(chord);
         await page.keyboard.press("x");
         await page.keyboard.press("c");
@@ -96,7 +115,7 @@ test.describe("key sequences", () => {
 
     test("report a key that another command already uses", async ({ cleanPage: page }) => {
         await page.goto("/settings/shortcuts", { waitUntil: "domcontentloaded" });
-        const views = page.getByRole("textbox", { name: "Sequence for Views" });
+        const views = page.getByRole("textbox", { name: "Sequence for Saved Views" });
         await expect(views).toHaveValue("f v");
 
         await views.fill("g c");
@@ -104,7 +123,7 @@ test.describe("key sequences", () => {
 
         await expect(page.getByRole("alert").filter({ hasText: "Already used by Calendar" })).toBeVisible();
         await page.reload({ waitUntil: "domcontentloaded" });
-        await expect(page.getByRole("textbox", { name: "Sequence for Views" })).toHaveValue("f v");
+        await expect(page.getByRole("textbox", { name: "Sequence for Saved Views" })).toHaveValue("f v");
     });
 
     test("record a new shortcut and use it", async ({ cleanPage: page }) => {
@@ -116,7 +135,7 @@ test.describe("key sequences", () => {
         await expect(page.getByRole("button", { name: "Shortcut for Calendar" })).toContainText("J");
         await expect(page.getByRole("button", { name: "Reset the keys of Calendar" })).toBeVisible();
 
-        await page.getByRole("textbox", { name: "Sequence for Views" }).click();
+        await page.getByRole("textbox", { name: "Sequence for Saved Views" }).click();
         await page.keyboard.press("Alt+j");
         await expect(page).toHaveURL(/\/calendar/);
 
@@ -160,6 +179,7 @@ test.describe("key sequences", () => {
 
     test("can be used with the mouse, and take no focus from the field", async ({ cleanPage: page }) => {
         await goHome(page);
+        await openExplorer(page);
         const search = page.getByPlaceholder("Search notes…");
         await search.click();
 

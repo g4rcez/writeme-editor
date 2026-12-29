@@ -257,6 +257,65 @@ const createFileSearchEntry = (
     };
 };
 
+export type WalkedEntry = {
+    relativePath: string;
+    absolutePath: string;
+    isDirectory: boolean;
+    isFile: boolean;
+};
+
+/**
+ * Walks a workspace the way every search does: dotfiles, default ignored folders and `.gitignore` rules are skipped,
+ * and a symbolic link is neither followed nor listed as a file. Yields `null` each time a directory is done, so callers
+ * can flush what they hold. It stops quietly when `signal` aborts, and throws when the root cannot be read.
+ */
+export async function* walkWorkspace(rootPath: string, signal: AbortSignal): AsyncGenerator<WalkedEntry | null> {
+    const directoryJobs: Array<DirectorySearchJob> = [{ path: rootPath, relativePath: "", inheritedMatcher: [] }];
+
+    while (directoryJobs.length > 0) {
+        if (signal.aborted) {return;}
+
+        const job = directoryJobs.pop();
+        if (!job) {break;}
+
+        const matcher = await loadDirectoryMatcher({
+            directoryPath: job.path,
+            inheritedMatcher: job.inheritedMatcher,
+            relativePath: job.relativePath,
+        });
+        if (signal.aborted) {return;}
+
+        try {
+            const directory = await opendir(job.path);
+            for await (const entry of directory) {
+                if (signal.aborted) {return;}
+                if (entry.name.startsWith(".")) {continue;}
+
+                const relativePath = job.relativePath ? `${job.relativePath}/${entry.name}` : entry.name;
+                const isDirectory = entry.isDirectory();
+                if (isDefaultIgnoredPath(relativePath) || isIgnored(matcher, relativePath, isDirectory)) {continue;}
+
+                if (isDirectory) {
+                    directoryJobs.push({
+                        path: path.join(job.path, entry.name),
+                        relativePath,
+                        inheritedMatcher: matcher,
+                    });
+                }
+                yield {
+                    relativePath,
+                    isDirectory,
+                    isFile: entry.isFile(),
+                    absolutePath: path.join(rootPath, ...relativePath.split("/")),
+                };
+            }
+        } catch (error) {
+            if (!job.relativePath) {throw error;}
+        }
+        yield null;
+    }
+}
+
 export const searchWorkspaceFiles = async ({
     onBatch,
     query,
@@ -267,7 +326,6 @@ export const searchWorkspaceFiles = async ({
     if (!normalizedQuery || signal.aborted) {return { cancelled: signal.aborted, truncated: false };}
 
     const batch: Array<FileSearchEntry> = [];
-    const directoryJobs: Array<DirectorySearchJob> = [{ path: rootPath, relativePath: "", inheritedMatcher: [] }];
     let lastBatchAt = 0;
     let resultCount = 0;
     let truncated = false;
@@ -285,60 +343,28 @@ export const searchWorkspaceFiles = async ({
         await yieldToEventLoop();
     };
 
-    while (directoryJobs.length > 0 && !truncated) {
+    for await (const entry of walkWorkspace(rootPath, signal)) {
         if (signal.aborted) {return { cancelled: true, truncated: false };}
-
-        const job = directoryJobs.pop();
-        if (!job) {break;}
-
-        const matcher = await loadDirectoryMatcher({
-            directoryPath: job.path,
-            inheritedMatcher: job.inheritedMatcher,
-            relativePath: job.relativePath,
-        });
-        if (signal.aborted) {return { cancelled: true, truncated: false };}
-
-        try {
-            const directory = await opendir(job.path);
-            for await (const entry of directory) {
-                if (signal.aborted) {return { cancelled: true, truncated: false };}
-                if (entry.name.startsWith(".")) {continue;}
-
-                const relativePath = job.relativePath ? `${job.relativePath}/${entry.name}` : entry.name;
-                if (isDefaultIgnoredPath(relativePath) || isIgnored(matcher, relativePath, entry.isDirectory())) {
-                    continue;
-                }
-
-                const isDirectory = entry.isDirectory();
-                if (isDirectory) {
-                    directoryJobs.push({
-                        path: path.join(job.path, entry.name),
-                        relativePath,
-                        inheritedMatcher: matcher,
-                    });
-                }
-
-                if ((!isDirectory && !entry.isFile()) || !relativePath.toLowerCase().includes(normalizedQuery)) {
-                    continue;
-                }
-
-                batch.push(createFileSearchEntry(rootPath, relativePath, isDirectory ? "directory" : "file"));
-                resultCount += 1;
-                if (batch.length >= SEARCH_BATCH_SIZE) {await flushBatch(true);}
-
-                if (resultCount >= FILE_SEARCH_RESULT_LIMIT) {
-                    truncated = true;
-                    break;
-                }
-            }
-        } catch (error) {
-            if (!job.relativePath) {throw error;}
+        if (entry === null) {
+            await flushBatch();
+            await yieldToEventLoop();
+            continue;
+        }
+        if ((!entry.isDirectory && !entry.isFile) || !entry.relativePath.toLowerCase().includes(normalizedQuery)) {
+            continue;
         }
 
-        await flushBatch();
-        await yieldToEventLoop();
+        batch.push(createFileSearchEntry(rootPath, entry.relativePath, entry.isDirectory ? "directory" : "file"));
+        resultCount += 1;
+        if (batch.length >= SEARCH_BATCH_SIZE) {await flushBatch(true);}
+
+        if (resultCount >= FILE_SEARCH_RESULT_LIMIT) {
+            truncated = true;
+            break;
+        }
     }
 
+    if (signal.aborted) {return { cancelled: true, truncated: false };}
     await flushBatch(true);
     return { cancelled: false, truncated };
 };

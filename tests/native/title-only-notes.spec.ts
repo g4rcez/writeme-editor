@@ -74,8 +74,12 @@ test("a folder workspace starts from titles and reads content when it is needed"
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1400, 1000));
         await home(page);
 
-        await test.step("shows previews on the dashboard", async () => {
-            await expect(page.getByText("The marmalade paragraph of alpha.", { exact: false }).first()).toBeVisible();
+        await test.step("previews a note that was not opened", async () => {
+            await page.keyboard.press("ControlOrMeta+k");
+            const notes = page.getByRole("dialog", { name: "Find a note" });
+            await notes.getByRole("combobox").fill("alpha");
+            await expect(notes.getByText("The marmalade paragraph of alpha.", { exact: false }).first()).toBeVisible();
+            await page.keyboard.press("Escape");
         });
 
         const ids = {
@@ -85,8 +89,12 @@ test("a folder workspace starts from titles and reads content when it is needed"
         };
 
         await test.step("saves a note from a list, without opening it and without changing its file", async () => {
-            await page.getByRole("button", { name: "Favorites", exact: true }).click();
-            await page.getByRole("button", { name: /^Unstar gamma$/i }).click();
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("f");
+            await page.keyboard.press("s");
+            const favorites = page.getByRole("dialog", { name: "Favorites" });
+            await expect(favorites.getByRole("option", { name: /gamma/i })).toBeVisible();
+            await page.keyboard.press("Alt+f");
             await expect
                 .poll(() =>
                     page.evaluate(async (id) => {
@@ -96,6 +104,8 @@ test("a folder workspace starts from titles and reads content when it is needed"
                 )
                 .toBe(false);
             expect(await readFile(files.gamma, "utf8")).toBe(GAMMA);
+            await page.keyboard.press("Escape");
+            await expect(favorites).toBeHidden();
         });
 
         await test.step("opens a listed note with its content", async () => {
@@ -107,21 +117,24 @@ test("a folder workspace starts from titles and reads content when it is needed"
         });
 
         await test.step("finds backlinks in notes that were not opened", async () => {
-            await page.getByRole("button", { name: "Open note context", exact: true }).click();
-            const incoming = page.locator("details").filter({ hasText: "Incoming links" });
-            await incoming.locator("summary").click();
-            await expect(incoming.getByRole("link", { name: /^beta$/i })).toBeVisible({ timeout: 30_000 });
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("f");
+            await page.keyboard.press("l");
+            const links = page.getByRole("dialog", { name: "Links and backlinks" });
+            await expect(links.getByText("Links to this note")).toBeVisible({ timeout: 30_000 });
+            await expect(links.getByRole("option", { name: /beta/i })).toBeVisible({ timeout: 30_000 });
+            await page.keyboard.press("Escape");
         });
 
         await test.step("searches the text of notes", async () => {
             // a reload starts from titles again
             await page.reload();
             await expect(editor(page)).toContainText("The marmalade paragraph of alpha.", { timeout: 60_000 });
-            await page.getByRole("button", { name: "Search", exact: true }).click();
-            await page.getByPlaceholder("Search titles, content, tags, or paths…").fill("pelican");
-            await expect(page.getByRole("list", { name: "Search results" }).getByText(/^beta$/i).first()).toBeVisible({
-                timeout: 30_000,
-            });
+            await page.keyboard.press("ControlOrMeta+Shift+f");
+            const search = page.getByRole("dialog", { name: "Search text in notes" });
+            await search.getByRole("combobox").fill("pelican");
+            await expect(search.getByRole("option", { name: /beta/i }).first()).toBeVisible({ timeout: 30_000 });
+            await page.keyboard.press("Escape");
         });
 
         await test.step("opens a quick note window", async () => {

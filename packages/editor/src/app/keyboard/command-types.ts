@@ -4,6 +4,7 @@ import type { TabCycleDirection } from "@/lib/tab-cycling";
 
 export type CommandGroup =
     | "Notes"
+    | "Splits"
     | "Templates"
     | "Note Groups"
     | "Git"

@@ -3,24 +3,14 @@ import { readFile } from "node:fs/promises";
 import type { FreehandNotebook } from "../../packages/editor/src/lib/freehand-note";
 import { expectCanvasZoomShortcuts, expectCanvasZoomWheel } from "../helpers/canvas-zoom";
 import { navigateHome } from "../helpers/handwriting";
-import { expect, goHome, test } from "./fixtures";
+import { closeExplorer, expect, goHome, runCommand, test } from "./fixtures";
 
 // iPadOS reports a fingertip as a contact about 64px wide.
 const FINGERTIP = { radiusX: 32, radiusY: 32 };
 
-async function closeWorkspaceMenu(page: Page): Promise<void> {
-    const close = page.getByRole("button", { name: "Close workspace menu", exact: true });
-    if (await close.isVisible()) {
-        await close.click();
-    } else if ((page.viewportSize()?.width ?? 1280) <= 959) {
-        const collapse = page.getByRole("button", { name: "Collapse sidebar", exact: true });
-        if (await collapse.isVisible()) {await collapse.click();}
-    }
-}
-
 async function createHandwrittenNote(page: Page): Promise<void> {
     await goHome(page);
-    await closeWorkspaceMenu(page);
+    await closeExplorer(page);
     await page.getByRole("button", { name: "Handwritten note", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Create handwritten note" });
     await dialog.getByTitle("Note title").fill("Tablet notebook");
@@ -350,15 +340,12 @@ test.describe("sticky note links", () => {
         const sourceUrl = page.url();
         for (const theme of ["dark", "light"]) {
             await page.setViewportSize({ width: 1280, height: 720 });
-            await page
-                .getByRole("navigation", { name: "Workspace navigation", exact: true })
-                .getByRole("button", { name: "Settings", exact: true })
-                .click();
+            await runCommand(page, "Settings");
             const settingsNavigation = page.getByRole("navigation", { name: "Settings sections", exact: true });
             await expect(settingsNavigation).toBeVisible();
             await settingsNavigation.getByRole("link", { name: "Appearance", exact: true }).click();
             await expect(page.getByRole("heading", { name: "Appearance", exact: true })).toBeVisible();
-            await closeWorkspaceMenu(page);
+            await closeExplorer(page);
             await page.getByRole("main", { name: "Settings" }).getByRole("combobox").selectOption(theme);
             await page.getByRole("button", { name: "Save Appearance" }).click();
             await page.locator(`[data-tab-id][href="${new URL(sourceUrl).pathname}"]`).click();
@@ -1081,7 +1068,7 @@ test.describe("tablet handwriting", () => {
             cleanPage: page,
         }, testInfo) => {
             await page.goto("/settings/appearance");
-            await closeWorkspaceMenu(page);
+            await closeExplorer(page);
             await page.getByRole("main", { name: "Settings" }).getByRole("combobox").selectOption(theme);
             await page.getByRole("button", { name: "Save Appearance" }).click();
             await createHandwrittenNote(page);

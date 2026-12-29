@@ -1,7 +1,7 @@
 // Browser module imports must run inside page.evaluate, not in Playwright's Node process.
 import type { Locator, Page } from "@playwright/test";
 import { researchPdf, savedContent, selectPdfPhrase } from "../helpers/research";
-import { expect, goHome, test } from "./fixtures";
+import { expect, goHome, setEditorMode, test } from "./fixtures";
 
 test.setTimeout(120_000);
 
@@ -348,7 +348,7 @@ for (const mode of ["formatted", "markdown"] as const) {
                 await expect(page.getByRole("dialog", { name: "Success", exact: true })).toBeVisible();
             }
             await page.goto(`/note/${ids.destination}`);
-            if (mode === "markdown") {await page.getByRole("button", { name: "Markdown", exact: true }).click();}
+            if (mode === "markdown") {await setEditorMode(page, "markdown");}
             const editor = mode === "formatted" ? noteEditor(page) : page.locator(".cm-content").first();
             await expect(editor).toContainText("My original writing.");
             await editor.click();
@@ -362,7 +362,7 @@ for (const mode of ["formatted", "markdown"] as const) {
             await expect(sender).toHaveURL(`/note/${ids.article}`);
             const articleEditorRoot = sender.locator(`#editor-container-${ids.article}`);
             await expect(articleEditorRoot).toBeVisible({ timeout: 30_000 });
-            if (mode === "markdown") {await sender.getByRole("button", { name: "Formatted", exact: true }).click();}
+            if (mode === "markdown") {await setEditorMode(sender, "formatted");}
             await expect(articleEditorRoot.getByRole("textbox", { name: "Note editor", exact: true })).toContainText(
                 "A saved article phrase.",
                 { timeout: 30_000 },

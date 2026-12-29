@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, openExplorer, test } from "./fixtures";
 
 const webDestinations = [
     { title: "Editor", path: "/settings/editor" },
@@ -72,7 +72,6 @@ test.describe("Settings", () => {
         await page.goto("/settings/quick", { waitUntil: "domcontentloaded" });
         const navigation = page.getByRole("navigation", { name: "Settings sections", exact: true });
         await expect(navigation).toBeVisible();
-        await expect(page.getByRole("navigation", { name: "Workspace views", exact: true })).toBeHidden();
         await expect(navigation.getByRole("link", { name: "Quick settings", exact: true })).toHaveAttribute(
             "aria-current",
             "page",
@@ -97,12 +96,9 @@ test.describe("Settings", () => {
         await expect(navigation.getByRole("link", { name: "AI", exact: true })).toHaveAttribute("aria-current", "page");
         await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
 
-        await page.getByRole("button", { name: "Explorer", exact: true }).click();
-        await expect(page.getByRole("navigation", { name: "Workspace views", exact: true })).toBeVisible();
-        await expect(navigation).toBeHidden();
-        await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+        await openExplorer(page);
+        await expect(page.getByRole("complementary", { name: "Explorer" })).toBeVisible();
         await expect(navigation).toBeVisible();
-        await expect(page.getByRole("navigation", { name: "Workspace views", exact: true })).toBeHidden();
     });
 
     test("activates settings section links with the keyboard", async ({ cleanPage: page }) => {
@@ -189,20 +185,21 @@ test.describe("Settings", () => {
 
                 for (const destination of webDestinations) {
                     await test.step(`Navigate to ${destination.title}`, async () => {
-                        if (narrow) {
-                            await main.getByRole("button", { name: "Open workspace menu", exact: true }).click();
+                        if (narrow && !(await navigation.isVisible())) {
+                            await page.getByRole("button", { name: "Settings sections", exact: true }).click();
                         }
                         await expect(navigation).toBeVisible();
                         const link = navigation.getByRole("link", { name: destination.title, exact: true });
                         await link.click();
                         await expect(page).toHaveURL(new RegExp(`${destination.path}$`));
+                        // The list of sections is a drawer here, and a new page may have closed it.
+                        if (narrow && !(await navigation.isVisible())) {
+                            await page.getByRole("button", { name: "Settings sections", exact: true }).click();
+                        }
                         await expect(link).toHaveAttribute("aria-current", "page");
                         if (narrow) {
-                            await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+                            await page.getByRole("button", { name: "Settings sections", exact: true }).click();
                             await expect(navigation).toBeHidden();
-                            await expect(
-                                main.getByRole("button", { name: "Open workspace menu", exact: true }),
-                            ).toBeVisible();
                         }
                         await expect(main.getByRole("heading", { name: destination.title, exact: true })).toBeVisible();
                         if (destination.title === "Variables") {

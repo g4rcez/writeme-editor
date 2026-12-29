@@ -1,6 +1,4 @@
-import { Button, Dropdown, Select } from "@g4rcez/components";
-import { ColumnsIcon } from "@phosphor-icons/react/dist/csr/Columns";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { Button } from "@g4rcez/components";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { motion } from "motion/react";
@@ -13,7 +11,8 @@ import {
     Separator,
 } from "react-resizable-panels";
 import type { EditorLayout, EditorTabDrag, EditorDropSide } from "@/lib/editor-tab-drag";
-import { type Note, NoteType } from "@/store/note";
+import { onNotePageAction } from "@/lib/note-page-actions";
+import type { Note } from "@/store/note";
 import type { EditorMode } from "../editor";
 import type { EditorPane, EditorPaneState } from "../hooks/use-editor-panes";
 import { Editor } from "../editor";
@@ -21,25 +20,10 @@ import { useMotionTabDrop } from "../hooks/use-motion-tab-drop";
 import { EditorDropTarget } from "./editor-drop-target";
 import { MotionEditorTab } from "./motion-editor-tab";
 
+const SPLIT_RESIZE_STEP = 10;
+
 const editorGroupActionClassName =
     "writeme-editor-group-action flex size-8 shrink-0 items-center justify-center rounded text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50 [@media(max-width:40rem)]:size-11";
-
-const paneNoteOptions = (notes: ReadonlyArray<Note>): Array<{ label: string; value: string }> =>
-    notes
-        .filter(
-            (note) =>
-                note.deletedAt === null &&
-                note.noteType !== NoteType.json &&
-                note.noteType !== NoteType.excalidraw &&
-                note.noteType !== NoteType.freehand &&
-                note.noteType !== NoteType.task &&
-                note.noteType !== NoteType.pdf &&
-                note.noteType !== NoteType["meeting-note"],
-        )
-        .map((note) => ({
-            label: note.filePath ? `${note.title} · ${note.filePath}` : note.title,
-            value: note.id,
-        }));
 
 type EditorPanesProps = {
     state: EditorPaneState;
@@ -49,10 +33,7 @@ type EditorPanesProps = {
     vimMode: boolean;
     onActivate: (paneId: string) => void;
     onSelectNote: (paneId: string, noteId: string) => void;
-    onAdd: () => void;
     onRemove: (paneId: string) => void;
-    onExit: () => void;
-    canAdd: boolean;
     onDropTab?: (
         tab: EditorTabDrag,
         side: EditorDropSide,
@@ -76,17 +57,14 @@ export function EditorPanes({
     vimMode,
     onActivate,
     onSelectNote,
-    onAdd,
     onRemove,
-    onExit,
-    canAdd,
     onDropTab,
     onCloseTab,
 }: EditorPanesProps): JSX.Element {
     const containerRef = useRef<HTMLElement>(null);
     const groupRefs = useRef(new Map<string, GroupImperativeHandle>());
+    const panelRefs = useRef(new Map<string, PanelImperativeHandle>());
     const [orientation, setOrientation] = useState<"horizontal" | "vertical">("horizontal");
-    const options = paneNoteOptions(notes.some((note) => note.id === currentNote.id) ? notes : [...notes, currentNote]);
 
     useEffect(() => {
         const container = containerRef.current;
@@ -109,6 +87,25 @@ export function EditorPanes({
         }
     };
 
+    const activePaneId = state.activePaneId;
+    useEffect(
+        () =>
+            onNotePageAction((action) => {
+                if (action === "split-equal") {resetLayout();}
+                if (action !== "split-grow" && action !== "split-shrink") {return;}
+                const panel = panelRefs.current.get(activePaneId);
+                if (!panel) {return;}
+                const change = action === "split-grow" ? SPLIT_RESIZE_STEP : -SPLIT_RESIZE_STEP;
+                panel.resize(`${panel.getSize().asPercentage + change}%`);
+            }),
+        [activePaneId],
+    );
+
+    const registerPanel = (paneId: string, handle: PanelImperativeHandle | null): void => {
+        if (handle) {panelRefs.current.set(paneId, handle);}
+        else {panelRefs.current.delete(paneId);}
+    };
+
     const renderLayout = (layout: EditorLayout, count: number): JSX.Element => {
         if (layout.type === "pane") {
             const index = state.panes.findIndex((pane) => pane.id === layout.id);
@@ -119,7 +116,6 @@ export function EditorPanes({
                     pane={pane}
                     index={index}
                     note={getPaneNote(pane, notes, currentNote)}
-                    options={options}
                     active={pane.id === state.activePaneId}
                     editorMode={editorMode}
                     vimMode={vimMode}
@@ -128,13 +124,10 @@ export function EditorPanes({
                     notes={notes}
                     onDropTab={onDropTab}
                     onCloseTab={onCloseTab}
-                    canAdd={canAdd}
                     onActivate={onActivate}
                     onSelectNote={onSelectNote}
-                    onAdd={onAdd}
                     onRemove={onRemove}
-                    onExit={onExit}
-                    onResetLayout={resetLayout}
+                    registerPanel={registerPanel}
                 />
             );
             return panel;
@@ -202,7 +195,6 @@ type PaneContentProps = {
     pane: EditorPane;
     index: number;
     note: Note;
-    options: Array<{ label: string; value: string }>;
     active: boolean;
     editorMode: EditorMode;
     vimMode: boolean;
@@ -211,20 +203,16 @@ type PaneContentProps = {
     notes: ReadonlyArray<Note>;
     onDropTab: EditorPanesProps["onDropTab"];
     onCloseTab: EditorPanesProps["onCloseTab"];
-    canAdd: boolean;
     onActivate: (paneId: string) => void;
     onSelectNote: (paneId: string, noteId: string) => void;
-    onAdd: () => void;
     onRemove: (paneId: string) => void;
-    onExit: () => void;
-    onResetLayout: () => void;
+    registerPanel: (paneId: string, handle: PanelImperativeHandle | null) => void;
 };
 
 function PaneContent({
     pane,
     index,
     note,
-    options,
     active,
     editorMode,
     vimMode,
@@ -233,126 +221,105 @@ function PaneContent({
     notes,
     onDropTab,
     onCloseTab,
-    canAdd,
     onActivate,
     onSelectNote,
-    onAdd,
     onRemove,
-    onExit,
-    onResetLayout,
+    registerPanel,
 }: PaneContentProps): JSX.Element {
-    const panelRef = useRef<PanelImperativeHandle>(null);
-    const [menuOpen, setMenuOpen] = useState(false);
     const tabListRef = useMotionTabDrop({ drop: ({ tab, copy }) => onDropTab?.(tab, "center", copy, pane.id) });
-    const resizeGroup = (change: number): void => {
-        const panel = panelRef.current;
-        if (panel) {panel.resize(`${panel.getSize().asPercentage + change}%`);}
-        setMenuOpen(false);
-    };
+    // A split with one note has no header: the tab bar names it and the outline says which split is active.
+    const hasTabStrip = (pane.noteIds ?? [pane.noteId]).length > 1;
 
     return (
         <Panel
             id={pane.id}
-            panelRef={panelRef}
+            panelRef={(handle) => registerPanel(pane.id, handle)}
             defaultSize={`${100 / siblingCount}%`}
             minSize="10%"
             className="min-h-0 min-w-0 overflow-hidden"
         >
             <section
                 aria-label={`Editor group ${index + 1}`}
+                aria-current={active ? "true" : undefined}
                 data-active={active}
-                className="writeme-editor-group group/editor flex h-full min-h-0 min-w-0 flex-col"
+                data-editor-pane-id={pane.id}
+                data-note-title={note.title}
+                className="writeme-editor-group group/editor relative flex h-full min-h-0 min-w-0 flex-col data-[active=true]:outline data-[active=true]:-outline-offset-1 data-[active=true]:outline-primary/70"
                 onFocusCapture={() => onActivate(pane.id)}
                 onPointerDownCapture={() => onActivate(pane.id)}
             >
-                <header className="writeme-editor-group-header flex h-10 min-w-0 shrink-0 items-center justify-between border-b border-border/60 bg-card-background print:hidden [@media(max-width:40rem)]:h-11">
-                    <motion.div
-                        layoutScroll
-                        role="tablist"
-                        tabIndex={-1}
-                        aria-label={`Tabs in editor group ${index + 1}`}
-                        className="writeme-editor-group-tabs flex min-w-0 flex-1 overflow-x-auto"
-                        ref={tabListRef}
-                        data-editor-tab-drop-target
-                    >
-                        {(pane.noteIds ?? [pane.noteId]).map((id) => {
-                            const tabNote = id === note.id ? note : notes.find((item) => item.id === id);
-                            if (!tabNote) {return null;}
-                            return (
-                                <MotionEditorTab
-                                    key={id}
-                                    className="relative flex shrink-0 items-center"
-                                    tab={{ noteId: id, paneId: pane.id }}
-                                    title={tabNote.title}
-                                    onDropTab={({ tab, x, copy }, rect) => {
-                                        const ids = pane.noteIds ?? [pane.noteId];
-                                        const beforeId =
-                                            x <= rect.left + rect.width / 2 ? id : ids[ids.indexOf(id) + 1];
-                                        onDropTab?.(tab, "center", copy, pane.id, beforeId);
-                                    }}
-                                >
-                                    <button
-                                        type="button"
-                                        role="tab"
-                                        aria-selected={id === pane.noteId}
-                                        tabIndex={id === pane.noteId ? 0 : -1}
-                                        className="writeme-editor-group-note-tab flex h-10 shrink-0 items-center gap-1 border-r border-border/60 px-2 text-sm text-foreground aria-selected:border-t-2 aria-selected:border-t-primary aria-selected:bg-background"
-                                        draggable={false}
-                                        onClick={() => onSelectNote(pane.id, id)}
-                                        onKeyDown={(event) => {
+                {hasTabStrip ? (
+                    <header className="writeme-editor-group-header flex h-10 min-w-0 shrink-0 items-center justify-between border-b border-t-2 border-b-border/60 border-t-transparent bg-card-background group-data-[active=true]/editor:border-t-primary print:hidden [@media(max-width:40rem)]:h-11">
+                        <motion.div
+                            layoutScroll
+                            role="tablist"
+                            tabIndex={-1}
+                            aria-label={`Tabs in editor group ${index + 1}`}
+                            className="writeme-editor-group-tabs flex min-w-0 flex-1 overflow-x-auto"
+                            ref={tabListRef}
+                            data-editor-tab-drop-target
+                        >
+                            {(pane.noteIds ?? [pane.noteId]).map((id) => {
+                                const tabNote = id === note.id ? note : notes.find((item) => item.id === id);
+                                if (!tabNote) {return null;}
+                                return (
+                                    <MotionEditorTab
+                                        key={id}
+                                        className="relative flex shrink-0 items-center"
+                                        tab={{ noteId: id, paneId: pane.id }}
+                                        title={tabNote.title}
+                                        onDropTab={({ tab, x, copy }, rect) => {
                                             const ids = pane.noteIds ?? [pane.noteId];
-                                            const current = ids.indexOf(id);
-                                            const next =
-                                                event.key === "ArrowRight"
-                                                    ? ids[(current + 1) % ids.length]
-                                                    : event.key === "ArrowLeft"
-                                                      ? ids[(current + ids.length - 1) % ids.length]
-                                                      : event.key === "Home"
-                                                        ? ids[0]
-                                                        : event.key === "End"
-                                                          ? ids.at(-1)
-                                                          : undefined;
-                                            if (!next) {return;}
-                                            event.preventDefault();
-                                            onSelectNote(pane.id, next);
-                                            const buttons = event.currentTarget
-                                                .closest('[role="tablist"]')
-                                                ?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-                                            buttons?.[ids.indexOf(next)]?.focus();
+                                            const beforeId =
+                                                x <= rect.left + rect.width / 2 ? id : ids[ids.indexOf(id) + 1];
+                                            onDropTab?.(tab, "center", copy, pane.id, beforeId);
                                         }}
                                     >
-                                        <FileTextIcon size={16} aria-hidden="true" />
-                                        {tabNote.title}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className={editorGroupActionClassName}
-                                        aria-label={`Close ${tabNote.title} in group ${index + 1}`}
-                                        onClick={() => onCloseTab?.(pane.id, id)}
-                                    >
-                                        <XIcon size={14} aria-hidden="true" />
-                                    </button>
-                                </MotionEditorTab>
-                            );
-                        })}
-                    </motion.div>
-                    <div
-                        className="writeme-editor-group-tab flex h-full min-w-0 max-w-xs flex-1 items-center gap-1 border-r border-t-2 border-r-border/60 border-t-transparent px-2 group-data-[active=true]/editor:border-t-primary group-data-[active=true]/editor:bg-background"
-                        title={note.filePath ?? note.title}
-                    >
-                        <FileTextIcon aria-hidden="true" size={16} className="shrink-0 text-foreground" />
-                        <Select
-                            hiddenLabel
-                            size="small"
-                            aria-label={`Select note for pane ${index + 1}`}
-                            title={`Select note for pane ${index + 1}`}
-                            container="writeme-editor-group-picker min-w-0 flex-1"
-                            labelClassName="writeme-editor-group-picker-control rounded-none border-0 bg-transparent shadow-none focus-within:outline focus-within:outline-2 focus-within:outline-primary -outline-offset-2"
-                            className="writeme-editor-group-select min-w-0 cursor-pointer truncate bg-transparent text-sm text-foreground"
-                            options={options}
-                            value={note.id}
-                            onChange={(event) => onSelectNote(pane.id, event.target.value)}
-                        />
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={id === pane.noteId}
+                                            tabIndex={id === pane.noteId ? 0 : -1}
+                                            className="writeme-editor-group-note-tab flex h-10 shrink-0 items-center gap-1 border-r border-border/60 px-2 text-sm text-foreground aria-selected:border-t-2 aria-selected:border-t-primary aria-selected:bg-background"
+                                            draggable={false}
+                                            onClick={() => onSelectNote(pane.id, id)}
+                                            onKeyDown={(event) => {
+                                                const ids = pane.noteIds ?? [pane.noteId];
+                                                const current = ids.indexOf(id);
+                                                const next =
+                                                    event.key === "ArrowRight"
+                                                        ? ids[(current + 1) % ids.length]
+                                                        : event.key === "ArrowLeft"
+                                                          ? ids[(current + ids.length - 1) % ids.length]
+                                                          : event.key === "Home"
+                                                            ? ids[0]
+                                                            : event.key === "End"
+                                                              ? ids.at(-1)
+                                                              : undefined;
+                                                if (!next) {return;}
+                                                event.preventDefault();
+                                                onSelectNote(pane.id, next);
+                                                const buttons = event.currentTarget
+                                                    .closest('[role="tablist"]')
+                                                    ?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+                                                buttons?.[ids.indexOf(next)]?.focus();
+                                            }}
+                                        >
+                                            <FileTextIcon size={16} aria-hidden="true" />
+                                            {tabNote.title}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={editorGroupActionClassName}
+                                            aria-label={`Close ${tabNote.title} in group ${index + 1}`}
+                                            onClick={() => onCloseTab?.(pane.id, id)}
+                                        >
+                                            <XIcon size={14} aria-hidden="true" />
+                                        </button>
+                                    </MotionEditorTab>
+                                );
+                            })}
+                        </motion.div>
                         <Button
                             type="button"
                             size="tiny"
@@ -365,65 +332,21 @@ function PaneContent({
                         >
                             <XIcon aria-hidden="true" size={16} />
                         </Button>
-                    </div>
-                    <div className="writeme-editor-group-controls flex shrink-0 items-center gap-1 px-1">
-                        <Button
-                            type="button"
-                            size="tiny"
-                            theme="ghost-muted"
-                            className={editorGroupActionClassName}
-                            disabled={!canAdd}
-                            aria-label="Add editor pane"
-                            title={canAdd ? "Split editor" : "Maximum editor panes reached"}
-                            onClick={onAdd}
-                        >
-                            <ColumnsIcon aria-hidden="true" size={16} />
-                        </Button>
-                        <Dropdown
-                            open={menuOpen}
-                            onChange={setMenuOpen}
-                            aria-label={`Editor group ${index + 1} actions`}
-                            buttonProps={{
-                                className: editorGroupActionClassName,
-                                "aria-label": `Editor group ${index + 1} actions`,
-                                title: "Editor group actions",
-                            }}
-                            trigger={<DotsThreeIcon aria-hidden="true" size={18} />}
-                        >
-                            <div className="flex min-w-48 flex-col gap-1">
-                                <Button
-                                    theme="ghost-muted"
-                                    size="small"
-                                    disabled={paneCount <= 1}
-                                    onClick={() => resizeGroup(10)}
-                                >
-                                    Grow editor group
-                                </Button>
-                                <Button
-                                    theme="ghost-muted"
-                                    size="small"
-                                    disabled={paneCount <= 1}
-                                    onClick={() => resizeGroup(-10)}
-                                >
-                                    Shrink editor group
-                                </Button>
-                                <Button
-                                    theme="ghost-muted"
-                                    size="small"
-                                    onClick={() => {
-                                        onResetLayout();
-                                        setMenuOpen(false);
-                                    }}
-                                >
-                                    Equal group sizes
-                                </Button>
-                                <Button theme="ghost-muted" size="small" onClick={onExit}>
-                                    Single editor
-                                </Button>
-                            </div>
-                        </Dropdown>
-                    </div>
-                </header>
+                    </header>
+                ) : (
+                    <Button
+                        type="button"
+                        size="tiny"
+                        theme="ghost-muted"
+                        className={`${editorGroupActionClassName} writeme-editor-group-close absolute top-1 right-1 z-10 bg-background/80 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/editor:opacity-100 print:hidden`}
+                        disabled={paneCount <= 1}
+                        aria-label={`Close pane ${index + 1}`}
+                        title={paneCount > 1 ? "Close editor group" : "At least one editor must remain open"}
+                        onClick={() => onRemove(pane.id)}
+                    >
+                        <XIcon aria-hidden="true" size={16} />
+                    </Button>
+                )}
                 <EditorDropTarget onDropTab={(tab, side, copy) => onDropTab?.(tab, side, copy, pane.id)}>
                     <div className="writeme-editor-group-scroll-container min-h-0 flex-1 overflow-auto overscroll-contain px-4 [scroll-padding-block-end:5rem] print:overflow-visible">
                         <Editor
