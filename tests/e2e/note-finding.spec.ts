@@ -301,7 +301,7 @@ test.describe("note content search", () => {
             await search(page).getByRole("button", { name: "Match case" }).click();
             await search(page).getByRole("button", { name: "Whole word" }).click();
             await search(page).getByRole("button", { name: "Regular expression" }).click();
-            await field(page).fill("^c\\w+ again$");
+            await field(page).fill(String.raw`^c\w+ again$`);
             await expect(lines).toHaveCount(1);
             await expect(lines.first()).toContainText("cat again");
         });
@@ -413,8 +413,10 @@ test.describe("note content search", () => {
             const unresolved = links.getByRole("option", { name: /Brand new note/ });
             await expect(unresolved).toBeVisible();
             await page.keyboard.press("Alt+n");
-            await expect(links.getByRole("option", { name: /Brand new note/ })).toHaveCount(0, { timeout: 15_000 }).catch(() => undefined);
+            await expect(links.getByText("Unresolved references")).toBeHidden({ timeout: 15_000 });
             await page.keyboard.press("Escape");
+            // Outside a Mac, Ctrl+K moves up in a list that is still closing.
+            await expect(links).toBeHidden();
 
             await page.keyboard.press("ControlOrMeta+k");
             await field(page).fill("brand new");

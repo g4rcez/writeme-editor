@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const electron = vi.hoisted(() => {
     const instances: Array<{ options: { title: string; body: string }; handlers: Map<string, () => void>; show: () => void; close: () => void }> = [];
@@ -41,7 +41,10 @@ describe("app updater", () => {
     beforeEach(() => {
         electron.instances.length = 0;
         vi.clearAllMocks();
+        // Linux has no built-in updater, and only looks for a release to download.
+        vi.stubGlobal("process", { ...process, platform: "darwin" });
     });
+    afterEach(() => vi.unstubAllGlobals());
 
     it("announces a downloaded update with a notification, never a blocking dialog", async () => {
         await startAppUpdater();

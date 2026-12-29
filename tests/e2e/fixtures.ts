@@ -54,7 +54,7 @@ export const runCommand = async (page: Page, title: string): Promise<void> => {
     await page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: "Commands", exact: true }).click();
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.getByRole("combobox").fill(title);
-    await palette.getByRole("option", { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).first().click();
+    await palette.getByRole("option", { name: new RegExp(`^${title.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}`) }).first().click();
     await expect(palette).toBeHidden();
 };
 

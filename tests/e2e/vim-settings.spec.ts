@@ -137,6 +137,8 @@ vim.keymap.set("insert", "jk", "<Esc>");`;
     });
 
     test("saves one init.ts and applies its keybinds to both editors after reload", async ({ cleanPage: page }) => {
+        // It loads the app three times, which takes most of a minute on a CI runner.
+        test.setTimeout(120_000);
         const url = await note(page);
         await runCommand(page, "Settings");
         await page
