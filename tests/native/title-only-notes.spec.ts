@@ -74,8 +74,12 @@ test("a folder workspace starts from titles and reads content when it is needed"
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1400, 1000));
         await home(page);
 
-        await test.step("shows previews on the dashboard", async () => {
-            await expect(page.getByText("The marmalade paragraph of alpha.", { exact: false }).first()).toBeVisible();
+        await test.step("previews a note that was not opened", async () => {
+            await page.keyboard.press("ControlOrMeta+k");
+            const notes = page.getByRole("dialog", { name: "Find a note" });
+            await notes.getByRole("combobox").fill("alpha");
+            await expect(notes.getByText("The marmalade paragraph of alpha.", { exact: false }).first()).toBeVisible();
+            await page.keyboard.press("Escape");
         });
 
         const ids = {
@@ -85,8 +89,12 @@ test("a folder workspace starts from titles and reads content when it is needed"
         };
 
         await test.step("saves a note from a list, without opening it and without changing its file", async () => {
-            await page.getByRole("button", { name: "Favorites", exact: true }).click();
-            await page.getByRole("button", { name: /^Unstar gamma$/i }).click();
+            await page.keyboard.press("ControlOrMeta+;");
+            await page.keyboard.press("f");
+            await page.keyboard.press("s");
+            const favorites = page.getByRole("dialog", { name: "Favorites" });
+            await expect(favorites.getByRole("option", { name: /gamma/i })).toBeVisible();
+            await page.keyboard.press("Alt+f");
             await expect
                 .poll(() =>
                     page.evaluate(async (id) => {
@@ -96,6 +104,8 @@ test("a folder workspace starts from titles and reads content when it is needed"
                 )
                 .toBe(false);
             expect(await readFile(files.gamma, "utf8")).toBe(GAMMA);
+            await page.keyboard.press("Escape");
+            await expect(favorites).toBeHidden();
         });
 
         await test.step("opens a listed note with its content", async () => {

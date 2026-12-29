@@ -208,7 +208,12 @@ test("does not redirect obsolete native daily I/O after date, route or calendar-
             if (intent === "date") {await page.getByRole("button", { name: "Next day", exact: true }).click();}
             else if (intent === "cancel") {await page.getByRole("button", { name: "Cancel", exact: true }).click();}
             else if (intent === "calendar route") {await page.evaluate(() => { window.location.hash = "/tasks"; });}
-            else {await page.getByRole("button", { name: "Open tasks", exact: true }).first().click();}
+            else {
+                await page.keyboard.press("ControlOrMeta+;");
+                await page.keyboard.press("g");
+                await page.keyboard.press("o");
+                await expect(page).toHaveURL(/#\/tasks/);
+            }
             const destination = page.url();
             await application.evaluate(() => Reflect.get(globalThis, "releaseAgendaDaily")());
             await expect
