@@ -72,6 +72,24 @@ test.describe("Dashboard", () => {
         expect(Math.abs((heading?.y ?? 0) - (allNotes?.y ?? 999))).toBeLessThan(30);
     });
 
+    test.describe("without a Mac", () => {
+        test.use({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36" });
+
+        test("the intro with its longer key names is one line, and wraps inside a narrower window", async ({ cleanPage: page }) => {
+            await page.setViewportSize({ width: 1280, height: 900 });
+            const intro = page.getByRole("region", { name: "Five keys to start" });
+            await expect(intro).toContainText("Ctrl+Shift+F");
+            expect((await intro.boundingBox())?.height ?? 999).toBeLessThan(48);
+
+            await page.setViewportSize({ width: 1024, height: 900 });
+            const main = await page.getByRole("main").first().boundingBox();
+            const box = await intro.boundingBox();
+            if (!main || !box) {throw new Error("Expected the introduction to be laid out");}
+            expect(box.x).toBeGreaterThanOrEqual(main.x);
+            expect(box.x + box.width).toBeLessThanOrEqual(main.x + main.width);
+        });
+    });
+
     test("the new note key and the prompt are the ways to start a note", async ({ cleanPage: page }) => {
         await page.keyboard.press("n");
         await expect(page.getByRole("dialog", { name: /Create new note/i })).toBeVisible();

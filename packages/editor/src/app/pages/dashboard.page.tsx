@@ -66,7 +66,8 @@ function Intro({ onDismiss }: { onDismiss: () => void }) {
     return (
         <section
             aria-labelledby="start-intro-heading"
-            className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-0 rounded-xl bg-primary/10 py-0 pr-2 pl-3.5 text-[13px] text-muted-foreground"
+            // The names of the keys are longer without a Mac, so the line may be wider than the column when there is room.
+            className="flex w-max min-w-full max-w-[calc(100cqw-2rem)] min-h-10 self-center flex-wrap items-center gap-x-4 gap-y-0 rounded-xl bg-primary/10 py-0 pr-2 pl-3.5 text-[13px] text-muted-foreground"
         >
             <h2 id="start-intro-heading" className="sr-only">
                 Five keys to start
@@ -170,7 +171,7 @@ export default function DashboardPage() {
     useStartScreenKeys(recent.length, runStartKey);
 
     return (
-        <div className="writeme-home-shell flex min-h-full flex-col bg-background selection:bg-primary/20">
+        <div className="writeme-home-shell @container flex min-h-full flex-col bg-background selection:bg-primary/20">
             <section className="mx-auto my-auto flex w-full max-w-[640px] flex-col gap-7 px-4 pt-8 pb-8 sm:pb-[12vh]">
                 <header className="flex flex-col items-center gap-2 text-center">
                     <WritemeMark className="h-20 w-auto text-foreground" />
