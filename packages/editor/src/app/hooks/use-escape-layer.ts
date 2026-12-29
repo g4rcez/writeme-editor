@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffectEvent, useLayoutEffect } from "react";
 
 export const EscapeLevel = { window: 0, sidebar: 10, panel: 20, popover: 30, action: 40 } as const;
 
@@ -50,7 +50,8 @@ function dismissEscape(event: KeyboardEvent): void {
 
 export function useEscapeLayer(level: number, enabled: boolean, onClose: () => void): void {
     const close = useEffectEvent(onClose);
-    useEffect(() => {
+    // With the commit that hides the layer, or a quick second Escape would still go to it and be lost.
+    useLayoutEffect(() => {
         if (!enabled) {return;}
         const layer = { level, close: () => close() };
         if (layers.size === 0) {
